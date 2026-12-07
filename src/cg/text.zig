@@ -38,6 +38,7 @@ const cf = @import("../cf.zig");
 const geometry = @import("geometry.zig");
 const color_mod = @import("color.zig");
 const context_mod = @import("context.zig");
+const path_mod = @import("path.zig");
 
 const Error = errors.Error;
 const Float = geometry.Float;
@@ -45,6 +46,7 @@ const Point = geometry.Point;
 const Rect = geometry.Rect;
 const Color = color_mod.Color;
 const Context = context_mod.Context;
+const Path = path_mod.Path;
 
 /// True when the package was built with `-Dcoretext` (the default).
 pub const enabled = true;
@@ -269,6 +271,80 @@ pub fn measure(text: []const u8, font: Font) Error!Line.Metrics {
 // 10.5.
 // ---------------------------------------------------------------------
 
+// -- glyph outlines ------------------------------------------------------
+
+/// One glyph of a laid-out line: which character it came from, where its
+/// origin sits on the line, and its outline.
+pub const Glyph = struct {
+    /// The UTF-16 index of the character in the string the glyph draws.
+    index: usize,
+    /// The glyph's origin on the line, y up, from the line's origin.
+    position: Point,
+    /// The outline in the glyph's own coordinates (y up, origin on the
+    /// baseline), or null for a glyph with nothing to draw, such as a space.
+    path: ?Path,
+};
+
+/// The glyphs of `text` laid out in `font` as one line, each with its
+/// outline: what an animation tool needs to draw, morph or write text as
+/// shapes. Characters the font lacks come from the font CoreText falls back
+/// to, so every glyph uses its own run's font. Free with `freeGlyphs`.
+pub fn glyphs(allocator: std.mem.Allocator, text: []const u8, font: Font) ![]Glyph {
+    const line = try Line.init(text, font, null);
+    defer line.deinit();
+
+    var out: std.ArrayList(Glyph) = .empty;
+    errdefer freeGlyphs(allocator, out.items);
+
+    const runs = CTLineGetGlyphRuns(line.handle) orelse return out.toOwnedSlice(allocator);
+    const run_count: usize = @intCast(raw.CFArrayGetCount(runs));
+    for (0..run_count) |r| {
+        const run: *CTRun = @ptrCast(@constCast(raw.CFArrayGetValueAtIndex(runs, @intCast(r)) orelse continue));
+        const n: usize = @intCast(CTRunGetGlyphCount(run));
+        if (n == 0) continue;
+        const ids = try allocator.alloc(raw.CGGlyph, n);
+        defer allocator.free(ids);
+        const positions = try allocator.alloc(raw.CGPoint, n);
+        defer allocator.free(positions);
+        const indices = try allocator.alloc(raw.CFIndex, n);
+        defer allocator.free(indices);
+        const all: raw.CFRange = .{ .location = 0, .length = 0 };
+        CTRunGetGlyphs(run, all, ids.ptr);
+        CTRunGetPositions(run, all, positions.ptr);
+        CTRunGetStringIndices(run, all, indices.ptr);
+
+        // The run's own font: CoreText may have substituted one.
+        var run_font: *CTFont = font.handle;
+        if (CTRunGetAttributes(run)) |attributes| {
+            if (raw.CFDictionaryGetValue(attributes, kCTFontAttributeName)) |value| run_font = @ptrCast(@constCast(value));
+        }
+
+        for (ids, positions, indices) |id, p, index| {
+            const outline = CTFontCreatePathForGlyph(run_font, id, null);
+            try out.append(allocator, .{
+                .index = @intCast(index),
+                .position = .{ .x = p.x, .y = p.y },
+                .path = if (outline) |o| Path{ .handle = o } else null,
+            });
+        }
+    }
+    return out.toOwnedSlice(allocator);
+}
+
+pub fn freeGlyphs(allocator: std.mem.Allocator, list: []Glyph) void {
+    for (list) |g| if (g.path) |p| p.deinit();
+    allocator.free(list);
+}
+
+pub const CTRun = opaque {};
+extern fn CTLineGetGlyphRuns(line: *CTLine) raw.CFArrayRef;
+extern fn CTRunGetGlyphCount(run: *CTRun) raw.CFIndex;
+extern fn CTRunGetGlyphs(run: *CTRun, range: raw.CFRange, buffer: [*]raw.CGGlyph) void;
+extern fn CTRunGetPositions(run: *CTRun, range: raw.CFRange, buffer: [*]raw.CGPoint) void;
+extern fn CTRunGetStringIndices(run: *CTRun, range: raw.CFRange, buffer: [*]raw.CFIndex) void;
+extern fn CTRunGetAttributes(run: *CTRun) raw.CFDictionaryRef;
+extern fn CTFontCreatePathForGlyph(font: *CTFont, glyph: raw.CGGlyph, matrix: ?*const raw.CGAffineTransform) ?*const raw.struct_CGPath;
+
 pub const CTFont = opaque {};
 pub const CTLine = opaque {};
 
@@ -387,4 +463,25 @@ test "the foreground colour can be bound to the line instead of the context" {
         if (pixels[i + 3] > 200 and pixels[i + 2] > 200 and pixels[i + 1] < 64) saw_red = true;
     }
     try std.testing.expect(saw_red);
+}
+
+test "glyph outlines for a word" {
+    const font = try Font.init("Helvetica", 100);
+    defer font.deinit();
+    const list = try glyphs(std.testing.allocator, "Hi x", font);
+    defer freeGlyphs(std.testing.allocator, list);
+    try std.testing.expectEqual(@as(usize, 4), list.len);
+    try std.testing.expect(list[0].path != null);
+    try std.testing.expect(list[2].path == null or list[2].path.?.isEmpty()); // the space
+    try std.testing.expect(list[1].position.x > list[0].position.x);
+    try std.testing.expectEqual(@as(usize, 3), list[3].index);
+    const Count = struct {
+        n: usize = 0,
+        fn add(self: *@This(), _: path_mod.Element) void {
+            self.n += 1;
+        }
+    };
+    var count: Count = .{};
+    list[0].path.?.apply(&count, Count.add);
+    try std.testing.expect(count.n > 4);
 }
