@@ -74,6 +74,8 @@ pub const RenderPipelineDescriptor = generated.RenderPipelineDescriptor;
 pub const ComputePipelineDescriptor = generated.ComputePipelineDescriptor;
 pub const VertexDescriptor = generated.VertexDescriptor;
 pub const DepthStencilDescriptor = generated.DepthStencilDescriptor;
+pub const StencilDescriptor = generated.StencilDescriptor;
+pub const RenderPassStencilAttachmentDescriptor = generated.RenderPassStencilAttachmentDescriptor;
 pub const SamplerDescriptor = generated.SamplerDescriptor;
 pub const TextureDescriptor = generated.TextureDescriptor;
 pub const CompileOptions = generated.CompileOptions;
@@ -98,6 +100,13 @@ pub const ScissorRect = generated.ScissorRect;
 pub const Origin = generated.Origin;
 pub const Size = generated.Size;
 pub const Region = generated.Region;
+pub const TextureType = generated.TextureType;
+pub const CompareFunction = generated.CompareFunction;
+pub const StencilOperation = generated.StencilOperation;
+pub const BlendFactor = generated.BlendFactor;
+pub const BlendOperation = generated.BlendOperation;
+pub const ColorWriteMask = generated.ColorWriteMask;
+pub const CullMode = generated.CullMode;
 
 /// The GPU the system would pick: the built-in one on a laptop. Null on a
 /// machine with no Metal support. Yours to `release`.

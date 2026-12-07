@@ -20,6 +20,7 @@ pub const classes = [_][]const u8{
     "MTLRenderPassColorAttachmentDescriptor",
     "MTLRenderPassColorAttachmentDescriptorArray",
     "MTLRenderPassDepthAttachmentDescriptor",
+    "MTLRenderPassStencilAttachmentDescriptor",
     "MTLRenderPipelineDescriptor",
     "MTLRenderPipelineColorAttachmentDescriptor",
     "MTLRenderPipelineColorAttachmentDescriptorArray",

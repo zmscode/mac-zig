@@ -283,3 +283,25 @@ test "an asynchronous API, waited on with std.Io" {
         try std.testing.expect(details.localizedDescription().length() > 0);
     }
 }
+
+test "a render pass takes a typed stencil attachment" {
+    const pool = objc.AutoreleasePool.init();
+    defer pool.deinit();
+
+    const device = metal.createSystemDefaultDevice() orelse return error.SkipZigTest;
+    defer device.release();
+
+    const descriptor = metal.TextureDescriptor.texture2DDescriptorWithPixelFormatWidthHeightMipmapped(.stencil8, 8, 8, false);
+    descriptor.setUsage(.{ .render_target = true });
+    descriptor.setStorageMode(.private);
+    const stencil = device.newTextureWithDescriptor(descriptor).?;
+    defer stencil.release();
+
+    const pass = metal.RenderPassDescriptor.renderPassDescriptor();
+    const attachment: metal.RenderPassStencilAttachmentDescriptor = pass.stencilAttachment();
+    attachment.setTexture(stencil);
+    attachment.setLoadAction(.clear);
+    attachment.setClearStencil(7);
+    attachment.setStoreAction(.dont_care);
+    try std.testing.expectEqual(@as(u32, 7), pass.stencilAttachment().clearStencil());
+}

@@ -124,11 +124,14 @@ fn dumpAll(
         _ = try job.child.wait(io);
         // `zig cc` always exits 1 here: after the dump, it looks for an
         // output file that -fsyntax-only never writes. So success is judged
-        // by what clang said, not by the exit code.
+        // by what clang said, not by the exit code. Zig 0.17.0 words that
+        // as `error: FileNotFound`; 0.17.1 as `error: failed to rename
+        // '...umbrella.o' ...: FileNotFound`. Both are benign.
         const errors = try cwd.readFileAlloc(io, job.err_path, arena, .unlimited);
+        const missing_output = std.mem.indexOf(u8, errors, "error: FileNotFound") != null or
+            std.mem.indexOf(u8, errors, "umbrella.o") != null and std.mem.indexOf(u8, errors, "FileNotFound") != null;
         if (std.mem.indexOf(u8, errors, "fatal error") != null or
-            std.mem.indexOf(u8, errors, " error: ") != null and
-                std.mem.indexOf(u8, errors, "error: FileNotFound") == null)
+            std.mem.indexOf(u8, errors, " error: ") != null and !missing_output)
         {
             std.debug.print("clang failed on {s}:\n{s}\n", .{ name, errors });
             return error.ClangFailed;

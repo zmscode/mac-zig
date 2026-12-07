@@ -1174,12 +1174,12 @@ pub const RenderPassDescriptor = extern struct {
     }
 
     /// `-[MTLRenderPassDescriptor stencilAttachment]`
-    pub fn stencilAttachment(self: Self) objc.Object {
-        return self.object.msgSend(objc.Object, "stencilAttachment", .{});
+    pub fn stencilAttachment(self: Self) RenderPassStencilAttachmentDescriptor {
+        return self.object.msgSend(RenderPassStencilAttachmentDescriptor, "stencilAttachment", .{});
     }
 
     /// `-[MTLRenderPassDescriptor setStencilAttachment:]`
-    pub fn setStencilAttachment(self: Self, stencil_attachment: ?objc.Object) void {
+    pub fn setStencilAttachment(self: Self, stencil_attachment: ?RenderPassStencilAttachmentDescriptor) void {
         return self.object.msgSend(void, "setStencilAttachment:", .{stencil_attachment});
     }
 
@@ -1316,8 +1316,8 @@ pub const RenderPassDescriptor = extern struct {
         pub const @"-colorAttachments" = fn () RenderPassColorAttachmentDescriptorArray;
         pub const @"-depthAttachment" = fn () RenderPassDepthAttachmentDescriptor;
         pub const @"-setDepthAttachment:" = fn (?RenderPassDepthAttachmentDescriptor) void;
-        pub const @"-stencilAttachment" = fn () objc.Object;
-        pub const @"-setStencilAttachment:" = fn (?objc.Object) void;
+        pub const @"-stencilAttachment" = fn () RenderPassStencilAttachmentDescriptor;
+        pub const @"-setStencilAttachment:" = fn (?RenderPassStencilAttachmentDescriptor) void;
         pub const @"-visibilityResultBuffer" = fn () ?Buffer;
         pub const @"-setVisibilityResultBuffer:" = fn (?Buffer) void;
         pub const @"-renderTargetArrayLength" = fn () objc.UInteger;
@@ -1943,6 +1943,190 @@ pub const RenderPassDepthAttachmentDescriptor = extern struct {
         pub const @"-setClearDepth:" = fn (f64) void;
         pub const @"-depthResolveFilter" = fn () MultisampleDepthResolveFilter;
         pub const @"-setDepthResolveFilter:" = fn (MultisampleDepthResolveFilter) void;
+    };
+};
+
+/// `MTLRenderPassStencilAttachmentDescriptor`, a subclass of `MTLRenderPassAttachmentDescriptor`.
+pub const RenderPassStencilAttachmentDescriptor = extern struct {
+    object: objc.Object,
+
+    const Self = @This();
+    pub const Super = RenderPassAttachmentDescriptor;
+    pub const class_name = "MTLRenderPassStencilAttachmentDescriptor";
+
+    pub fn class() objc.Class {
+        return lookUp(class_name);
+    }
+
+    /// An uninitialised instance, for an `init...` method. Yours.
+    pub fn alloc() Self {
+        return class().msgSend(Self, "alloc", .{});
+    }
+
+    /// `[[MTLRenderPassStencilAttachmentDescriptor alloc] init]`. Yours.
+    pub fn new() Self {
+        return class().msgSend(Self, "new", .{});
+    }
+
+    /// An object that came from elsewhere, taken to be a `MTLRenderPassStencilAttachmentDescriptor`.
+    pub fn from(object: objc.Object) Self {
+        return .{ .object = object };
+    }
+
+    /// This object as a superclass's wrapper, or `objc.Object`.
+    pub fn into(self: Self, comptime T: type) T {
+        if (!comptime inherits(Self, T)) @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        return objc.abi.wrap(T, self.object);
+    }
+
+    pub fn retain(self: Self) Self {
+        return .{ .object = self.object.retain() };
+    }
+
+    pub fn release(self: Self) void {
+        self.object.release();
+    }
+
+    pub fn autorelease(self: Self) Self {
+        return .{ .object = self.object.autorelease() };
+    }
+
+    /// `-[MTLRenderPassStencilAttachmentDescriptor clearStencil]`
+    pub fn clearStencil(self: Self) u32 {
+        return self.object.msgSend(u32, "clearStencil", .{});
+    }
+
+    /// `-[MTLRenderPassStencilAttachmentDescriptor setClearStencil:]`
+    pub fn setClearStencil(self: Self, clear_stencil: u32) void {
+        return self.object.msgSend(void, "setClearStencil:", .{clear_stencil});
+    }
+
+    /// `-[MTLRenderPassStencilAttachmentDescriptor stencilResolveFilter]`
+    pub fn stencilResolveFilter(self: Self) MultisampleStencilResolveFilter {
+        return self.object.msgSend(MultisampleStencilResolveFilter, "stencilResolveFilter", .{});
+    }
+
+    /// `-[MTLRenderPassStencilAttachmentDescriptor setStencilResolveFilter:]`
+    pub fn setStencilResolveFilter(self: Self, stencil_resolve_filter: MultisampleStencilResolveFilter) void {
+        return self.object.msgSend(void, "setStencilResolveFilter:", .{stencil_resolve_filter});
+    }
+
+    /// `-[MTLRenderPassAttachmentDescriptor texture]`
+    pub fn texture(self: Self) ?Texture {
+        return self.object.msgSend(?Texture, "texture", .{});
+    }
+
+    /// `-[MTLRenderPassAttachmentDescriptor setTexture:]`
+    pub fn setTexture(self: Self, texture_: ?Texture) void {
+        return self.object.msgSend(void, "setTexture:", .{texture_});
+    }
+
+    /// `-[MTLRenderPassAttachmentDescriptor level]`
+    pub fn level(self: Self) objc.UInteger {
+        return self.object.msgSend(objc.UInteger, "level", .{});
+    }
+
+    /// `-[MTLRenderPassAttachmentDescriptor setLevel:]`
+    pub fn setLevel(self: Self, level_: objc.UInteger) void {
+        return self.object.msgSend(void, "setLevel:", .{level_});
+    }
+
+    /// `-[MTLRenderPassAttachmentDescriptor slice]`
+    pub fn slice(self: Self) objc.UInteger {
+        return self.object.msgSend(objc.UInteger, "slice", .{});
+    }
+
+    /// `-[MTLRenderPassAttachmentDescriptor setSlice:]`
+    pub fn setSlice(self: Self, slice_: objc.UInteger) void {
+        return self.object.msgSend(void, "setSlice:", .{slice_});
+    }
+
+    /// `-[MTLRenderPassAttachmentDescriptor depthPlane]`
+    pub fn depthPlane(self: Self) objc.UInteger {
+        return self.object.msgSend(objc.UInteger, "depthPlane", .{});
+    }
+
+    /// `-[MTLRenderPassAttachmentDescriptor setDepthPlane:]`
+    pub fn setDepthPlane(self: Self, depth_plane: objc.UInteger) void {
+        return self.object.msgSend(void, "setDepthPlane:", .{depth_plane});
+    }
+
+    /// `-[MTLRenderPassAttachmentDescriptor resolveTexture]`
+    pub fn resolveTexture(self: Self) ?Texture {
+        return self.object.msgSend(?Texture, "resolveTexture", .{});
+    }
+
+    /// `-[MTLRenderPassAttachmentDescriptor setResolveTexture:]`
+    pub fn setResolveTexture(self: Self, resolve_texture: ?Texture) void {
+        return self.object.msgSend(void, "setResolveTexture:", .{resolve_texture});
+    }
+
+    /// `-[MTLRenderPassAttachmentDescriptor resolveLevel]`
+    pub fn resolveLevel(self: Self) objc.UInteger {
+        return self.object.msgSend(objc.UInteger, "resolveLevel", .{});
+    }
+
+    /// `-[MTLRenderPassAttachmentDescriptor setResolveLevel:]`
+    pub fn setResolveLevel(self: Self, resolve_level: objc.UInteger) void {
+        return self.object.msgSend(void, "setResolveLevel:", .{resolve_level});
+    }
+
+    /// `-[MTLRenderPassAttachmentDescriptor resolveSlice]`
+    pub fn resolveSlice(self: Self) objc.UInteger {
+        return self.object.msgSend(objc.UInteger, "resolveSlice", .{});
+    }
+
+    /// `-[MTLRenderPassAttachmentDescriptor setResolveSlice:]`
+    pub fn setResolveSlice(self: Self, resolve_slice: objc.UInteger) void {
+        return self.object.msgSend(void, "setResolveSlice:", .{resolve_slice});
+    }
+
+    /// `-[MTLRenderPassAttachmentDescriptor resolveDepthPlane]`
+    pub fn resolveDepthPlane(self: Self) objc.UInteger {
+        return self.object.msgSend(objc.UInteger, "resolveDepthPlane", .{});
+    }
+
+    /// `-[MTLRenderPassAttachmentDescriptor setResolveDepthPlane:]`
+    pub fn setResolveDepthPlane(self: Self, resolve_depth_plane: objc.UInteger) void {
+        return self.object.msgSend(void, "setResolveDepthPlane:", .{resolve_depth_plane});
+    }
+
+    /// `-[MTLRenderPassAttachmentDescriptor loadAction]`
+    pub fn loadAction(self: Self) LoadAction {
+        return self.object.msgSend(LoadAction, "loadAction", .{});
+    }
+
+    /// `-[MTLRenderPassAttachmentDescriptor setLoadAction:]`
+    pub fn setLoadAction(self: Self, load_action: LoadAction) void {
+        return self.object.msgSend(void, "setLoadAction:", .{load_action});
+    }
+
+    /// `-[MTLRenderPassAttachmentDescriptor storeAction]`
+    pub fn storeAction(self: Self) StoreAction {
+        return self.object.msgSend(StoreAction, "storeAction", .{});
+    }
+
+    /// `-[MTLRenderPassAttachmentDescriptor setStoreAction:]`
+    pub fn setStoreAction(self: Self, store_action: StoreAction) void {
+        return self.object.msgSend(void, "setStoreAction:", .{store_action});
+    }
+
+    /// `-[MTLRenderPassAttachmentDescriptor storeActionOptions]`
+    pub fn storeActionOptions(self: Self) StoreActionOptions {
+        return self.object.msgSend(StoreActionOptions, "storeActionOptions", .{});
+    }
+
+    /// `-[MTLRenderPassAttachmentDescriptor setStoreActionOptions:]`
+    pub fn setStoreActionOptions(self: Self, store_action_options: StoreActionOptions) void {
+        return self.object.msgSend(void, "setStoreActionOptions:", .{store_action_options});
+    }
+
+    /// Each method's signature, for `objc.Subclass` to check overrides against.
+    pub const signatures = struct {
+        pub const @"-clearStencil" = fn () u32;
+        pub const @"-setClearStencil:" = fn (u32) void;
+        pub const @"-stencilResolveFilter" = fn () MultisampleStencilResolveFilter;
+        pub const @"-setStencilResolveFilter:" = fn (MultisampleStencilResolveFilter) void;
     };
 };
 
