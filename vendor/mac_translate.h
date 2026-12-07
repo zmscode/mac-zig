@@ -437,9 +437,17 @@ typedef struct CGImageMetadataTag *CGImageMetadataTagRef;
    __BLOCKS__ guard that defines it. A block is passed as a pointer, so it
    is declared taking one; mac.corevideo uses the function-pointer
    callback instead. */
+/* Zig 0.17.1's translator does define __BLOCKS__, which would let the
+   block typedef through -- and the macro below would turn it into
+   `typedef CVReturn (^void *)(...)`. So __BLOCKS__ is also put away for
+   CoreVideo and put back after, which keeps both translators on the same
+   path. */
+#pragma push_macro("__BLOCKS__")
+#undef __BLOCKS__
 #define CVDisplayLinkOutputHandler void *
 #include <CoreVideo/CoreVideo.h>
 #undef CVDisplayLinkOutputHandler
+#pragma pop_macro("__BLOCKS__")
 #pragma pop_macro("API_DEPRECATED_BEGIN")
 #pragma pop_macro("API_DEPRECATED_END")
 /* Only the sample buffer and what it needs; the rest of CoreMedia reaches
