@@ -43,6 +43,9 @@ pub const Error = error{
     ObjcException,
 };
 
+/// What copying something out into the caller's memory can fail with.
+pub const CopyError = Error || std.mem.Allocator.Error;
+
 /// Turns a null return into an error union. Every wrapper over a
 /// create-or-null call goes through here.
 ///
@@ -50,6 +53,8 @@ pub const Error = error{
 /// while null that means *absent* -- no palette on this surface, no data on
 /// this context -- is returned as an optional instead. A `?T` from this
 /// binding is a real answer; an error is a failure.
+// P8 exception: this MAY take `anytype`, because the translated API has a pointer type per
+// handle and the result keeps it. `pointer` MUST be an optional; nothing else compiles.
 pub inline fn checkPtr(pointer: anytype) Error!@TypeOf(pointer.?) {
     return pointer orelse Error.Failed;
 }

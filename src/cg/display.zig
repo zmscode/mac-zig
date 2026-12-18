@@ -53,25 +53,25 @@ pub const Display = struct {
     /// Every display that can currently draw. `buffer` is filled and the
     /// populated prefix returned, so no allocation happens here.
     pub fn active(buffer: *[max_displays]Display) Error![]Display {
+        var ids: [max_displays]raw.CGDirectDisplayID = undefined;
         var count: u32 = 0;
-        try errors.checkCode(raw.CGGetActiveDisplayList(
-            max_displays,
-            @ptrCast(buffer),
-            &count,
-        ));
-        return buffer[0..count];
+        try errors.checkCode(raw.CGGetActiveDisplayList(max_displays, &ids, &count));
+        return fill(buffer, ids[0..count]);
     }
 
     /// Every display the system knows about, including ones mirrored into
     /// another and therefore not drawing on their own.
     pub fn online(buffer: *[max_displays]Display) Error![]Display {
+        var ids: [max_displays]raw.CGDirectDisplayID = undefined;
         var count: u32 = 0;
-        try errors.checkCode(raw.CGGetOnlineDisplayList(
-            max_displays,
-            @ptrCast(buffer),
-            &count,
-        ));
-        return buffer[0..count];
+        try errors.checkCode(raw.CGGetOnlineDisplayList(max_displays, &ids, &count));
+        return fill(buffer, ids[0..count]);
+    }
+
+    fn fill(buffer: *[max_displays]Display, ids: []const raw.CGDirectDisplayID) []Display {
+        std.debug.assert(ids.len <= buffer.len);
+        for (ids, buffer[0..ids.len]) |id, *slot| slot.* = .{ .id = id };
+        return buffer[0..ids.len];
     }
 
     /// The display showing `point`, or null when nothing does -- which
@@ -92,6 +92,7 @@ pub const Display = struct {
     /// straight to `bestFor` without conversion.
     pub fn containing(point: Point) ?Display {
         var buffer: [max_displays]Display = undefined;
+        // No window server to ask means no display to find.
         const found = allContaining(point, &buffer) catch return null;
         if (found.len == 0) return null;
         return found[0];
@@ -100,26 +101,18 @@ pub const Display = struct {
     /// Every display showing `point`. More than one means they are
     /// mirrored; zero means the point is off every screen.
     pub fn allContaining(point: Point, buffer: *[max_displays]Display) Error![]Display {
+        var ids: [max_displays]raw.CGDirectDisplayID = undefined;
         var count: u32 = 0;
-        try errors.checkCode(raw.CGGetDisplaysWithPoint(
-            point.toRaw(),
-            max_displays,
-            @ptrCast(buffer),
-            &count,
-        ));
-        return buffer[0..count];
+        try errors.checkCode(raw.CGGetDisplaysWithPoint(point.toRaw(), max_displays, &ids, &count));
+        return fill(buffer, ids[0..count]);
     }
 
     /// Every display `area` overlaps, in no particular order.
     pub fn intersecting(area: Rect, buffer: *[max_displays]Display) Error![]Display {
+        var ids: [max_displays]raw.CGDirectDisplayID = undefined;
         var count: u32 = 0;
-        try errors.checkCode(raw.CGGetDisplaysWithRect(
-            area.toRaw(),
-            max_displays,
-            @ptrCast(buffer),
-            &count,
-        ));
-        return buffer[0..count];
+        try errors.checkCode(raw.CGGetDisplaysWithRect(area.toRaw(), max_displays, &ids, &count));
+        return fill(buffer, ids[0..count]);
     }
 
     /// The display `area` sits on most -- the one with the largest overlap.
@@ -130,6 +123,7 @@ pub const Display = struct {
     /// touches no display at all.
     pub fn bestFor(area: Rect) ?Display {
         var buffer: [max_displays]Display = undefined;
+        // No window server to ask means no display to find.
         const candidates = intersecting(area, &buffer) catch return null;
 
         var best: ?Display = null;
@@ -353,6 +347,8 @@ pub const ModeList = struct {
     pub fn at(self: ModeList, index: usize) ?Mode {
         if (index >= self.count()) return null;
         const value = raw.CFArrayGetValueAtIndex(self.handle, @intCast(index)) orelse return null;
+        // P9 exception: this MAY cast an array's item, because a CFArray has no static type.
+        // `handle` MUST come from CGDisplayCopyAllDisplayModes, whose items are CGDisplayMode.
         return .{ .handle = @ptrCast(@constCast(value)) };
     }
 

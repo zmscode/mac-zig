@@ -39,6 +39,7 @@
 //! | `reopened(context, visible) bool`  | the Dock icon was clicked                   |
 
 const std = @import("std");
+const cast = @import("../cast.zig");
 const objc = @import("../objc/objc.zig");
 const foundation = @import("../foundation/foundation.zig");
 const dispatch = @import("../dispatch/dispatch.zig");
@@ -72,26 +73,25 @@ pub const Options = struct {
 /// Runs the application until it quits. See the top of this file.
 /// `context` is a pointer handed to every handler; `Handlers` is a struct
 /// of the optional functions listed there.
+// P8 exception: `context` MAY be `anytype`, because the caller's state can be any type.
+// It MUST be a pointer to one item, which `cast.checkPointer` checks.
 pub fn run(options: Options, context: anytype, comptime Handlers: type) void {
     const C = @TypeOf(context);
-    if (@typeInfo(C) != .pointer) @compileError("the context for appkit.app.run must be a pointer");
+    comptime cast.checkPointer(C);
     if (!dispatch.isMainThread()) @panic("appkit.app.run must be called on the main thread");
 
     const Erased = struct {
-        fn cast(pointer: ?*anyopaque) C {
-            return @ptrCast(@alignCast(pointer));
-        }
         fn launched(pointer: ?*anyopaque) void {
-            if (@hasDecl(Handlers, "launched")) Handlers.launched(cast(pointer));
+            if (@hasDecl(Handlers, "launched")) Handlers.launched(cast.restore(C, pointer));
         }
         fn shouldQuit(pointer: ?*anyopaque) bool {
-            return if (@hasDecl(Handlers, "shouldQuit")) Handlers.shouldQuit(cast(pointer)) else true;
+            return if (@hasDecl(Handlers, "shouldQuit")) Handlers.shouldQuit(cast.restore(C, pointer)) else true;
         }
         fn willQuit(pointer: ?*anyopaque) void {
-            if (@hasDecl(Handlers, "willQuit")) Handlers.willQuit(cast(pointer));
+            if (@hasDecl(Handlers, "willQuit")) Handlers.willQuit(cast.restore(C, pointer));
         }
         fn reopened(pointer: ?*anyopaque, visible: bool) bool {
-            return if (@hasDecl(Handlers, "reopened")) Handlers.reopened(cast(pointer), visible) else true;
+            return if (@hasDecl(Handlers, "reopened")) Handlers.reopened(cast.restore(C, pointer), visible) else true;
         }
     };
 
@@ -99,13 +99,14 @@ pub fn run(options: Options, context: anytype, comptime Handlers: type) void {
     defer pool.deinit();
 
     const app = Application.sharedApplication();
+    // False when the policy cannot change, and then the app runs as it was.
     _ = app.setActivationPolicy(options.activation_policy);
     if (options.standard_menu) app.setMainMenu(standardMenu(appName(options.name)));
 
     const delegate = Delegate.new();
     defer delegate.release();
     delegate.state().* = .{
-        .context = @ptrCast(@constCast(context)),
+        .context = cast.erase(context),
         .launched = Erased.launched,
         .should_quit = Erased.shouldQuit,
         .will_quit = Erased.willQuit,
@@ -124,6 +125,7 @@ pub fn run(options: Options, context: anytype, comptime Handlers: type) void {
 /// The name the application goes by: `name`, the bundle's, or the
 /// process's. Autoreleased.
 fn appName(name: ?[:0]const u8) String {
+    // A name that is not UTF-8 is left blank: it is only a menu's title.
     if (name) |given| return (String.init(given) catch String.literal("")).autorelease();
     const bundle = objc.getClass("NSBundle").?.msgSend(objc.Object, "mainBundle", .{});
     if (bundle.msgSend(?String, "objectForInfoDictionaryKey:", .{String.literal("CFBundleName")})) |bundled| {
@@ -162,6 +164,8 @@ pub fn requestQuit() void {
 
 /// Runs `f(context)` on the main thread, soon. The way back to AppKit
 /// from another thread.
+// P8 exception: `context` MAY be `anytype`, because the caller's state can be any type.
+// It MUST be a pointer to one item, which `cast.checkPointer` checks.
 pub fn onMain(context: anytype, comptime f: fn (@TypeOf(context)) void) void {
     dispatch.Queue.main().async(context, f);
 }
@@ -182,9 +186,17 @@ const Delegate = objc.Subclass(.{
     .protocols = .{generated.ApplicationDelegate},
 }, struct {
     context: ?*anyopaque = null,
+    // P9 exception: this MAY be a stored function pointer, because it is the handler of one event,
+    // set once and called at one place. It MUST NOT grow into a table that code is dispatched through.
     launched: *const fn (?*anyopaque) void = noLaunch,
+    // P9 exception: this MAY be a stored function pointer, because it is the handler of one event,
+    // set once and called at one place. It MUST NOT grow into a table that code is dispatched through.
     should_quit: *const fn (?*anyopaque) bool = alwaysQuit,
+    // P9 exception: this MAY be a stored function pointer, because it is the handler of one event,
+    // set once and called at one place. It MUST NOT grow into a table that code is dispatched through.
     will_quit: *const fn (?*anyopaque) void = noLaunch,
+    // P9 exception: this MAY be a stored function pointer, because it is the handler of one event,
+    // set once and called at one place. It MUST NOT grow into a table that code is dispatched through.
     reopened: *const fn (?*anyopaque, bool) bool = alwaysReopen,
     quit_after_last_window_closes: bool = true,
     activate: bool = true,

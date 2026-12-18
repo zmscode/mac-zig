@@ -8,6 +8,7 @@ const errors = @import("../errors.zig");
 const error_object = @import("error_object.zig");
 
 const Error = errors.Error;
+const CopyError = errors.CopyError;
 const Object = objc.Object;
 const ErrorObject = error_object.ErrorObject;
 
@@ -44,11 +45,14 @@ pub const String = extern struct {
     pub fn literal(comptime text: [:0]const u8) String {
         const Cache = struct {
             const key = text;
+            // P6 exception: this MAY be a mutable global, because a literal is made once and kept for
+            // the life of the process. It MUST be read and written only with atomics.
             var value: objc.abi.Id = null;
         };
         if (@atomicLoad(objc.abi.Id, &Cache.value, .acquire)) |value| return .{ .object = .{ .value = value } };
         if (comptime !std.unicode.utf8ValidateSlice(text)) @compileError("not UTF-8: " ++ text);
         // Valid UTF-8 cannot fail, short of running out of memory.
+        // There is nothing a caller could do about that, so it stops here.
         const made = init(Cache.key) catch @panic("out of memory");
         // Two threads may both get here; the loser's copy is released.
         if (@cmpxchgStrong(objc.abi.Id, &Cache.value, null, made.object.value, .acq_rel, .acquire)) |winner| {
@@ -124,12 +128,17 @@ pub const String = extern struct {
     /// The UTF-8 form, borrowed. It lives in an autoreleased buffer, so it
     /// is valid until the pool drains or the string is freed, whichever is
     /// first. `toOwnedSlice` for anything longer.
+    ///
+    /// Empty when the string has no UTF-8 form, because it holds half of a
+    /// surrogate pair; `toOwnedSlice` reports that as an error.
     pub fn utf8(self: String) [:0]const u8 {
-        return std.mem.span(self.object.msgSend([*:0]const u8, "UTF8String", .{}));
+        return std.mem.span(self.object.msgSend(?[*:0]const u8, "UTF8String", .{}) orelse return "");
     }
 
     /// A UTF-8 copy in memory the caller owns.
-    pub fn toOwnedSlice(self: String, allocator: std.mem.Allocator) ![]u8 {
+    // P3 exception: this MAY allocate outside setup, because the length is known only once the value
+    // exists. It MUST use only the allocator it is given, and free on every failure.
+    pub fn toOwnedSlice(self: String, allocator: std.mem.Allocator) CopyError![]u8 {
         return self.asCf().toOwnedSlice(allocator);
     }
 
@@ -214,4 +223,19 @@ test "a missing file is an error with details" {
     defer details.deinit();
     try std.testing.expect(details.code() != 0);
     try std.testing.expect(details.domain().eql(.literal("NSCocoaErrorDomain")));
+}
+
+test "a string with no UTF-8 form reads as empty, and copies as an error" {
+    const pool = objc.AutoreleasePool.init();
+    defer pool.deinit();
+
+    // Half of a surrogate pair: legal in UTF-16, and in no other encoding.
+    const half: [1]u16 = .{0xD800};
+    const broken = String.class().msgSend(String, "stringWithCharacters:length:", .{
+        &half,
+        @as(objc.UInteger, half.len),
+    });
+    try std.testing.expectEqual(@as(usize, 1), broken.length());
+    try std.testing.expectEqualStrings("", broken.utf8());
+    try std.testing.expectError(Error.Failed, broken.toOwnedSlice(std.testing.allocator));
 }

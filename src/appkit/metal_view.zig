@@ -37,6 +37,7 @@
 //! drawable is free -- which is how a frame that runs long shows up.
 
 const std = @import("std");
+const cast = @import("../cast.zig");
 const objc = @import("../objc/objc.zig");
 const foundation = @import("../foundation/foundation.zig");
 const cg = @import("../cg/cg.zig");
@@ -44,6 +45,8 @@ const metal = @import("../metal/metal.zig");
 const errors = @import("../errors.zig");
 const generated = @import("generated.zig");
 const dispatch = @import("../dispatch/dispatch.zig");
+// P8 exception: the feature flags MAY choose what is compiled, because a dependent links only
+// the frameworks it asks for. Each flag MUST also be listed in README's "Build options".
 const has_corevideo = @import("mac_build_options").corevideo;
 const corevideo = if (has_corevideo) @import("../corevideo/corevideo.zig") else struct {};
 
@@ -119,17 +122,19 @@ pub const MetalView = struct {
     /// `Handlers.resized(context, pixels)` -- if there is one -- when its
     /// drawable changes size. `context` is a pointer that must outlive the
     /// view. Yours to `deinit`.
+    // P8 exception: `context` MAY be `anytype`, because the caller's state can be any type.
+    // It MUST be a pointer to one item, which `cast.checkPointer` checks.
     pub fn init(options: Options, context: anytype, comptime Handlers: type) Error!MetalView {
         const C = @TypeOf(context);
-        if (@typeInfo(C) != .pointer) @compileError("the context for a MetalView must be a pointer");
+        comptime cast.checkPointer(C);
         if (!@hasDecl(Handlers, "draw")) @compileError(@typeName(Handlers) ++ " needs a draw(context, Frame) function");
 
         const Erased = struct {
             fn draw(pointer: ?*anyopaque, frame: Frame) void {
-                Handlers.draw(@as(C, @ptrCast(@alignCast(pointer))), frame);
+                Handlers.draw(cast.restore(C, pointer), frame);
             }
             fn resized(pointer: ?*anyopaque, pixels: cg.Size) void {
-                if (@hasDecl(Handlers, "resized")) Handlers.resized(@as(C, @ptrCast(@alignCast(pointer))), pixels);
+                if (@hasDecl(Handlers, "resized")) Handlers.resized(cast.restore(C, pointer), pixels);
             }
         };
 
@@ -146,7 +151,7 @@ pub const MetalView = struct {
 
         const instance = Instance.alloc().msgSend(Instance, "initWithFrame:", .{options.frame});
         instance.state().* = .{
-            .context = @ptrCast(@constCast(context)),
+            .context = cast.erase(context),
             .draw = Erased.draw,
             .resized = Erased.resized,
             .device = gpu,
@@ -191,7 +196,11 @@ pub const MetalView = struct {
 
 const Instance = objc.Subclass(.{ .name = "MacZigMetalView", .superclass = generated.View }, struct {
     context: ?*anyopaque = null,
+    // P9 exception: this MAY be a stored function pointer, because it is the handler of one event,
+    // set once and called at one place. It MUST NOT grow into a table that code is dispatched through.
     draw: *const fn (?*anyopaque, MetalView.Frame) void = noDraw,
+    // P9 exception: this MAY be a stored function pointer, because it is the handler of one event,
+    // set once and called at one place. It MUST NOT grow into a table that code is dispatched through.
     resized: *const fn (?*anyopaque, cg.Size) void = noResize,
     device: ?metal.Device = null,
     queue: ?metal.CommandQueue = null,
@@ -326,10 +335,15 @@ const Instance = objc.Subclass(.{ .name = "MacZigMetalView", .superclass = gener
         /// A tick is on its way to the main thread; further ones are dropped.
         pending: std.atomic.Value(bool) = .init(false),
 
+        // P3 exception: this MAY use a global allocator after setup, because AppKit decides when the
+        // view enters a window and has none to pass. Each `start` MUST be freed once, by `stop` or
+        // by `deliver`.
         const allocator = std.heap.smp_allocator;
 
         fn start(instance: Instance) ?*Forwarder {
             if (!has_corevideo) return null;
+            std.debug.assert(dispatch.isMainThread());
+            // Every failure here means the same: the timer stands in.
             const link = corevideo.DisplayLink.init() catch return null;
             const forwarder = allocator.create(Forwarder) catch {
                 link.deinit();
@@ -355,6 +369,7 @@ const Instance = objc.Subclass(.{ .name = "MacZigMetalView", .superclass = gener
 
         /// The main thread.
         fn deliver(forwarder: *Forwarder) void {
+            std.debug.assert(dispatch.isMainThread());
             forwarder.pending.store(false, .release);
             if (forwarder.target) |instance| {
                 instance.state().@"step:"(instance.object);
@@ -368,6 +383,8 @@ const Instance = objc.Subclass(.{ .name = "MacZigMetalView", .superclass = gener
         /// running, so none follows; one already sent to the main queue
         /// frees the forwarder when it arrives.
         fn stop(forwarder: *Forwarder) void {
+            std.debug.assert(dispatch.isMainThread());
+            std.debug.assert(forwarder.target != null);
             if (has_corevideo) forwarder.link.deinit();
             forwarder.target = null;
             if (!forwarder.pending.load(.acquire)) allocator.destroy(forwarder);

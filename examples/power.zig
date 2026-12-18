@@ -2,6 +2,9 @@
 //!
 //!     zig build run-power
 
+// P3 exception (this file): this example MAY allocate as it runs, because it does one thing and exits.
+// It MUST free what it allocates, as a longer-lived program would have to.
+
 const std = @import("std");
 const mac = @import("mac");
 
@@ -14,6 +17,7 @@ pub fn main() !void {
     }
 
     var debug_allocator: std.heap.DebugAllocator(.{}) = .init;
+    // It prints each leak itself, which is all this example would do.
     defer _ = debug_allocator.deinit();
     const allocator = debug_allocator.allocator();
 

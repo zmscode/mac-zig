@@ -1,3 +1,9 @@
+//! The generated AppKit wrappers, and the hand-written parts built on them:
+//! that all of it compiles, and that a sample does what AppKit documents.
+
+// P8 exception (this file): the tests of generated code MAY reflect on it, because naming each of its
+// thousands of declarations is not practical. That MUST NOT be used outside a test.
+
 const std = @import("std");
 const objc = @import("../objc/objc.zig");
 const foundation = @import("../foundation/foundation.zig");
@@ -70,6 +76,8 @@ test "inherited methods need no conversion, and structs and cg types come throug
 }
 
 test "inheritance is checked at compile time" {
+    // P9 exception: this test MAY make up a pointer, because it only compares it. It MUST NOT be
+    // sent a message.
     const window = appkit.Window.from(.{ .value = @ptrFromInt(0x1000) });
     try std.testing.expect(window.into(appkit.Responder).object.value == window.object.value);
     try std.testing.expect(window.into(objc.Object).value == window.object.value);
@@ -285,8 +293,14 @@ test "mouse and key events reach a view through the window" {
 
 // -- Metal on screen -----------------------------------------------------
 
+// P8 exception: the feature flags MAY choose what is compiled, because a dependent links only
+// the frameworks it asks for. Each flag MUST also be listed in README's "Build options".
 const build_options = @import("mac_build_options");
 const raw = @import("mac_raw");
+
+/// `MetalView.Timing`, or its names alone in a build without Metal, whose
+/// tests are skipped.
+const Timing = if (build_options.metal) appkit.MetalView.Timing else enum { automatic, core_video, timer };
 
 test "a MetalView draws frames from its display link" {
     try drawsFrames(.automatic);
@@ -322,17 +336,18 @@ test "a MetalView freed with a CoreVideo tick still on its way is left alone by 
         window.orderFront(null);
         // Long enough for CoreVideo to tick and post to the main queue, but
         // the main queue is not run before the view goes.
-        std.Io.sleep(std.testing.io, .fromMilliseconds(40), .awake) catch {};
+        try std.Io.sleep(std.testing.io, .fromMilliseconds(40), .awake);
         window.orderOut(null);
         window.setContentView(null);
         window.release();
         view.deinit();
     }
-    // Now deliver whatever was posted: it must find the views gone.
+    // Now deliver whatever was posted: it must find the views gone. Why the
+    // run loop stopped says nothing about that.
     _ = raw.CFRunLoopRunInMode(raw.kCFRunLoopDefaultMode, 0.1, 0);
 }
 
-fn drawsFrames(timing: anytype) !void {
+fn drawsFrames(timing: Timing) !void {
     if (!build_options.metal) return error.SkipZigTest;
     const metal = @import("../metal/metal.zig");
 
@@ -378,6 +393,7 @@ fn drawsFrames(timing: anytype) !void {
     window.orderFront(null);
     defer window.orderOut(null);
 
+    // Ends by running out of time; what it did is in `counter`.
     _ = raw.CFRunLoopRunInMode(raw.kCFRunLoopDefaultMode, 0.5, 0);
 
     try std.testing.expect(counter.frames >= 3);

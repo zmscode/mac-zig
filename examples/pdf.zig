@@ -2,6 +2,9 @@
 //!
 //!     zig build run-pdf
 
+// P3 exception (this file): this example MAY allocate as it runs, because it does one thing and exits.
+// It MUST free what it allocates, as a longer-lived program would have to.
+
 const std = @import("std");
 const mac = @import("mac");
 const cg = mac.cg;
@@ -11,6 +14,7 @@ const page_box = cg.Rect.init(0, 0, 612, 792);
 
 pub fn main() !void {
     var debug_allocator: std.heap.DebugAllocator(.{}) = .init;
+    // It prints each leak itself, which is all this example would do.
     defer _ = debug_allocator.deinit();
     const allocator = debug_allocator.allocator();
 
@@ -57,21 +61,7 @@ fn write(allocator: std.mem.Allocator, path: []const u8) !void {
             try cg.text.draw(ctx, label, font, .init(56, page_box.height() - 78), null);
         }
 
-        // A little vector content so the page is not just rectangles.
-        ctx.setStrokeColor(.hex(0x2ECC71));
-        ctx.setLineWidth(6);
-        ctx.setLineCap(.round);
-
-        const steps = 40;
-        ctx.beginPath();
-        for (0..steps + 1) |s| {
-            const t = @as(cg.Float, @floatFromInt(s)) / steps;
-            const x = 56 + t * (page_box.width() - 112);
-            const phase = @as(cg.Float, @floatFromInt(i)) * 0.8;
-            const y = 400 + @sin(t * std.math.tau + phase) * 120;
-            if (s == 0) ctx.moveTo(.init(x, y)) else ctx.lineTo(.init(x, y));
-        }
-        ctx.strokePath();
+        drawWave(ctx, i);
 
         // A link on every page but the last.
         if (i < 2) {
@@ -80,6 +70,24 @@ fn write(allocator: std.mem.Allocator, path: []const u8) !void {
             ctx.setPdfUrlForRect(url, .init(56, 96, 200, 24));
         }
     }
+}
+
+/// A little vector content so the page is not just rectangles.
+fn drawWave(ctx: cg.Context, page_index: usize) void {
+    ctx.setStrokeColor(.hex(0x2ECC71));
+    ctx.setLineWidth(6);
+    ctx.setLineCap(.round);
+
+    const steps = 40;
+    ctx.beginPath();
+    for (0..steps + 1) |s| {
+        const t = @as(cg.Float, @floatFromInt(s)) / steps;
+        const x = 56 + t * (page_box.width() - 112);
+        const phase = @as(cg.Float, @floatFromInt(page_index)) * 0.8;
+        const y = 400 + @sin(t * std.math.tau + phase) * 120;
+        if (s == 0) ctx.moveTo(.init(x, y)) else ctx.lineTo(.init(x, y));
+    }
+    ctx.strokePath();
 }
 
 fn readBack(path: []const u8) !void {

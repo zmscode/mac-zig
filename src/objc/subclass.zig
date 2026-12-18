@@ -49,6 +49,10 @@
 //! called -- by `new`, or by anything else that needs it -- and once only,
 //! even with several threads racing to be first.
 
+// P8 exception (this file): this module MAY reflect on types, because a class is built from a struct's
+// declarations.
+// It MUST run at compile time, and reject a method that does not match the SDK's.
+
 const std = @import("std");
 const raw = @import("mac_raw");
 const abi = @import("abi.zig");
@@ -120,8 +124,18 @@ pub const Options = struct {
     }
 };
 
+/// The most generated types above a type that `into` and the signature
+/// check follow. The SDK's deepest is about ten.
+const supers_max = 64;
+
+/// How many times a thread asks whether another has finished registering a
+/// class, giving way in between: seconds, for work that takes microseconds.
+const adopt_tries_max = 10_000_000;
+
 /// An Objective-C class whose instance state is `State_`. See the top of
 /// this file, and `Options` for what `options` holds.
+// P4 exception: this function MAY be over 60 lines, because it returns a type and each of that
+// type's methods counts towards it. Every function inside it MUST be 60 lines or fewer.
 pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
     const options = comptime Options.read(options_);
     // `extern` so that a slice of them is a C array of object pointers,
@@ -152,7 +166,11 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
         };
 
         // Set once, by `register`, before `registered` is published.
+        // P6 exception: this MAY be a mutable global, because a class is registered with the runtime
+        // once for the process. It MUST be read and written only with atomics.
         var registered: ?*raw.struct_objc_class = null;
+        // P6 exception: this MAY be a mutable global, because the runtime chooses it when the class is
+        // registered. It MUST be written only before `registered`, with the same value every time.
         var state_offset: usize = undefined;
 
         /// The class, registered with the runtime on first use.
@@ -178,11 +196,15 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
 
         /// The instance's Zig state, inside the object.
         pub fn state(self: Self) *State {
+            // P9 exception: this MAY do arithmetic on the address, because the runtime gives a
+            // variable's place only as an offset. `object` MUST be an instance of this class.
             return @ptrFromInt(@intFromPtr(self.object.value) + state_offset);
         }
 
         /// The instance whose state this is.
         pub fn fromState(state_pointer: *const State) Self {
+            // P9 exception: this MAY do arithmetic on the address, because it undoes `state`.
+            // `state_pointer` MUST have come from `state`, not from a `State` of the caller's own.
             return .{ .object = .{ .value = @ptrFromInt(@intFromPtr(state_pointer) - state_offset) } };
         }
 
@@ -205,11 +227,11 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
             const roots = (if (options.superclass) |S| &[_]type{S} else &[_]type{}) ++ options.protocols;
             for (roots) |root| {
                 var current: type = root;
-                while (true) {
+                for (0..supers_max) |_| {
                     if (current == T) return true;
                     if (!@hasDecl(current, "Super") or current.Super == Object) break;
                     current = current.Super;
-                }
+                } else @compileError(@typeName(root) ++ " has more ancestors than supers_max");
             }
             return false;
         }
@@ -262,6 +284,8 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
                     "{s}: protocol {s} is not loaded -- is its framework linked?",
                     .{ options.name, protocol_name },
                 );
+                // Fails only when the class already adopts it, through a
+                // protocol listed before it, which is just as good.
                 cls.addProtocol(adopted) catch {};
             }
 
@@ -314,23 +338,26 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
         /// second is a name collision, and a class without our state is no
         /// use to us.
         fn adoptExisting() Class {
-            while (true) {
-                if (class_.getClass(options.name)) |existing| {
-                    if (raw.class_getInstanceVariable(existing.value, ivar_name) == null or
-                        existing.instanceSize() < @sizeOf(State))
-                    {
-                        std.debug.panic("a class named {s} already exists and is not this one", .{options.name});
-                    }
-                    publish(existing);
-                    return existing;
-                }
-                std.atomic.spinLoopHint();
+            const existing = for (0..adopt_tries_max) |_| {
+                if (class_.getClass(options.name)) |found| break found;
+                // A thread that cannot give way asks again at once.
+                std.Thread.yield() catch {};
+            } else std.debug.panic("{s}: the runtime would not make the class", .{options.name});
+
+            if (raw.class_getInstanceVariable(existing.value, ivar_name) == null or
+                existing.instanceSize() < @sizeOf(State))
+            {
+                std.debug.panic("a class named {s} already exists and is not this one", .{options.name});
             }
+            publish(existing);
+            return existing;
         }
 
         fn publish(cls: Class) void {
             const variable = raw.class_getInstanceVariable(cls.value, ivar_name).?;
-            state_offset = @intCast(raw.ivar_getOffset(variable));
+            const offset: usize = @intCast(raw.ivar_getOffset(variable));
+            std.debug.assert(offset % @alignOf(State) == 0);
+            state_offset = offset;
             @atomicStore(?*raw.struct_objc_class, &registered, cls.value, .release);
         }
 
@@ -352,13 +379,13 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
         fn findSignature(comptime key: []const u8) ?Found {
             if (options.superclass) |first| {
                 var current: type = first;
-                while (true) {
+                for (0..supers_max) |_| {
                     if (@hasDecl(current, "signatures") and @hasDecl(current.signatures, key)) {
                         return .{ .owner = current.class_name, .Signature = @field(current.signatures, key) };
                     }
                     if (!@hasDecl(current, "Super") or current.Super == Object) break;
                     current = current.Super;
-                }
+                } else @compileError(@typeName(first) ++ " has more ancestors than supers_max");
             }
             for (options.protocols) |P| {
                 if (@hasDecl(P.signatures, key)) return .{ .owner = P.protocol_name, .Signature = @field(P.signatures, key) };
@@ -402,6 +429,7 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
             const f = @field(State, decl);
             const params = @typeInfo(@TypeOf(f)).@"fn".param_types;
             comptime sel.checkArity(decl, params.len - 1, "the method " ++ decl);
+            // The class is new, so there was no implementation to return.
             _ = raw.class_replaceMethod(
                 target.value,
                 Sel.cached(decl).value,
@@ -433,6 +461,8 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
                     var args: std.meta.ArgsTuple(F) = undefined;
                     const object: Object = .{ .value = c_args[0].? };
                     args[0] = if (Receiver == Class)
+                        // P9 exception: this MAY cast the receiver to a class, because the runtime
+                        // passes both as `id`. The method MUST have been added to the metaclass.
                         Class{ .value = @ptrCast(object.value) }
                     else if (Receiver == Object)
                         object
@@ -444,6 +474,8 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
                     return abi.toAbi(R, @call(.auto, f, args));
                 }
             };
+            // P9 exception: this MAY cast the function to `IMP`, because the runtime stores every method
+            // as one type. `methodEncoding` MUST be given the same function's type.
             return @ptrCast(abi.cFunction(c_params, abi.Abi(R), Body.call));
         }
 
@@ -486,6 +518,8 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
 /// its layout. Two types of the same shape are interchangeable in a
 /// method's signature -- `appkit.View` for `objc.Object`, say -- and two of
 /// different shapes are a bug that would read garbage.
+// P1 exception: this MAY call itself once, because an enum and a packed struct have the shape of the
+// integer they are stored in. It is at compile time, and MUST call itself only with that integer.
 fn shape(comptime T: type) []const u8 {
     const A = abi.Abi(T);
     return comptime switch (@typeInfo(A)) {

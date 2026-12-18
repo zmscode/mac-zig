@@ -26,6 +26,7 @@ const errors = @import("../errors.zig");
 const cf = @import("../cf.zig");
 
 const Error = errors.Error;
+const CopyError = errors.CopyError;
 
 /// What is powering the machine.
 pub const State = enum {
@@ -92,10 +93,7 @@ pub const Snapshot = struct {
     providing: State,
 
     pub fn deinit(self: Snapshot, allocator: std.mem.Allocator) void {
-        for (self.sources) |source| {
-            allocator.free(source.name);
-            if (source.health) |h| allocator.free(h);
-        }
+        for (self.sources) |source| freeStrings(allocator, source);
         allocator.free(self.sources);
     }
 
@@ -117,7 +115,9 @@ pub const Snapshot = struct {
 ///
 /// On a machine with no battery this returns a snapshot with no sources and
 /// `providing` of `.ac`, rather than failing.
-pub fn snapshot(allocator: std.mem.Allocator) !Snapshot {
+// P3 exception: this MAY allocate outside setup, because only the system knows how many sources
+// there are. It MUST use only the allocator it is given, and free on every failure.
+pub fn snapshot(allocator: std.mem.Allocator) CopyError!Snapshot {
     const blob = raw.IOPSCopyPowerSourcesInfo();
     const checked_blob = try errors.checkPtr(blob);
     defer raw.CFRelease(checked_blob);
@@ -125,18 +125,13 @@ pub fn snapshot(allocator: std.mem.Allocator) !Snapshot {
     const providing = providingState(checked_blob);
 
     const list_ref = raw.IOPSCopyPowerSourcesList(checked_blob);
-    const list = cf.Array.fromRaw(try errors.checkPtr(list_ref)) orelse
-        return .{ .sources = &.{}, .providing = providing };
+    const list: cf.Array = .{ .handle = try errors.checkPtr(list_ref) };
     defer list.deinit();
 
     var sources: std.ArrayList(Source) = .empty;
-    errdefer {
-        for (sources.items) |source| {
-            allocator.free(source.name);
-            if (source.health) |h| allocator.free(h);
-        }
-        sources.deinit(allocator);
-    }
+    errdefer deinitSources(allocator, &sources);
+    // Room for every entry, so that a parsed source always has a place to go.
+    try sources.ensureTotalCapacityPrecise(allocator, list.count());
 
     var it = list.iterator();
     while (it.next()) |entry| {
@@ -146,7 +141,7 @@ pub fn snapshot(allocator: std.mem.Allocator) !Snapshot {
             raw.IOPSGetPowerSourceDescription(checked_blob, entry.toRaw()),
         ) orelse continue;
 
-        try sources.append(allocator, try parse(allocator, description));
+        sources.appendAssumeCapacity(try parse(allocator, description));
     }
 
     return .{
@@ -155,13 +150,37 @@ pub fn snapshot(allocator: std.mem.Allocator) !Snapshot {
     };
 }
 
-fn parse(allocator: std.mem.Allocator, description: cf.Dictionary) !Source {
-    const name = try description.lookupString(allocator, raw.kIOPSNameKey);
-    errdefer allocator.free(name);
+fn freeStrings(allocator: std.mem.Allocator, source: Source) void {
+    allocator.free(source.name);
+    if (source.health) |h| allocator.free(h);
+}
 
-    const health: ?[]const u8 =
-        description.lookupString(allocator, raw.kIOPSBatteryHealthKey) catch null;
-    errdefer if (health) |h| allocator.free(h);
+/// Frees a list that is still being built, with the strings in it.
+fn deinitSources(allocator: std.mem.Allocator, sources: *std.ArrayList(Source)) void {
+    for (sources.items) |source| freeStrings(allocator, source);
+    sources.deinit(allocator);
+}
+
+/// The source's own assessment, or null when it reports none.
+fn healthOf(allocator: std.mem.Allocator, description: cf.Dictionary) CopyError!?[]const u8 {
+    const reported = try description.lookup(cf.String, raw.kIOPSBatteryHealthKey) orelse return null;
+    return try reported.toOwnedSlice(allocator);
+}
+
+fn kindOf(description: cf.Dictionary) Error!Kind {
+    if (try description.lookupStringEquals(raw.kIOPSTypeKey, raw.kIOPSInternalBatteryType)) {
+        return .internal_battery;
+    }
+    if (try description.lookupStringEquals(raw.kIOPSTypeKey, raw.kIOPSUPSType)) return .ups;
+    return .unknown;
+}
+
+fn parse(allocator: std.mem.Allocator, description: cf.Dictionary) CopyError!Source {
+    // The strings come last, so that nothing after `name` but `health` can fail.
+    const kind = try kindOf(description);
+    const is_present = try description.lookupBool(raw.kIOPSIsPresentKey) orelse false;
+    const to_empty = try description.lookupInt(raw.kIOPSTimeToEmptyKey);
+    const to_full = try description.lookupInt(raw.kIOPSTimeToFullChargeKey);
 
     const current = try description.lookupInt(raw.kIOPSCurrentCapacityKey) orelse 0;
     const max = try description.lookupInt(raw.kIOPSMaxCapacityKey) orelse 0;
@@ -169,16 +188,15 @@ fn parse(allocator: std.mem.Allocator, description: cf.Dictionary) !Source {
     const is_charging = try description.lookupBool(raw.kIOPSIsChargingKey) orelse false;
     const state = try sourceState(description);
 
+    const name = try description.lookupString(allocator, raw.kIOPSNameKey);
+    errdefer allocator.free(name);
+    const health = try healthOf(allocator, description);
+
     return .{
         .name = name,
-        .kind = if (try description.lookupStringEquals(raw.kIOPSTypeKey, raw.kIOPSInternalBatteryType))
-            .internal_battery
-        else if (try description.lookupStringEquals(raw.kIOPSTypeKey, raw.kIOPSUPSType))
-            .ups
-        else
-            .unknown,
+        .kind = kind,
         .state = state,
-        .is_present = try description.lookupBool(raw.kIOPSIsPresentKey) orelse false,
+        .is_present = is_present,
         .is_charging = is_charging,
         .percent = percentOf(current, max),
         .current_capacity = current,
@@ -188,21 +206,16 @@ fn parse(allocator: std.mem.Allocator, description: cf.Dictionary) !Source {
         // machine on mains reports a time-to-empty of 0, which is not an
         // estimate that it is about to die. So each one is only taken when
         // the source is actually doing the thing it measures.
-        .time_to_empty = positiveMinutes(
-            try description.lookupInt(raw.kIOPSTimeToEmptyKey),
-            state == .battery,
-        ),
-        .time_to_full = positiveMinutes(
-            try description.lookupInt(raw.kIOPSTimeToFullChargeKey),
-            is_charging,
-        ),
+        .time_to_empty = positiveMinutes(to_empty, state == .battery),
+        .time_to_full = positiveMinutes(to_full, is_charging),
         .health = health,
     };
 }
 
 fn percentOf(current: i64, max: i64) u8 {
     if (max <= 0) return 0;
-    const ratio = @divTrunc(current * 100, max);
+    // Wider than the inputs, which come from a driver and could be anything.
+    const ratio = @divTrunc(@as(i128, current) * 100, max);
     return @intCast(std.math.clamp(ratio, 0, 100));
 }
 
@@ -212,7 +225,7 @@ fn positiveMinutes(value: ?i64, relevant: bool) ?u32 {
     // -1 is IOKit's "still estimating"; 0 is what it reports for the half
     // of the pair that does not apply.
     if (minutes <= 0) return null;
-    return @intCast(minutes);
+    return std.math.cast(u32, minutes);
 }
 
 fn sourceState(description: cf.Dictionary) Error!State {
@@ -237,6 +250,7 @@ fn providingState(blob: *const anyopaque) State {
         .{ raw.kIOPSBatteryPowerValue, State.battery },
         .{ raw.kIOPSOffLineValue, State.off_line },
     }) |pair| {
+        // Only out of memory, when there is no answer to give.
         const candidate = cf.String.init(pair[0]) catch return .unknown;
         defer candidate.deinit();
         if (raw.CFEqual(reported.handle, candidate.handle) != 0) return pair[1];
@@ -250,10 +264,13 @@ fn providingState(blob: *const anyopaque) State {
 /// Cheaper than a full `snapshot` -- no allocation, one call -- and this is
 /// the number a status bar wants.
 pub fn timeRemaining() ?u32 {
-    const seconds = raw.IOPSGetTimeRemainingEstimate();
+    return wholeMinutes(raw.IOPSGetTimeRemainingEstimate());
+}
+
+fn wholeMinutes(seconds: f64) ?u32 {
     // -1 is "still estimating", -2 is "unlimited", meaning on mains.
-    if (seconds < 0) return null;
-    return @intFromFloat(seconds / 60);
+    if (std.math.isNan(seconds) or seconds < 0) return null;
+    return std.math.lossyCast(u32, seconds / 60);
 }
 
 /// How close to empty the system thinks it is. This is what drives the
@@ -308,6 +325,10 @@ test "percent is clamped and safe at zero capacity" {
     try std.testing.expectEqual(@as(u8, 0), percentOf(50, 0));
     try std.testing.expectEqual(@as(u8, 50), percentOf(50, 100));
     try std.testing.expectEqual(@as(u8, 100), percentOf(200, 100));
+    // Nothing a driver could report overflows.
+    const huge = std.math.maxInt(i64);
+    try std.testing.expectEqual(@as(u8, 100), percentOf(huge, huge));
+    try std.testing.expectEqual(@as(u8, 0), percentOf(std.math.minInt(i64), 1));
 }
 
 test "an irrelevant, unknown or zero time estimate becomes null" {
@@ -318,4 +339,37 @@ test "an irrelevant, unknown or zero time estimate becomes null" {
     try std.testing.expect(positiveMinutes(0, true) == null);
     try std.testing.expect(positiveMinutes(90, false) == null);
     try std.testing.expectEqual(@as(u32, 90), positiveMinutes(90, true).?);
+    // One past what a u32 holds is not an estimate either.
+    try std.testing.expect(positiveMinutes(std.math.maxInt(u32) + 1, true) == null);
+}
+
+test "an estimate in seconds becomes whole minutes, whatever it is" {
+    try std.testing.expect(wholeMinutes(-1) == null);
+    try std.testing.expect(wholeMinutes(-2) == null);
+    try std.testing.expect(wholeMinutes(std.math.nan(f64)) == null);
+    try std.testing.expectEqual(@as(?u32, 1), wholeMinutes(119));
+    try std.testing.expectEqual(@as(?u32, std.math.maxInt(u32)), wholeMinutes(std.math.inf(f64)));
+}
+
+fn parseAndFree(allocator: std.mem.Allocator, description: cf.Dictionary) !void {
+    freeStrings(allocator, try parse(allocator, description));
+}
+
+test "parsing a source leaks nothing when any allocation fails" {
+    const name_key = try cf.String.init(raw.kIOPSNameKey);
+    defer name_key.deinit();
+    const health_key = try cf.String.init(raw.kIOPSBatteryHealthKey);
+    defer health_key.deinit();
+    const good = try cf.String.init("Good");
+    defer good.deinit();
+    const description = try cf.Dictionary.initFixed(.{
+        .{ .key = name_key.asType(), .value = good.asType() },
+        .{ .key = health_key.asType(), .value = good.asType() },
+    });
+    defer description.deinit();
+    try std.testing.checkAllAllocationFailures(std.testing.allocator, parseAndFree, .{description});
+
+    const source = try parse(std.testing.allocator, description);
+    defer freeStrings(std.testing.allocator, source);
+    try std.testing.expectEqualStrings("Good", source.health.?);
 }

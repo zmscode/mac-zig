@@ -6,6 +6,9 @@
 //!     zig build run-window -- --snapshot window.png   # draw once, save, quit
 //!     zig build run-window -- --quit-after 2          # quit on a timer
 
+// P3 exception (this file): the view MAY allocate on its first draw, because the gradient it makes
+// belongs to the context it is drawn in. It MUST make it once and keep it.
+
 const std = @import("std");
 const mac = @import("mac");
 const objc = mac.objc;
@@ -30,6 +33,7 @@ const Canvas = objc.Subclass(.{ .name = "MacZigExampleCanvas", .superclass = app
         const bounds = viewOf(Canvas.fromState(self)).bounds();
 
         // Made on first draw, kept, and released by `deinit` with the view.
+        // Without it the view is drawn plain, and the next draw tries again.
         if (self.backdrop == null) self.backdrop = cg.Gradient.init(std.heap.page_allocator, &.{
             .{ .location = 0, .color = .hex(0x1B2436) },
             .{ .location = 1, .color = .hex(0x3A2B4F) },
@@ -44,16 +48,20 @@ const Canvas = objc.Subclass(.{ .name = "MacZigExampleCanvas", .superclass = app
             ctx.fillEllipseInRect(.init(dot.x - 12, dot.y - 12, 24, 24));
         }
 
-        if (mac.features.coretext) {
-            const font = cg.text.Font.initSystem(15) catch return;
-            defer font.deinit();
-            var buffer: [96]u8 = undefined;
-            const caption = std.fmt.bufPrint(&buffer, "click anywhere  ·  esc closes  ·  {d} click{s}", .{
-                self.clicks, if (self.clicks == 1) "" else "s",
-            }) catch return;
-            ctx.setFillColor(.hex(0xECF0F1));
-            cg.text.draw(ctx, caption, font, .init(16, 16), null) catch {};
-        }
+        // AppKit has nowhere to return an error to.
+        self.drawCaption(ctx) catch |err| print("no caption: {t}\n", .{err});
+    }
+
+    fn drawCaption(self: *const Self, ctx: cg.Context) !void {
+        if (!mac.features.coretext) return;
+        const font = try cg.text.Font.initSystem(15);
+        defer font.deinit();
+        var buffer: [96]u8 = undefined;
+        const caption = try std.fmt.bufPrint(&buffer, "click anywhere  ·  esc closes  ·  {d} click{s}", .{
+            self.clicks, if (self.clicks == 1) "" else "s",
+        });
+        ctx.setFillColor(.hex(0xECF0F1));
+        try cg.text.draw(ctx, caption, font, .init(16, 16), null);
     }
 
     pub fn @"mouseDown:"(self: *Self, event: appkit.Event) void {
@@ -71,7 +79,9 @@ const Canvas = objc.Subclass(.{ .name = "MacZigExampleCanvas", .superclass = app
 
     pub fn @"keyDown:"(self: *Self, event: appkit.Event) void {
         const escape = 53;
-        if (event.keyCode() == escape) viewOf(Canvas.fromState(self)).window().?.performClose(null);
+        if (event.keyCode() != escape) return;
+        const window = viewOf(Canvas.fromState(self)).window() orelse return;
+        window.performClose(null);
     }
 
     pub fn acceptsFirstResponder(_: *Self) bool {
@@ -119,6 +129,7 @@ const App = struct {
 
         const canvas = Canvas.alloc().msgSend(Canvas, "initWithFrame:", .{cg.Rect.init(0, 0, 560, 360)});
         window.setContentView(viewOf(canvas));
+        // False only if another view will not give it up, and there is none.
         _ = window.makeFirstResponder(viewOf(canvas).into(appkit.Responder));
         window.center();
         window.makeKeyAndOrderFront(null);

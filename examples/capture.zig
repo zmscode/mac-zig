@@ -10,6 +10,9 @@
 //! Settings > Privacy & Security > Screen & System Audio Recording). The
 //! first run asks.
 
+// P3 exception (this file): this example MAY allocate as it runs, because it captures for a moment and
+// exits. Its waits finish on ScreenCaptureKit's threads, so `gpa` MUST be safe to free from any thread.
+
 const std = @import("std");
 const mac = @import("mac");
 const objc = mac.objc;
@@ -19,6 +22,54 @@ const metal = mac.metal;
 const cg = mac.cg;
 
 const print = std.debug.print;
+
+/// The waits here finish on ScreenCaptureKit's threads, so their memory
+/// comes from an allocator that is safe to free from any thread.
+const gpa = std.heap.smp_allocator;
+
+/// What to do, from the command line.
+const Options = struct {
+    seconds: f64 = 2,
+    screenshot_path: ?[]const u8 = null,
+
+    const seconds_max = 3600;
+
+    fn parse(args: []const [:0]const u8) !Options {
+        var options: Options = .{};
+        var i: usize = 1;
+        while (i + 1 < args.len) : (i += 1) {
+            if (std.mem.eql(u8, args[i], "--seconds")) {
+                i += 1;
+                options.seconds = try std.fmt.parseFloat(f64, args[i]);
+                // Written so that NaN is refused as well.
+                if (!(options.seconds > 0 and options.seconds <= seconds_max)) return error.SecondsOutOfRange;
+            } else if (std.mem.eql(u8, args[i], "--screenshot")) {
+                i += 1;
+                options.screenshot_path = args[i];
+            }
+        }
+        return options;
+    }
+};
+
+/// The GPU that frames are handed to, if there is one.
+const Gpu = struct {
+    device: if (mac.features.metal) ?metal.Device else void,
+    cache: ?Recorder.Cache,
+
+    fn init() !Gpu {
+        if (comptime !mac.features.metal) return .{ .device = {}, .cache = null };
+        const device = metal.createSystemDefaultDevice() orelse return .{ .device = null, .cache = null };
+        errdefer device.release();
+        return .{ .device = device, .cache = try corevideo.MetalTextureCache.init(device) };
+    }
+
+    fn deinit(self: Gpu) void {
+        if (comptime !mac.features.metal) return;
+        if (self.cache) |cache| cache.deinit();
+        if (self.device) |device| device.release();
+    }
+};
 
 /// What the stream's handler sees. It runs on the stream's own queue, so
 /// the counters are atomic.
@@ -35,11 +86,13 @@ const Recorder = struct {
         const pixels = f.pixelBuffer();
         self.width.store(pixels.width(), .monotonic);
         self.height.store(pixels.height(), .monotonic);
+        // The counts are read once, at the end; what they were is no use here.
         _ = self.frames.fetchAdd(1, .monotonic);
 
         // The capture as a Metal texture: the same IOSurface, no upload.
         // A renderer would encode a pass sampling `texture.texture()` here.
         if (comptime mac.features.metal) if (self.cache) |cache| {
+            // A frame with no texture is left out of `textures`, which is printed.
             const texture = cache.texture(pixels, .{}) catch return;
             defer texture.deinit();
             _ = self.textures.fetchAdd(1, .monotonic);
@@ -60,23 +113,7 @@ pub fn main(init: std.process.Init) !void {
     const pool = objc.AutoreleasePool.init();
     defer pool.deinit();
     const io = init.io;
-    // The waits here finish on ScreenCaptureKit's threads, so their memory
-    // comes from an allocator that is safe to free from any thread.
-    const gpa = std.heap.smp_allocator;
-
-    var seconds: f64 = 2;
-    var screenshot_path: ?[]const u8 = null;
-    const args = try init.minimal.args.toSlice(init.arena.allocator());
-    var i: usize = 1;
-    while (i + 1 < args.len) : (i += 1) {
-        if (std.mem.eql(u8, args[i], "--seconds")) {
-            i += 1;
-            seconds = try std.fmt.parseFloat(f64, args[i]);
-        } else if (std.mem.eql(u8, args[i], "--screenshot")) {
-            i += 1;
-            screenshot_path = args[i];
-        }
-    }
+    const options = try Options.parse(try init.minimal.args.toSlice(init.arena.allocator()));
 
     if (!sck.hasPermission()) {
         print(
@@ -84,6 +121,7 @@ pub fn main(init: std.process.Init) !void {
             \\Privacy & Security > Screen & System Audio Recording, then run this again.
             \\
         , .{});
+        // The answer comes too late for this run.
         _ = sck.requestPermission();
         return;
     }
@@ -117,29 +155,33 @@ pub fn main(init: std.process.Init) !void {
     config.setPixelFormat(@backingInt(corevideo.PixelFormat.bgra));
     config.setShowsCursor(true);
 
-    if (screenshot_path) |path| {
-        const image = sck.screenshot(gpa, io, filter, config, &details) catch |err| {
-            if (err == error.Failed) {
-                defer details.deinit();
-                print("screenshot failed: {f}\n", .{details});
-                return;
-            }
-            return err;
-        };
-        defer image.deinit();
-        if (!mac.features.imageio) return std.debug.print("built without -Dimageio: not writing {s}\n", .{path});
-        try cg.imageio.writeImage(image, path, .png, .{});
-        print("wrote {s}: {d}x{d}\n", .{ path, image.width(), image.height() });
-        return;
-    }
+    if (options.screenshot_path) |path| return saveScreenshot(io, filter, config, path);
+    return stream(io, filter, config, options.seconds);
+}
 
-    const device = if (comptime mac.features.metal) metal.createSystemDefaultDevice() else null;
-    defer if (comptime mac.features.metal) if (device) |d| d.release();
-    const cache: ?Recorder.Cache = if (comptime mac.features.metal) (if (device) |d| try corevideo.MetalTextureCache.init(d) else null) else null;
-    defer if (comptime mac.features.metal) if (cache) |c| c.deinit();
+fn saveScreenshot(io: std.Io, filter: sck.ContentFilter, config: sck.StreamConfiguration, path: []const u8) !void {
+    var details: mac.foundation.ErrorObject = undefined;
+    const image = sck.screenshot(gpa, io, filter, config, &details) catch |err| {
+        if (err == error.Failed) {
+            defer details.deinit();
+            print("screenshot failed: {f}\n", .{details});
+            return;
+        }
+        return err;
+    };
+    defer image.deinit();
+    if (!mac.features.imageio) return std.debug.print("built without -Dimageio: not writing {s}\n", .{path});
+    try cg.imageio.writeImage(image, path, .png, .{});
+    print("wrote {s}: {d}x{d}\n", .{ path, image.width(), image.height() });
+}
 
-    var recorder: Recorder = .{ .cache = cache };
-    const stream = sck.Stream.init(filter, config, &recorder, Recorder, &details) catch |err| {
+fn stream(io: std.Io, filter: sck.ContentFilter, config: sck.StreamConfiguration, seconds: f64) !void {
+    const gpu = try Gpu.init();
+    defer gpu.deinit();
+
+    var details: mac.foundation.ErrorObject = undefined;
+    var recorder: Recorder = .{ .cache = gpu.cache };
+    const capture = sck.Stream.init(filter, config, &recorder, Recorder, &details) catch |err| {
         if (err == error.Failed) {
             defer details.deinit();
             print("could not make the stream: {f}\n", .{details});
@@ -147,12 +189,12 @@ pub fn main(init: std.process.Init) !void {
         }
         return err;
     };
-    defer stream.deinit();
+    defer capture.deinit();
 
     const started = std.Io.Clock.awake.now(io);
-    try stream.start(gpa, io, null);
+    try capture.start(gpa, io, null);
     try io.sleep(.fromNanoseconds(@intFromFloat(seconds * std.time.ns_per_s)), .awake);
-    try stream.stop(gpa, io, null);
+    try capture.stop(gpa, io, null);
     const elapsed = @as(f64, @floatFromInt(started.durationTo(std.Io.Clock.awake.now(io)).nanoseconds)) / std.time.ns_per_s;
 
     const frames = recorder.frames.load(.monotonic);

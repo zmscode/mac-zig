@@ -28,6 +28,10 @@
 //! are held as `*anyopaque` throughout, and the handful of runtime calls
 //! that take an `id` are declared again below with that type.
 
+// P8 exception (this file): this module MAY reflect on types, because turning Zig types into C ones
+// is what it is for.
+// It MUST run at compile time, and reject a type it does not know how to pass.
+
 const std = @import("std");
 const builtin = @import("builtin");
 const raw = @import("mac_raw");
@@ -118,6 +122,8 @@ pub inline fn wrap(comptime T: type, object: Object) T {
 }
 
 /// The C type `T` crosses the boundary as.
+// P1 exception: this MAY call itself once, because an optional handle crosses as the handle does. The
+// child MUST be one of the types checked below, none of which is an optional.
 pub fn Abi(comptime T: type) type {
     if (T == bool) return raw.BOOL;
     if (isObject(T) or T == Protocol) return Id;
@@ -150,6 +156,8 @@ pub fn Abi(comptime T: type) type {
     }
 }
 
+// P1 exception: this MAY call itself once, because an optional handle crosses as the handle does. `Abi`
+// MUST have mapped the optional, which it does only when the child is not one.
 pub inline fn toAbi(comptime T: type, value: T) Abi(T) {
     if (T == bool) {
         return if (raw.BOOL == bool) value else @intFromBool(value);
@@ -158,6 +166,8 @@ pub inline fn toAbi(comptime T: type, value: T) Abi(T) {
     } else if (T == Protocol or T == Class or T == Sel) {
         return value.value;
     } else if (handleField(T)) |field| {
+        // P9 exception: this MAY cast a handle to `id`, because the runtime takes every object as one.
+        // `field` MUST come from `handleField`, so that it is a pointer to one item.
         return @ptrCast(@constCast(@field(value, field)));
     } else if (@typeInfo(T) == .optional and Abi(T) != T) {
         return if (value) |present| toAbi(@TypeOf(present), present) else null;
@@ -168,17 +178,23 @@ pub inline fn toAbi(comptime T: type, value: T) Abi(T) {
 
 /// A non-optional handle asserts that the runtime did not hand back nil;
 /// ask for `?T` where nil is a real answer.
+// P1 exception: this MAY call itself once, because an optional handle crosses as the handle does. `Abi`
+// MUST have mapped the optional, which it does only when the child is not one.
 pub inline fn fromAbi(comptime T: type, value: Abi(T)) T {
     if (T == bool) {
         return if (raw.BOOL == bool) value else value != 0;
     } else if (isObject(T)) {
         return wrap(T, .{ .value = value.? });
     } else if (T == Protocol) {
+        // P9 exception: this MAY cast an `id` to a protocol, because a protocol is an object. The
+        // caller MUST ask for `Protocol` only where the method is declared to return one.
         return .{ .value = @ptrCast(@alignCast(value.?)) };
     } else if (T == Class or T == Sel) {
         return .{ .value = value.? };
     } else if (handleField(T)) |field| {
         var handle: T = undefined;
+        // P9 exception: this MAY cast an `id` to a handle's pointer, because the runtime returns
+        // every object as one. `T` MUST be the type the method is declared to return.
         @field(handle, field) = @ptrCast(@alignCast(value.?));
         return handle;
     } else if (@typeInfo(T) == .optional and Abi(T) != T) {
@@ -215,98 +231,113 @@ pub fn cFunction(
     comptime Return: type,
     comptime body: anytype,
 ) *const CFn(params, Return) {
-    const P = params;
-    const R = Return;
-    return switch (P.len) {
-        0 => &struct {
-            fn f() callconv(.c) R {
-                return body(.{});
-            }
-        }.f,
-        1 => &struct {
-            fn f(a0: P[0]) callconv(.c) R {
-                return body(.{a0});
-            }
-        }.f,
-        2 => &struct {
-            fn f(a0: P[0], a1: P[1]) callconv(.c) R {
-                return body(.{ a0, a1 });
-            }
-        }.f,
-        3 => &struct {
-            fn f(a0: P[0], a1: P[1], a2: P[2]) callconv(.c) R {
-                return body(.{ a0, a1, a2 });
-            }
-        }.f,
-        4 => &struct {
-            fn f(a0: P[0], a1: P[1], a2: P[2], a3: P[3]) callconv(.c) R {
-                return body(.{ a0, a1, a2, a3 });
-            }
-        }.f,
-        5 => &struct {
-            fn f(a0: P[0], a1: P[1], a2: P[2], a3: P[3], a4: P[4]) callconv(.c) R {
-                return body(.{ a0, a1, a2, a3, a4 });
-            }
-        }.f,
-        6 => &struct {
-            fn f(a0: P[0], a1: P[1], a2: P[2], a3: P[3], a4: P[4], a5: P[5]) callconv(.c) R {
-                return body(.{ a0, a1, a2, a3, a4, a5 });
-            }
-        }.f,
-        7 => &struct {
-            fn f(a0: P[0], a1: P[1], a2: P[2], a3: P[3], a4: P[4], a5: P[5], a6: P[6]) callconv(.c) R {
-                return body(.{ a0, a1, a2, a3, a4, a5, a6 });
-            }
-        }.f,
-        8 => &struct {
-            fn f(a0: P[0], a1: P[1], a2: P[2], a3: P[3], a4: P[4], a5: P[5], a6: P[6], a7: P[7]) callconv(.c) R {
-                return body(.{ a0, a1, a2, a3, a4, a5, a6, a7 });
-            }
-        }.f,
-        9 => &struct {
-            fn f(a0: P[0], a1: P[1], a2: P[2], a3: P[3], a4: P[4], a5: P[5], a6: P[6], a7: P[7], a8: P[8]) callconv(.c) R {
-                return body(.{ a0, a1, a2, a3, a4, a5, a6, a7, a8 });
-            }
-        }.f,
-        10 => &struct {
-            fn f(a0: P[0], a1: P[1], a2: P[2], a3: P[3], a4: P[4], a5: P[5], a6: P[6], a7: P[7], a8: P[8], a9: P[9]) callconv(.c) R {
-                return body(.{ a0, a1, a2, a3, a4, a5, a6, a7, a8, a9 });
-            }
-        }.f,
-        11 => &struct {
-            fn f(a0: P[0], a1: P[1], a2: P[2], a3: P[3], a4: P[4], a5: P[5], a6: P[6], a7: P[7], a8: P[8], a9: P[9], a10: P[10]) callconv(.c) R {
-                return body(.{ a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10 });
-            }
-        }.f,
-        12 => &struct {
-            fn f(a0: P[0], a1: P[1], a2: P[2], a3: P[3], a4: P[4], a5: P[5], a6: P[6], a7: P[7], a8: P[8], a9: P[9], a10: P[10], a11: P[11]) callconv(.c) R {
-                return body(.{ a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11 });
-            }
-        }.f,
-        13 => &struct {
-            fn f(a0: P[0], a1: P[1], a2: P[2], a3: P[3], a4: P[4], a5: P[5], a6: P[6], a7: P[7], a8: P[8], a9: P[9], a10: P[10], a11: P[11], a12: P[12]) callconv(.c) R {
-                return body(.{ a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12 });
-            }
-        }.f,
-        14 => &struct {
-            fn f(a0: P[0], a1: P[1], a2: P[2], a3: P[3], a4: P[4], a5: P[5], a6: P[6], a7: P[7], a8: P[8], a9: P[9], a10: P[10], a11: P[11], a12: P[12], a13: P[13]) callconv(.c) R {
-                return body(.{ a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13 });
-            }
-        }.f,
-        15 => &struct {
-            fn f(a0: P[0], a1: P[1], a2: P[2], a3: P[3], a4: P[4], a5: P[5], a6: P[6], a7: P[7], a8: P[8], a9: P[9], a10: P[10], a11: P[11], a12: P[12], a13: P[13], a14: P[14]) callconv(.c) R {
-                return body(.{ a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14 });
-            }
-        }.f,
-        16 => &struct {
-            fn f(a0: P[0], a1: P[1], a2: P[2], a3: P[3], a4: P[4], a5: P[5], a6: P[6], a7: P[7], a8: P[8], a9: P[9], a10: P[10], a11: P[11], a12: P[12], a13: P[13], a14: P[14], a15: P[15]) callconv(.c) R {
-                return body(.{ a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15 });
-            }
-        }.f,
-        else => @compileError(std.fmt.comptimePrint(
-            "{d} parameters is more than an Objective-C callback here can take (16)",
-            .{P.len},
-        )),
+    const Wrapper = if (params.len <= 8) Short else Long;
+    return Wrapper(params, Return, body).function;
+}
+
+/// `cFunction`, for up to eight parameters.
+fn Short(comptime P: []const type, comptime R: type, comptime body: anytype) type {
+    return struct {
+        const function: *const CFn(P, R) = switch (P.len) {
+            0 => &struct {
+                fn f() callconv(.c) R {
+                    return body(.{});
+                }
+            }.f,
+            1 => &struct {
+                fn f(a0: P[0]) callconv(.c) R {
+                    return body(.{a0});
+                }
+            }.f,
+            2 => &struct {
+                fn f(a0: P[0], a1: P[1]) callconv(.c) R {
+                    return body(.{ a0, a1 });
+                }
+            }.f,
+            3 => &struct {
+                fn f(a0: P[0], a1: P[1], a2: P[2]) callconv(.c) R {
+                    return body(.{ a0, a1, a2 });
+                }
+            }.f,
+            4 => &struct {
+                fn f(a0: P[0], a1: P[1], a2: P[2], a3: P[3]) callconv(.c) R {
+                    return body(.{ a0, a1, a2, a3 });
+                }
+            }.f,
+            5 => &struct {
+                fn f(a0: P[0], a1: P[1], a2: P[2], a3: P[3], a4: P[4]) callconv(.c) R {
+                    return body(.{ a0, a1, a2, a3, a4 });
+                }
+            }.f,
+            6 => &struct {
+                fn f(a0: P[0], a1: P[1], a2: P[2], a3: P[3], a4: P[4], a5: P[5]) callconv(.c) R {
+                    return body(.{ a0, a1, a2, a3, a4, a5 });
+                }
+            }.f,
+            7 => &struct {
+                fn f(a0: P[0], a1: P[1], a2: P[2], a3: P[3], a4: P[4], a5: P[5], a6: P[6]) callconv(.c) R {
+                    return body(.{ a0, a1, a2, a3, a4, a5, a6 });
+                }
+            }.f,
+            8 => &struct {
+                fn f(a0: P[0], a1: P[1], a2: P[2], a3: P[3], a4: P[4], a5: P[5], a6: P[6], a7: P[7]) callconv(.c) R {
+                    return body(.{ a0, a1, a2, a3, a4, a5, a6, a7 });
+                }
+            }.f,
+            else => unreachable, // `cFunction` sends the rest to `Long`
+        };
+    };
+}
+
+/// `cFunction`, for nine to sixteen.
+fn Long(comptime P: []const type, comptime R: type, comptime body: anytype) type {
+    return struct {
+        const function: *const CFn(P, R) = switch (P.len) {
+            9 => &struct {
+                fn f(a0: P[0], a1: P[1], a2: P[2], a3: P[3], a4: P[4], a5: P[5], a6: P[6], a7: P[7], a8: P[8]) callconv(.c) R {
+                    return body(.{ a0, a1, a2, a3, a4, a5, a6, a7, a8 });
+                }
+            }.f,
+            10 => &struct {
+                fn f(a0: P[0], a1: P[1], a2: P[2], a3: P[3], a4: P[4], a5: P[5], a6: P[6], a7: P[7], a8: P[8], a9: P[9]) callconv(.c) R {
+                    return body(.{ a0, a1, a2, a3, a4, a5, a6, a7, a8, a9 });
+                }
+            }.f,
+            11 => &struct {
+                fn f(a0: P[0], a1: P[1], a2: P[2], a3: P[3], a4: P[4], a5: P[5], a6: P[6], a7: P[7], a8: P[8], a9: P[9], a10: P[10]) callconv(.c) R {
+                    return body(.{ a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10 });
+                }
+            }.f,
+            12 => &struct {
+                fn f(a0: P[0], a1: P[1], a2: P[2], a3: P[3], a4: P[4], a5: P[5], a6: P[6], a7: P[7], a8: P[8], a9: P[9], a10: P[10], a11: P[11]) callconv(.c) R {
+                    return body(.{ a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11 });
+                }
+            }.f,
+            13 => &struct {
+                fn f(a0: P[0], a1: P[1], a2: P[2], a3: P[3], a4: P[4], a5: P[5], a6: P[6], a7: P[7], a8: P[8], a9: P[9], a10: P[10], a11: P[11], a12: P[12]) callconv(.c) R {
+                    return body(.{ a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12 });
+                }
+            }.f,
+            14 => &struct {
+                fn f(a0: P[0], a1: P[1], a2: P[2], a3: P[3], a4: P[4], a5: P[5], a6: P[6], a7: P[7], a8: P[8], a9: P[9], a10: P[10], a11: P[11], a12: P[12], a13: P[13]) callconv(.c) R {
+                    return body(.{ a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13 });
+                }
+            }.f,
+            15 => &struct {
+                fn f(a0: P[0], a1: P[1], a2: P[2], a3: P[3], a4: P[4], a5: P[5], a6: P[6], a7: P[7], a8: P[8], a9: P[9], a10: P[10], a11: P[11], a12: P[12], a13: P[13], a14: P[14]) callconv(.c) R {
+                    return body(.{ a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14 });
+                }
+            }.f,
+            16 => &struct {
+                fn f(a0: P[0], a1: P[1], a2: P[2], a3: P[3], a4: P[4], a5: P[5], a6: P[6], a7: P[7], a8: P[8], a9: P[9], a10: P[10], a11: P[11], a12: P[12], a13: P[13], a14: P[14], a15: P[15]) callconv(.c) R {
+                    return body(.{ a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15 });
+                }
+            }.f,
+            else => @compileError(std.fmt.comptimePrint(
+                "{d} parameters is more than an Objective-C callback here can take (16)",
+                .{P.len},
+            )),
+        };
     };
 }
 

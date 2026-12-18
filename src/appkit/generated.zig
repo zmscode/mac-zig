@@ -2,6 +2,12 @@
 //! from the manifest in `tools/objc_gen/appkit.zig`. Do not edit: add to the
 //! manifest and regenerate, or write a hand-made wrapper beside this file.
 
+// P8 exception (this file): this file MAY be generated, because the SDK declares more methods than can be
+// kept right by hand. It MUST be changed only by changing the generator or its manifest.
+
+// P9 exception (this file): a parameter MAY be a many-item pointer, because that is what the C function
+// takes. A caller MUST pass one with at least as many items as the count beside it.
+
 const objc = @import("../objc/objc.zig");
 const foundation = @import("../foundation/foundation.zig");
 const cg = @import("../cg/cg.zig");
@@ -15,11 +21,13 @@ const core_media = @import("../coremedia/coremedia.zig");
 fn inherits(comptime Descendant: type, comptime Ancestor: type) bool {
     if (Ancestor == objc.Object) return true;
     comptime var current: type = Descendant;
-    inline while (true) {
+    // No class in the SDK has anywhere near this many ancestors.
+    inline for (0..64) |_| {
         if (current == Ancestor) return true;
         if (current.Super == objc.Object) return false;
         current = current.Super;
     }
+    @compileError(@typeName(Descendant) ++ " has too many ancestors");
 }
 
 fn lookUp(comptime name: [:0]const u8) objc.Class {
@@ -4215,6 +4223,16 @@ pub const Window = extern struct {
         return self.object.msgSend(objc.Object, "displayLinkWithTarget:selector:", .{ target, selector });
     }
 
+    /// `-[NSWindow disablesDirectTouchSystemGestures]`
+    pub fn disablesDirectTouchSystemGestures(self: Self) bool {
+        return self.object.msgSend(bool, "disablesDirectTouchSystemGestures", .{});
+    }
+
+    /// `-[NSWindow setDisablesDirectTouchSystemGestures:]`
+    pub fn setDisablesDirectTouchSystemGestures(self: Self, disables_direct_touch_system_gestures: bool) void {
+        return self.object.msgSend(void, "setDisablesDirectTouchSystemGestures:", .{disables_direct_touch_system_gestures});
+    }
+
     /// `-[NSWindow cacheImageInRect:]`
     pub fn cacheImageInRect(self: Self, rect: cg.Rect) void {
         return self.object.msgSend(void, "cacheImageInRect:", .{rect});
@@ -5160,6 +5178,8 @@ pub const Window = extern struct {
         pub const @"-registerForDraggedTypes:" = fn (foundation.Array(objc.Object)) void;
         pub const @"-unregisterDraggedTypes" = fn () void;
         pub const @"-displayLinkWithTarget:selector:" = fn (objc.Object, objc.Sel) objc.Object;
+        pub const @"-disablesDirectTouchSystemGestures" = fn () bool;
+        pub const @"-setDisablesDirectTouchSystemGestures:" = fn (bool) void;
         pub const @"-cacheImageInRect:" = fn (cg.Rect) void;
         pub const @"-restoreCachedImage" = fn () void;
         pub const @"-discardCachedImage" = fn () void;

@@ -42,6 +42,7 @@ const Io = std.Io;
 const raw = @import("mac_raw");
 const errors = @import("../errors.zig");
 const cf = @import("../cf.zig");
+const cast = @import("../cast.zig");
 const cg = @import("../cg/cg.zig");
 const objc = @import("../objc/objc.zig");
 const foundation = @import("../foundation/foundation.zig");
@@ -100,6 +101,8 @@ pub const ContentOptions = struct {
 ///
 /// `allocator` holds the wait, and must be thread-safe; see
 /// `objc.Completion`.
+// P3 exception: this MAY allocate outside setup, because it waits for a completion handler whose
+// state MUST outlive this call if the wait is canceled. `objc.Completion` MUST free it.
 pub fn shareableContent(
     allocator: std.mem.Allocator,
     io: Io,
@@ -119,6 +122,8 @@ pub fn shareableContent(
 
 /// One still image of what `filter` selects, at the size and in the format
 /// `configuration` asks for. Yours to `deinit`. macOS 14 and later.
+// P3 exception: this MAY allocate outside setup, because it waits for a completion handler whose
+// state MUST outlive this call if the wait is canceled. `objc.Completion` MUST free it.
 pub fn screenshot(
     allocator: std.mem.Allocator,
     io: Io,
@@ -157,26 +162,35 @@ pub const Frame = struct {
     /// Points to pixels, for the captured content: 2 on a Retina display.
     pub fn scaleFactor(self: Frame) ?f64 {
         const value = self.attachment(generated.streamFrameInfoScaleFactor()) orelse return null;
-        return (cf.Number{ .handle = @ptrCast(value.handle) }).toFloat();
+        return (value.as(cf.Number) orelse return null).toFloat();
     }
 
     /// The part of the frame, in pixels, that holds the content -- the
     /// rest is letterboxing when the aspect ratios differ.
     pub fn contentRect(self: Frame) ?cg.Rect {
         const value = self.attachment(generated.streamFrameInfoContentRect()) orelse return null;
+        const representation = value.as(cf.Dictionary) orelse return null;
         var rect: raw.CGRect = undefined;
-        if (!raw.CGRectMakeWithDictionaryRepresentation(@ptrCast(value.handle), &rect)) return null;
-        return @bitCast(rect);
+        if (!raw.CGRectMakeWithDictionaryRepresentation(representation.toRaw(), &rect)) return null;
+        return .fromRaw(rect);
     }
 
     fn attachment(self: Frame, key: foundation.String) ?cf.Type {
-        return self.sample.sampleAttachment(@ptrCast(key.object.value));
+        return self.sample.sampleAttachment(cfKey(key));
+    }
+
+    fn cfKey(key: foundation.String) raw.CFStringRef {
+        // P9 exception: this MAY cast an NSString to a CFString, because Apple documents the two as
+        // toll-free bridged. `key` MUST be an NSString, which its type says.
+        return @ptrCast(key.object.value);
     }
 
     fn status(sample: coremedia.SampleBuffer) FrameStatus {
-        const value = sample.sampleAttachment(@ptrCast(generated.streamFrameInfoStatus().object.value)) orelse
+        const value = sample.sampleAttachment(cfKey(generated.streamFrameInfoStatus())) orelse
             return .complete;
-        return @fromBackingInt(@intCast((cf.Number{ .handle = @ptrCast(value.handle) }).toInt()));
+        // A status that is not a number says nothing, as a missing one does.
+        const number = value.as(cf.Number) orelse return .complete;
+        return @fromBackingInt(number.toInt());
     }
 };
 
@@ -184,6 +198,7 @@ pub const Frame = struct {
 pub const Stream = struct {
     stream: generated.Stream,
     receiver: Receiver,
+    /// The receiver's, which releases it.
     queue: dispatch.Queue,
 
     /// A stream of what `filter` selects, as `configuration` says, calling
@@ -199,6 +214,8 @@ pub const Stream = struct {
     ///
     /// Handlers run on a serial queue of the stream's own, one at a time.
     /// Nothing is captured until `start`.
+    // P8 exception: `context` MAY be `anytype`, because the caller's state can be any type.
+    // It MUST be a pointer to one item, which `cast.checkPointer` checks.
     pub fn init(
         filter: ContentFilter,
         configuration: StreamConfiguration,
@@ -207,28 +224,30 @@ pub const Stream = struct {
         details: ?*ErrorObject,
     ) Error!Stream {
         const C = @TypeOf(context);
-        if (@typeInfo(C) != .pointer) @compileError("the context for a Stream must be a pointer");
+        comptime cast.checkPointer(C);
         if (!@hasDecl(Handlers, "frame")) @compileError(@typeName(Handlers) ++ " needs a frame(context, Frame) function");
 
         const Erased = struct {
             fn frame(pointer: ?*anyopaque, f: Frame) void {
-                Handlers.frame(@as(C, @ptrCast(@alignCast(pointer))), f);
+                Handlers.frame(cast.restore(C, pointer), f);
             }
             fn audio(pointer: ?*anyopaque, sample: coremedia.SampleBuffer) void {
-                if (@hasDecl(Handlers, "audio")) Handlers.audio(@as(C, @ptrCast(@alignCast(pointer))), sample);
+                if (@hasDecl(Handlers, "audio")) Handlers.audio(cast.restore(C, pointer), sample);
             }
             fn stopped(pointer: ?*anyopaque, failure: ErrorObject) void {
-                if (@hasDecl(Handlers, "stopped")) Handlers.stopped(@as(C, @ptrCast(@alignCast(pointer))), failure);
+                if (@hasDecl(Handlers, "stopped")) Handlers.stopped(cast.restore(C, pointer), failure);
             }
         };
 
         const receiver = Receiver.new();
         errdefer receiver.release();
+        const queue = dispatch.Queue.initSerial("io.github.zmscode.mac-zig.screencapturekit");
         receiver.state().* = .{
-            .context = @ptrCast(@constCast(context)),
+            .context = cast.erase(context),
             .frame = Erased.frame,
             .audio = Erased.audio,
             .stopped = Erased.stopped,
+            .queue = queue,
         };
 
         const stream = generated.Stream.alloc().initWithFilterConfigurationDelegate(
@@ -237,8 +256,6 @@ pub const Stream = struct {
             receiver.into(generated.StreamDelegate),
         );
         errdefer stream.release();
-        const queue = dispatch.Queue.initSerial("io.github.zmscode.mac-zig.screencapturekit");
-        errdefer queue.deinit();
 
         const output = receiver.into(generated.StreamOutput);
         const queue_object: objc.Object = .{ .value = queue.handle };
@@ -252,6 +269,8 @@ pub const Stream = struct {
 
     /// Starts capturing, and waits until capture has started. Fails --
     /// with the reason in `details` -- without Screen Recording permission.
+    // P3 exception: this MAY allocate outside setup, because it waits for a completion handler whose
+    // state MUST outlive this call if the wait is canceled. `objc.Completion` MUST free it.
     pub fn start(self: Stream, allocator: std.mem.Allocator, io: Io, details: ?*ErrorObject) AsyncError!void {
         var done = try objc.Completion(fn (?ErrorObject) void).init(allocator, io);
         defer done.deinit();
@@ -260,6 +279,8 @@ pub const Stream = struct {
     }
 
     /// Stops capturing, and waits until it has stopped.
+    // P3 exception: this MAY allocate outside setup, because it waits for a completion handler whose
+    // state MUST outlive this call if the wait is canceled. `objc.Completion` MUST free it.
     pub fn stop(self: Stream, allocator: std.mem.Allocator, io: Io, details: ?*ErrorObject) AsyncError!void {
         var done = try objc.Completion(fn (?ErrorObject) void).init(allocator, io);
         defer done.deinit();
@@ -268,6 +289,8 @@ pub const Stream = struct {
     }
 
     /// Captures `filter`'s content from now on, without stopping.
+    // P3 exception: this MAY allocate outside setup, because it waits for a completion handler whose
+    // state MUST outlive this call if the wait is canceled. `objc.Completion` MUST free it.
     pub fn updateFilter(self: Stream, allocator: std.mem.Allocator, io: Io, filter: ContentFilter, details: ?*ErrorObject) AsyncError!void {
         var done = try objc.Completion(fn (?ErrorObject) void).init(allocator, io);
         defer done.deinit();
@@ -276,6 +299,8 @@ pub const Stream = struct {
     }
 
     /// Captures as `configuration` says from now on, without stopping.
+    // P3 exception: this MAY allocate outside setup, because it waits for a completion handler whose
+    // state MUST outlive this call if the wait is canceled. `objc.Completion` MUST free it.
     pub fn updateConfiguration(self: Stream, allocator: std.mem.Allocator, io: Io, configuration: StreamConfiguration, details: ?*ErrorObject) AsyncError!void {
         var done = try objc.Completion(fn (?ErrorObject) void).init(allocator, io);
         defer done.deinit();
@@ -284,7 +309,8 @@ pub const Stream = struct {
     }
 
     /// Releases the stream. `stop` it first if it was started; once this
-    /// returns, no handler is running or will run.
+    /// returns, no handler is running or will run. Not from inside a handler,
+    /// which it would wait for and never see finish.
     pub fn deinit(self: Stream) void {
         self.receiver.state().detached.store(true, .release);
         // Wait out a handler already running on the queue.
@@ -293,7 +319,6 @@ pub const Stream = struct {
         }.drained);
         self.stream.release();
         self.receiver.release();
-        self.queue.deinit();
     }
 
     fn failed(failure: ?ErrorObject, details: ?*ErrorObject) Error!void {
@@ -310,12 +335,22 @@ const Receiver = objc.Subclass(.{
     .protocols = .{ generated.StreamOutput, generated.StreamDelegate },
 }, struct {
     context: ?*anyopaque = null,
+    // P9 exception: this MAY be a stored function pointer, because it is the handler of one event,
+    // set once and called at one place. It MUST NOT grow into a table that code is dispatched through.
     frame: *const fn (?*anyopaque, Frame) void = noFrame,
+    // P9 exception: this MAY be a stored function pointer, because it is the handler of one event,
+    // set once and called at one place. It MUST NOT grow into a table that code is dispatched through.
     audio: *const fn (?*anyopaque, coremedia.SampleBuffer) void = noAudio,
+    // P9 exception: this MAY be a stored function pointer, because it is the handler of one event,
+    // set once and called at one place. It MUST NOT grow into a table that code is dispatched through.
     stopped: *const fn (?*anyopaque, ErrorObject) void = noStop,
     /// Set by `Stream.deinit`: SCStream may deliver a last sample after
     /// the Zig side has gone.
     detached: std.atomic.Value(bool) = .init(false),
+    /// The stream's own, on which every handler runs.
+    queue: ?dispatch.Queue = null,
+    /// Why the stream stopped, retained, until `stopped` has been told.
+    failure: std.atomic.Value(?*anyopaque) = .init(null),
 
     fn noFrame(_: ?*anyopaque, _: Frame) void {}
     fn noAudio(_: ?*anyopaque, _: coremedia.SampleBuffer) void {}
@@ -334,13 +369,33 @@ const Receiver = objc.Subclass(.{
                 self.frame(self.context, .{ .sample = sample });
             },
             .audio, .microphone => self.audio(self.context, sample),
+            // A kind of sample newer than this binding, which nobody asked for.
             _ => {},
         }
     }
 
     pub fn @"stream:didStopWithError:"(self: *@This(), _: generated.Stream, failure: ErrorObject) void {
-        if (self.detached.load(.acquire)) return;
-        self.stopped(self.context, failure);
+        // SCStream does not say which thread this is. The handler is called on
+        // the stream's queue, so that it is alone and `Stream.deinit` waits for it.
+        const queue = self.queue orelse return;
+        if (self.failure.swap(failure.object.retain().value, .acq_rel)) |earlier| {
+            // One is on its way already, and will report this failure instead.
+            (objc.Object{ .value = earlier }).release();
+            return;
+        }
+        _ = Receiver.fromState(self).retain(); // `reportStopped` releases it
+        queue.async(self, reportStopped);
+    }
+
+    fn reportStopped(self: *@This()) void {
+        defer Receiver.fromState(self).release();
+        const failure: ErrorObject = .{ .object = .{ .value = self.failure.swap(null, .acq_rel).? } };
+        defer failure.object.release();
+        if (!self.detached.load(.acquire)) self.stopped(self.context, failure);
+    }
+
+    pub fn deinit(self: *@This()) void {
+        if (self.queue) |queue| queue.deinit();
     }
 });
 
@@ -350,6 +405,39 @@ test "the generated wrappers and the receiver class compile and register" {
     defer receiver.release();
     try std.testing.expect(receiver.object.msgSend(bool, "respondsToSelector:", .{objc.sel("stream:didOutputSampleBuffer:ofType:")}));
     try std.testing.expect(receiver.object.msgSend(bool, "conformsToProtocol:", .{objc.getProtocol("SCStreamOutput").?}));
+}
+
+test "a stop is reported on the stream's queue, and not once it is detached" {
+    const pool = objc.AutoreleasePool.init();
+    defer pool.deinit();
+
+    const Count = struct {
+        fn stopped(pointer: ?*anyopaque, _: ErrorObject) void {
+            cast.restore(*u32, pointer).* += 1;
+        }
+        fn drained(_: *u32) void {}
+    };
+    var count: u32 = 0;
+    const receiver = Receiver.new();
+    defer receiver.release();
+    const queue = dispatch.Queue.initSerial("io.github.zmscode.mac-zig.test");
+    receiver.state().context = cast.erase(&count);
+    receiver.state().stopped = Count.stopped;
+    receiver.state().queue = queue;
+
+    const failure = objc.getClass("NSError").?.msgSend(ErrorObject, "errorWithDomain:code:userInfo:", .{
+        foundation.String.literal("test"), @as(objc.Integer, 1), @as(?objc.Object, null),
+    });
+    // Only passed along, so any object does for the stream.
+    const stream = generated.Stream.from(receiver.object);
+    receiver.msgSend(void, "stream:didStopWithError:", .{ stream, failure });
+    queue.sync(&count, Count.drained);
+    try std.testing.expectEqual(@as(u32, 1), count);
+
+    receiver.state().detached.store(true, .release);
+    receiver.msgSend(void, "stream:didStopWithError:", .{ stream, failure });
+    queue.sync(&count, Count.drained);
+    try std.testing.expectEqual(@as(u32, 1), count);
 }
 
 test "a frame's status comes from its attachments" {
@@ -368,6 +456,9 @@ test "listing content and capturing a frame, given permission" {
     if (!hasPermission()) return error.SkipZigTest;
     const pool = objc.AutoreleasePool.init();
     defer pool.deinit();
+    // Thread-safe, as a completion's allocator has to be.
+    // P3 exception: this test MAY use a global allocator, because the handler may free the state on its own
+    // thread, which `std.testing.allocator` does not allow. The test MUST free what it allocates.
     const gpa = std.heap.smp_allocator;
     const io = std.testing.io;
 
@@ -391,6 +482,7 @@ test "listing content and capturing a frame, given permission" {
 
         pub fn frame(self: *@This(), f: Frame) void {
             self.width.store(f.pixelBuffer().width(), .release);
+            // The count before this one, which nobody needs.
             _ = self.frames.fetchAdd(1, .acq_rel);
             self.got_one.set(std.testing.io);
         }

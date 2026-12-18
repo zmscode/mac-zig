@@ -1,3 +1,9 @@
+//! The generated Foundation wrappers: that all of them compile, and that a
+//! sample of them does what Foundation documents.
+
+// P8 exception (this file): the first test MAY reflect on the generated file, because naming each of
+// its thousands of declarations is not practical. It MUST NOT be used outside a test.
+
 const std = @import("std");
 const objc = @import("../objc/objc.zig");
 const foundation = @import("foundation.zig");
@@ -60,6 +66,7 @@ test "the file manager, through a temporary directory" {
     const base = files.temporaryDirectory().appendingPathComponent(.literal("mac-zig-test")).path().?;
     var failure: objc.abi.Id = null;
     try std.testing.expect(files.createDirectoryAtPathWithIntermediateDirectoriesAttributesError(base, true, null, &failure));
+    // Best effort: the next run starts by creating it again if it is there.
     defer _ = files.removeItemAtPathError(base, null);
 
     try String.literal("hello").writeToFile(base.appending(.literal("/a.txt")).utf8(), null);

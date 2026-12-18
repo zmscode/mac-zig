@@ -26,9 +26,13 @@
 const std = @import("std");
 const raw = @import("mac_raw");
 const errors = @import("../errors.zig");
+const cast = @import("../cast.zig");
 const geometry = @import("geometry.zig");
 
 const Error = errors.Error;
+
+/// The most UTF-16 code units `Event.setUnicodeString` takes.
+const unicode_units_max = 256;
 const Point = geometry.Point;
 
 /// What an event is. The two `tap_disabled` values are not input -- they
@@ -346,7 +350,7 @@ pub const Event = struct {
     }
 
     pub fn retain(self: Event) Event {
-        return .{ .handle = @ptrCast(raw.CFRetain(self.handle).?) };
+        return .{ .handle = cast.retain(self.handle) };
     }
 
     pub fn fromRaw(value: raw.CGEventRef) ?Event {
@@ -392,9 +396,13 @@ pub const Event = struct {
     /// wants, into a fixed buffer -- more than 256 UTF-16 code units is
     /// `error.RangeCheck`.
     pub fn setUnicodeString(self: Event, text: []const u8) Error!void {
-        var utf16: [256]u16 = undefined;
+        // Measured first: the conversion does not check the buffer's length.
+        const needed = std.unicode.calcUtf16LeLen(text) catch return Error.IllegalArgument;
+        if (needed > unicode_units_max) return Error.RangeCheck;
+
+        var utf16: [unicode_units_max]u16 = undefined;
         const len = std.unicode.utf8ToUtf16Le(&utf16, text) catch return Error.IllegalArgument;
-        if (len > utf16.len) return Error.RangeCheck;
+        std.debug.assert(len == needed);
         raw.CGEventKeyboardSetUnicodeString(self.handle, @intCast(len), &utf16);
     }
 
@@ -430,10 +438,14 @@ pub const Tap = struct {
         mask: u64,
     };
 
-    /// The event mask for a set of types, for `Options.mask`.
+    /// The event mask for a set of types, for `Options.mask`. The two
+    /// `tap_disabled` types have no bit: they arrive whatever the mask is.
     pub fn maskOf(types: []const Type) u64 {
         var mask: u64 = 0;
-        for (types) |kind| mask |= @as(u64, 1) << @intCast(@backingInt(kind));
+        for (types) |kind| {
+            const bit = std.math.cast(u6, @backingInt(kind)) orelse continue;
+            mask |= @as(u64, 1) << bit;
+        }
         return mask;
     }
 
@@ -446,13 +458,15 @@ pub const Tap = struct {
     ///
     /// Returns `error.Failed` when the permission is missing, which is the
     /// one part of this module that does report a failure.
+    // P8 exception: `context` MAY be `anytype`, because the caller's state can be any type.
+    // It MUST be a pointer to one item, which `cast.checkPointer` checks.
     pub fn init(
         options: Options,
         context: anytype,
         comptime handler: fn (@TypeOf(context), Type, Event) ?Event,
     ) Error!Tap {
         const Context = @TypeOf(context);
-        comptime std.debug.assert(@typeInfo(Context) == .pointer);
+        comptime cast.checkPointer(Context);
 
         const trampoline = struct {
             fn call(
@@ -461,8 +475,9 @@ pub const Tap = struct {
                 event: raw.CGEventRef,
                 info: ?*anyopaque,
             ) callconv(.c) raw.CGEventRef {
+                // Only for posting more events from inside the callback.
                 _ = proxy;
-                const recovered: Context = @ptrCast(@alignCast(info.?));
+                const recovered = cast.restore(Context, info);
                 const wrapped = Event.fromRaw(event) orelse return event;
                 const result = handler(recovered, @fromBackingInt(@intCast(kind)), wrapped);
                 return if (result) |kept| kept.toRaw() else null;
@@ -475,12 +490,17 @@ pub const Tap = struct {
             @backingInt(options.options),
             options.mask,
             trampoline.call,
-            @ptrCast(@constCast(context)),
+            cast.erase(context),
         );
         return .{ .handle = try errors.checkPtr(created) };
     }
 
+    /// Stops the tap and releases it. Invalidating it first matters once it
+    /// is on a run loop, whose source holds on to it: releasing alone would
+    /// leave the handler being called. Call this on the thread whose run loop
+    /// it was added to, so that the handler is not running at the time.
     pub fn deinit(self: Tap) void {
+        raw.CFMachPortInvalidate(self.handle);
         raw.CFRelease(self.handle);
     }
 
@@ -611,6 +631,25 @@ test "an event mask sets one bit per type" {
     try std.testing.expectEqual(expected, mask);
 }
 
+test "a tap still on a run loop stops when it is released" {
+    // Without the permission, asking for a tap would prompt for it.
+    if (!hasListenAccess()) return error.SkipZigTest;
+    const Nothing = struct {
+        fn pass(_: *u8, _: Type, event: Event) ?Event {
+            return event;
+        }
+    };
+    var unused: u8 = 0;
+    const tap = try Tap.init(.{ .mask = Tap.maskOf(&.{.key_down}) }, &unused, Nothing.pass);
+    try tap.addToCurrentRunLoop();
+    const port = raw.CFRetain(tap.handle);
+    defer raw.CFRelease(port);
+    const handle = tap.handle;
+    try std.testing.expect(raw.CFMachPortIsValid(handle) != 0);
+    tap.deinit();
+    try std.testing.expect(raw.CFMachPortIsValid(handle) == 0);
+}
+
 test "the current state can be read without any permission" {
     const state = try Event.initCurrentState(null);
     defer state.deinit();
@@ -619,4 +658,27 @@ test "the current state can be read without any permission" {
     const where = state.location();
     try std.testing.expect(!std.math.isNan(where.x));
     try std.testing.expect(!std.math.isNan(where.y));
+}
+
+test "an event mask leaves out the types that have no bit" {
+    try std.testing.expectEqual(@as(u64, 0), Tap.maskOf(&.{}));
+    try std.testing.expectEqual(
+        Tap.maskOf(&.{.key_down}),
+        Tap.maskOf(&.{ .key_down, .tap_disabled_by_timeout, .tap_disabled_by_user_input }),
+    );
+}
+
+test "typed text is limited to exactly unicode_units_max units" {
+    const press = try Event.initKeyboard(null, .a, true);
+    defer press.deinit();
+
+    const full: [unicode_units_max]u8 = @splat('x');
+    try press.setUnicodeString(&full);
+    try press.setUnicodeString("");
+
+    const over: [unicode_units_max + 1]u8 = @splat('x');
+    try std.testing.expectError(Error.RangeCheck, press.setUnicodeString(&over));
+    const far_over: [unicode_units_max * 4]u8 = @splat('x');
+    try std.testing.expectError(Error.RangeCheck, press.setUnicodeString(&far_over));
+    try std.testing.expectError(Error.IllegalArgument, press.setUnicodeString("\xFF"));
 }

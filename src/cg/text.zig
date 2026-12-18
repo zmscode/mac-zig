@@ -35,12 +35,14 @@ const std = @import("std");
 const raw = @import("mac_raw");
 const errors = @import("../errors.zig");
 const cf = @import("../cf.zig");
+const cast = @import("../cast.zig");
 const geometry = @import("geometry.zig");
 const color_mod = @import("color.zig");
 const context_mod = @import("context.zig");
 const path_mod = @import("path.zig");
 
 const Error = errors.Error;
+const CopyError = errors.CopyError;
 const Float = geometry.Float;
 const Point = geometry.Point;
 const Rect = geometry.Rect;
@@ -88,7 +90,7 @@ pub const Font = struct {
     }
 
     pub fn retain(self: Font) Font {
-        return .{ .handle = @ptrCast(raw.CFRetain(self.handle).?) };
+        return .{ .handle = cast.retain(self.handle) };
     }
 
     pub inline fn toRaw(self: Font) *CTFont {
@@ -121,7 +123,9 @@ pub const Font = struct {
 
     /// The font's full name, in memory the caller owns. Worth checking
     /// after `init`, since an unknown name substitutes silently.
-    pub fn fullName(self: Font, allocator: std.mem.Allocator) ![]u8 {
+    // P3 exception: this MAY allocate outside setup, because the length is known only once the
+    // string exists. It MUST use only the allocator it is given, and free on every failure.
+    pub fn fullName(self: Font, allocator: std.mem.Allocator) CopyError![]u8 {
         const name = cf.String.fromRaw(CTFontCopyFullName(self.handle)) orelse
             return Error.Failed;
         defer name.deinit();
@@ -289,46 +293,75 @@ pub const Glyph = struct {
 /// outline: what an animation tool needs to draw, morph or write text as
 /// shapes. Characters the font lacks come from the font CoreText falls back
 /// to, so every glyph uses its own run's font. Free with `freeGlyphs`.
-pub fn glyphs(allocator: std.mem.Allocator, text: []const u8, font: Font) ![]Glyph {
+// P3 exception: this MAY allocate outside setup, because the glyph count is known only once the
+// text is laid out. It MUST use only the allocator it is given, and free on every failure.
+pub fn glyphs(allocator: std.mem.Allocator, text: []const u8, font: Font) CopyError![]Glyph {
     const line = try Line.init(text, font, null);
     defer line.deinit();
 
     var out: std.ArrayList(Glyph) = .empty;
-    errdefer freeGlyphs(allocator, out.items);
+    errdefer deinitGlyphs(allocator, &out);
 
-    const runs = CTLineGetGlyphRuns(line.handle) orelse return out.toOwnedSlice(allocator);
-    const run_count: usize = @intCast(raw.CFArrayGetCount(runs));
-    for (0..run_count) |r| {
-        const run: *CTRun = @ptrCast(@constCast(raw.CFArrayGetValueAtIndex(runs, @intCast(r)) orelse continue));
-        const n: usize = @intCast(CTRunGetGlyphCount(run));
-        if (n == 0) continue;
-        const ids = try allocator.alloc(raw.CGGlyph, n);
-        defer allocator.free(ids);
-        const positions = try allocator.alloc(raw.CGPoint, n);
-        defer allocator.free(positions);
-        const indices = try allocator.alloc(raw.CFIndex, n);
-        defer allocator.free(indices);
-        const all: raw.CFRange = .{ .location = 0, .length = 0 };
-        CTRunGetGlyphs(run, all, ids.ptr);
-        CTRunGetPositions(run, all, positions.ptr);
-        CTRunGetStringIndices(run, all, indices.ptr);
-
-        // The run's own font: CoreText may have substituted one.
-        var run_font: *CTFont = font.handle;
-        if (CTRunGetAttributes(run)) |attributes| {
-            if (raw.CFDictionaryGetValue(attributes, kCTFontAttributeName)) |value| run_font = @ptrCast(@constCast(value));
-        }
-
-        for (ids, positions, indices) |id, p, index| {
-            const outline = CTFontCreatePathForGlyph(run_font, id, null);
-            try out.append(allocator, .{
-                .index = @intCast(index),
-                .position = .{ .x = p.x, .y = p.y },
-                .path = if (outline) |o| Path{ .handle = o } else null,
-            });
-        }
+    // Borrowed from the line, so there is nothing to release.
+    const runs = cf.Array.fromRaw(CTLineGetGlyphRuns(line.handle)) orelse
+        return out.toOwnedSlice(allocator);
+    var it = runs.iterator();
+    while (it.next()) |run| {
+        // P9 exception: this MAY cast an array's item, because a CFArray has no static type.
+        // `runs` MUST come from CTLineGetGlyphRuns, whose items are documented as CTRun.
+        try appendRun(allocator, &out, @ptrCast(@constCast(run.handle)), font);
     }
     return out.toOwnedSlice(allocator);
+}
+
+/// Adds one run's glyphs to `out`, or, when it fails, none of them.
+fn appendRun(
+    allocator: std.mem.Allocator,
+    out: *std.ArrayList(Glyph),
+    run: *CTRun,
+    font: Font,
+) CopyError!void {
+    const n = std.math.cast(usize, CTRunGetGlyphCount(run)) orelse return Error.Failed;
+    if (n == 0) return;
+    const ids = try allocator.alloc(raw.CGGlyph, n);
+    defer allocator.free(ids);
+    const positions = try allocator.alloc(raw.CGPoint, n);
+    defer allocator.free(positions);
+    const indices = try allocator.alloc(raw.CFIndex, n);
+    defer allocator.free(indices);
+    // Reserved before any outline is made, so that nothing below can fail.
+    try out.ensureUnusedCapacity(allocator, n);
+
+    // A length of 0 means the whole run.
+    const all: raw.CFRange = .{ .location = 0, .length = 0 };
+    CTRunGetGlyphs(run, all, ids.ptr);
+    CTRunGetPositions(run, all, positions.ptr);
+    CTRunGetStringIndices(run, all, indices.ptr);
+
+    const run_font = fontOf(run) orelse font.handle;
+    for (ids, positions, indices) |id, p, index| {
+        const outline = CTFontCreatePathForGlyph(run_font, id, null);
+        out.appendAssumeCapacity(.{
+            .index = @intCast(index),
+            .position = .{ .x = p.x, .y = p.y },
+            .path = if (outline) |o| Path{ .handle = o } else null,
+        });
+    }
+}
+
+/// The run's own font: CoreText may have substituted one.
+fn fontOf(run: *CTRun) ?*CTFont {
+    const attributes = CTRunGetAttributes(run) orelse return null;
+    const value = raw.CFDictionaryGetValue(attributes, kCTFontAttributeName) orelse return null;
+    // P9 exception: this MAY cast a dictionary's value, because a CFDictionary has no static type.
+    // The key MUST be kCTFontAttributeName, whose value is documented as a CTFont.
+    return @ptrCast(@constCast(value));
+}
+
+/// Frees a list that is still being built, with the outlines in it.
+fn deinitGlyphs(allocator: std.mem.Allocator, list: *std.ArrayList(Glyph)) void {
+    for (list.items) |g| if (g.path) |p| p.deinit();
+    list.deinit(allocator);
 }
 
 pub fn freeGlyphs(allocator: std.mem.Allocator, list: []Glyph) void {
@@ -339,9 +372,9 @@ pub fn freeGlyphs(allocator: std.mem.Allocator, list: []Glyph) void {
 pub const CTRun = opaque {};
 extern fn CTLineGetGlyphRuns(line: *CTLine) raw.CFArrayRef;
 extern fn CTRunGetGlyphCount(run: *CTRun) raw.CFIndex;
-extern fn CTRunGetGlyphs(run: *CTRun, range: raw.CFRange, buffer: [*]raw.CGGlyph) void;
-extern fn CTRunGetPositions(run: *CTRun, range: raw.CFRange, buffer: [*]raw.CGPoint) void;
-extern fn CTRunGetStringIndices(run: *CTRun, range: raw.CFRange, buffer: [*]raw.CFIndex) void;
+extern fn CTRunGetGlyphs(run: *CTRun, range: raw.CFRange, buffer: [*c]raw.CGGlyph) void;
+extern fn CTRunGetPositions(run: *CTRun, range: raw.CFRange, buffer: [*c]raw.CGPoint) void;
+extern fn CTRunGetStringIndices(run: *CTRun, range: raw.CFRange, buffer: [*c]raw.CFIndex) void;
 extern fn CTRunGetAttributes(run: *CTRun) raw.CFDictionaryRef;
 extern fn CTFontCreatePathForGlyph(font: *CTFont, glyph: raw.CGGlyph, matrix: ?*const raw.CGAffineTransform) ?*const raw.struct_CGPath;
 
@@ -484,4 +517,22 @@ test "glyph outlines for a word" {
     var count: Count = .{};
     list[0].path.?.apply(&count, Count.add);
     try std.testing.expect(count.n > 4);
+}
+
+fn copyGlyphs(allocator: std.mem.Allocator, font: Font) !void {
+    freeGlyphs(allocator, try glyphs(allocator, "Hi x", font));
+}
+
+test "glyphs leaks nothing when any allocation fails" {
+    const font = try Font.init("Helvetica", 12);
+    defer font.deinit();
+    try std.testing.checkAllAllocationFailures(std.testing.allocator, copyGlyphs, .{font});
+}
+
+test "an empty string has no glyphs" {
+    const font = try Font.initSystem(12);
+    defer font.deinit();
+    const list = try glyphs(std.testing.allocator, "", font);
+    defer freeGlyphs(std.testing.allocator, list);
+    try std.testing.expectEqual(@as(usize, 0), list.len);
 }

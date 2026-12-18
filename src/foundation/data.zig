@@ -76,6 +76,7 @@ pub const Data = extern struct {
     pub fn bytes(self: Data) []const u8 {
         const len = self.object.msgSend(objc.UInteger, "length", .{});
         if (len == 0) return &.{};
+        // As C hands it over: a pointer, with the length asked for above.
         const base = self.object.msgSend([*]const u8, "bytes", .{});
         return base[0..len];
     }

@@ -1,5 +1,9 @@
 //! Objects: instances, and the messages sent to them.
 
+// P8 exception (this file): this module MAY reflect on types, because a message's arguments and a
+// CoreFoundation value can be of many types.
+// It MUST run at compile time, and reject what cannot be sent.
+
 const std = @import("std");
 const raw = @import("mac_raw");
 const abi = @import("abi.zig");
@@ -55,6 +59,8 @@ pub const Object = extern struct {
     /// with a function declared to take `?*anyopaque`.
     pub fn fromRaw(value: raw.id) ?Object {
         if (value == null) return null;
+        // P9 exception: this MAY lower the pointer's alignment, because a tagged pointer has none.
+        // The result MUST be passed to the runtime only as `abi.Id`.
         return .{ .value = @ptrCast(value) };
     }
 
@@ -195,8 +201,10 @@ pub const Object = extern struct {
                 .{ name, actual, @typeName(T), encoding.encode(T) },
             );
         }
-        const base: [*]u8 = @ptrCast(self.value);
-        return @ptrCast(@alignCast(base + @as(usize, @intCast(raw.ivar_getOffset(variable)))));
+        const offset: usize = @intCast(raw.ivar_getOffset(variable));
+        // P9 exception: this MAY do arithmetic on the address, because the runtime gives a variable's
+        // place only as an offset. The variable MUST hold a `T`, as the check above confirms.
+        return @ptrFromInt(@intFromPtr(self.value) + offset);
     }
 
     /// A CoreFoundation value as the Objective-C object it is. `CFString`
@@ -205,6 +213,8 @@ pub const Object = extern struct {
     /// so a `cf` value that is yours to `deinit` becomes one that is yours
     /// to `release`, and not both.
     pub fn fromCf(value: anytype) Object {
+        // P9 exception: this MAY cast a CoreFoundation handle, because Apple documents them as
+        // toll-free bridged to objects. `value` MUST have a `handle` that is a CoreFoundation type.
         return .{ .value = @ptrCast(@constCast(value.handle)) };
     }
 
@@ -213,13 +223,17 @@ pub const Object = extern struct {
     /// reference is shared, not copied.
     pub fn asCf(self: Object, comptime T: type) ?T {
         if (raw.CFGetTypeID(self.value) != T.typeId()) return null;
+        // P9 exception: this MAY cast the object, because it has no static CoreFoundation type. Its
+        // type ID MUST have been checked first, as it is above.
         return .{ .handle = @ptrCast(self.value) };
     }
 
     /// A UTF-8 copy of `description`, in memory the caller owns. The
     /// intermediate string is autoreleased, so call this inside an
     /// `AutoreleasePool`.
-    pub fn description(self: Object, allocator: std.mem.Allocator) ![]u8 {
+    // P3 exception: this MAY allocate outside setup, because the length is known only once the value
+    // exists. It MUST use only the allocator it is given, and free on every failure.
+    pub fn description(self: Object, allocator: std.mem.Allocator) errors.CopyError![]u8 {
         const text = self.msgSend(Object, "description", .{});
         const string = text.asCf(cf.String) orelse return Error.Failed;
         return string.toOwnedSlice(allocator);

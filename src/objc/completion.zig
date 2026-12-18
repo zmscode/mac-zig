@@ -34,6 +34,10 @@
 //! The handler must be one that is called once. Most completion handlers
 //! are; a progress or enumeration block is not.
 
+// P8 exception (this file): this module MAY reflect on types, because a handler's arguments depend on its
+// signature.
+// It MUST run at compile time, and reject a signature that returns something.
+
 const std = @import("std");
 const raw = @import("mac_raw");
 const Io = std.Io;
@@ -42,6 +46,10 @@ const block = @import("block.zig");
 
 const Object = @import("object.zig").Object;
 
+/// A completion handler of the signature `Signature`, and the wait for it.
+/// See the top of this file.
+// P4 exception: this function MAY be over 60 lines, because it returns a type and each of that
+// type's methods counts towards it. Every function inside it MUST be 60 lines or fewer.
 pub fn Completion(comptime Signature_: type) type {
     const info = @typeInfo(Signature_).@"fn";
     if (info.return_type.? != void) @compileError("a completion handler returns void; found " ++ @typeName(Signature_));
@@ -69,6 +77,9 @@ pub fn Completion(comptime Signature_: type) type {
 
         const Handler = block.Block(struct { state: *State }, Signature_);
 
+        /// The waiter's and the handler's.
+        const claims_max = 2;
+
         const State = struct {
             allocator: std.mem.Allocator,
             io: Io,
@@ -81,7 +92,9 @@ pub fn Completion(comptime Signature_: type) type {
             handler: Handler = undefined,
 
             fn drop(state: *State) void {
-                if (state.claims.fetchSub(1, .acq_rel) != 1) return;
+                const claims = state.claims.fetchSub(1, .acq_rel);
+                std.debug.assert(claims == 1 or claims == claims_max);
+                if (claims != 1) return;
                 if (state.fired) releaseObjects(&state.result);
                 state.allocator.destroy(state);
             }
@@ -99,12 +112,14 @@ pub fn Completion(comptime Signature_: type) type {
         pub fn handler(self: Self) block.BlockRef(Signature_) {
             std.debug.assert(!self.state.handed_out);
             self.state.handed_out = true;
-            _ = self.state.claims.fetchAdd(1, .acq_rel);
+            const claims = self.state.claims.fetchAdd(1, .acq_rel);
+            std.debug.assert(claims == 1);
             return self.state.handler.ref();
         }
 
         /// Waits for the handler to run, and returns what it was given.
         pub fn wait(self: Self) Io.Cancelable!Result {
+            std.debug.assert(self.state.handed_out);
             try self.state.event.wait(self.state.io);
             return self.state.result;
         }
@@ -156,9 +171,18 @@ pub fn Completion(comptime Signature_: type) type {
 /// A CoreFoundation-style handle among the handler's arguments -- a
 /// `cg.Image`, a `coremedia.SampleBuffer` -- or an object, as the pointer
 /// to retain and release. Handles are CF types, so `CFRetain` covers both.
+///
+/// Calls itself at most once, for an optional's child, which is checked not
+/// to be optional; the depth is settled at compile time.
+// P1 exception: this MAY call itself once, because an optional handle is retained as the handle is. The
+// child MUST be an object or a handle, which is checked, and neither is an optional.
 fn retainedPointer(comptime T: type, value: T) ?*const anyopaque {
     if (comptime abi.isObject(T)) return abi.unwrap(value).value;
-    if (comptime abi.handleField(T)) |field| return @ptrCast(@field(value, field));
+    if (comptime abi.handleField(T)) |field| {
+        // P9 exception: this MAY forget the handle's type, because CFRetain takes any. `field` MUST
+        // come from `handleField`, and the handle MUST be a CoreFoundation type.
+        return @ptrCast(@field(value, field));
+    }
     if (@typeInfo(T) == .optional) {
         const Child = @typeInfo(T).optional.child;
         if (comptime abi.isObject(Child) or abi.handleField(Child) != null) {
@@ -169,7 +193,10 @@ fn retainedPointer(comptime T: type, value: T) ?*const anyopaque {
 }
 
 fn retainObject(comptime T: type, value: T) void {
-    if (retainedPointer(T, value)) |pointer| _ = raw.CFRetain(pointer);
+    if (retainedPointer(T, value)) |pointer| {
+        // Returns its argument.
+        _ = raw.CFRetain(pointer);
+    }
 }
 
 fn releaseObject(comptime T: type, value: T) void {
@@ -183,6 +210,8 @@ test "a completion waited on, with the handler run from another thread" {
     const dispatch = @import("../dispatch/dispatch.zig");
     const io = std.testing.io;
 
+    // P3 exception: this test MAY use a global allocator, because the handler may free the state on its own
+    // thread, which `std.testing.allocator` does not allow. The test MUST free what it allocates.
     var done = try Completion(fn (i64, bool) void).init(std.heap.smp_allocator, io);
     defer done.deinit();
 
@@ -210,6 +239,8 @@ test "giving up before the handler runs leaves it safe to run later" {
     defer finished.deinit();
 
     {
+        // P3 exception: this test MAY use a global allocator, because the handler may free the state on its own
+        // thread, which `std.testing.allocator` does not allow. The test MUST free what it allocates.
         var done = try Completion(fn () void).init(std.heap.smp_allocator, io);
         defer done.deinit(); // before the handler runs: the handler frees the state
 
@@ -234,6 +265,8 @@ test "giving up before the handler runs leaves it safe to run later" {
 }
 
 test "a completion never handed out frees on deinit" {
+    // P3 exception: this test MAY use a global allocator, because the handler may free the state on its own
+    // thread, which `std.testing.allocator` does not allow. The test MUST free what it allocates.
     var done = try Completion(fn (Object) void).init(std.heap.smp_allocator, std.testing.io);
     done.deinit();
 }

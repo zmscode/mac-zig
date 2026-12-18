@@ -25,8 +25,6 @@ pub fn main() !void {
     defer title_font.deinit();
     const body_font = try cg.text.Font.initSystem(15);
     defer body_font.deinit();
-    const mono_font = try cg.text.Font.initMonospaced(13);
-    defer mono_font.deinit();
 
     // This context is flipped, so the numbers below read top-down. The
     // text matrix has to be flipped back or every glyph draws mirrored.
@@ -54,6 +52,14 @@ pub fn main() !void {
     const version_metrics = version.metrics();
     version.drawAt(ctx, .init(width - 40 - version_metrics.width, 32 + title_metrics.ascent));
 
+    try drawBody(ctx, body_font);
+
+    if (!mac.features.imageio) return std.debug.print("built without -Dimageio: not writing {s}\n", .{"text.png"});
+    try cg.imageio.writeContext(ctx, "text.png", .png, .{});
+    std.debug.print("wrote text.png ({d}x{d})\n", .{ width, height });
+}
+
+fn drawBody(ctx: cg.Context, body_font: cg.text.Font) !void {
     // A few stacked lines, stepped by the font's own line height.
     const lines = [_][]const u8{
         "CoreGraphics draws; CoreText lays out.",
@@ -68,14 +74,13 @@ pub fn main() !void {
         y += body_font.lineHeight() + 4;
     }
 
+    const mono_font = try cg.text.Font.initMonospaced(13);
+    defer mono_font.deinit();
+
     // Colour bound to the line rather than taken from the context.
     const accent = try cg.Color.initSrgb(.hex(0xF1C40F));
     defer accent.deinit();
 
     ctx.setFillColor(.hex(0xFF00FF)); // deliberately not what gets used
     try cg.text.draw(ctx, "zig build run-text", mono_font, .init(40, 215), accent);
-
-    if (!mac.features.imageio) return std.debug.print("built without -Dimageio: not writing {s}\n", .{"text.png"});
-    try cg.imageio.writeContext(ctx, "text.png", .png, .{});
-    std.debug.print("wrote text.png ({d}x{d})\n", .{ width, height });
 }

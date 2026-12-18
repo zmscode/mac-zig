@@ -24,6 +24,7 @@
 const std = @import("std");
 const raw = @import("mac_raw");
 const errors = @import("../errors.zig");
+const cast = @import("../cast.zig");
 const geometry = @import("geometry.zig");
 
 const Error = errors.Error;
@@ -296,26 +297,28 @@ pub const Path = struct {
     /// unchanged, which is how state gets in and out of the walk. The
     /// handler runs on this thread before `apply` returns, so pointing at a
     /// local is fine.
+    // P8 exception: `context` MAY be `anytype`, because the caller's state can be any type.
+    // It MUST be a pointer to one item, which `cast.checkPointer` checks.
     pub fn apply(
         self: Path,
         context: anytype,
         comptime handler: fn (@TypeOf(context), Element) void,
     ) void {
         const Context = @TypeOf(context);
-        comptime std.debug.assert(@typeInfo(Context) == .pointer);
+        comptime cast.checkPointer(Context);
 
         const trampoline = struct {
             fn call(info: ?*anyopaque, element: [*c]const raw.struct_CGPathElement) callconv(.c) void {
-                const recovered: Context = @ptrCast(@alignCast(info.?));
-                const current: *const raw.struct_CGPathElement = @ptrCast(element);
-                handler(recovered, Element.fromRaw(current));
+                handler(cast.restore(Context, info), Element.fromRaw(element));
             }
         };
 
-        raw.CGPathApply(self.handle, @ptrCast(@constCast(context)), trampoline.call);
+        raw.CGPathApply(self.handle, cast.erase(context), trampoline.call);
     }
 
     /// Every element of the path, in memory the caller owns.
+    // P3 exception: this MAY allocate outside setup, because a path's length is known only by
+    // walking it. It MUST use only the allocator it is given, and free on every failure.
     pub fn toOwnedElements(
         self: Path,
         allocator: std.mem.Allocator,
@@ -414,13 +417,13 @@ pub const MutablePath = struct {
     }
 
     pub fn addRects(self: MutablePath, areas: []const Rect) void {
-        raw.CGPathAddRects(self.handle, null, @ptrCast(areas.ptr), areas.len);
+        raw.CGPathAddRects(self.handle, null, cast.cArray(raw.CGRect, Rect, areas), areas.len);
     }
 
     /// A connected series of line segments through `points`, as one
     /// subpath. Fewer than two points does nothing.
     pub fn addLines(self: MutablePath, points: []const Point) void {
-        raw.CGPathAddLines(self.handle, null, @ptrCast(points.ptr), points.len);
+        raw.CGPathAddLines(self.handle, null, cast.cArray(raw.CGPoint, Point, points), points.len);
     }
 
     pub fn addEllipseInRect(self: MutablePath, area: Rect) void {

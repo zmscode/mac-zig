@@ -16,11 +16,36 @@
 //! a variadic method, an enum the manifest does not list -- is left out
 //! and named in a comment, rather than guessed at.
 
+// P3 exception (this file): this tool MAY allocate as it runs, because it exits as soon as its one file
+// is written. Everything it allocates MUST come from the arena `main` is given.
+
+// P8 exception (this file): this tool MAY generate code, because the SDK declares thousands of methods
+// and a wrapper written by hand for each would drift. Its output MUST be checked in, so that what a
+// dependent compiles can be read.
+
 const std = @import("std");
 const manifest = @import("manifest");
+const templates = @import("templates.zig");
 
+const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const Value = std.json.Value;
+
+/// A dump runs to a couple of hundred megabytes; what clang says about
+/// one, to a few lines.
+const dump_bytes_max = 1 << 30;
+const clang_errors_bytes_max = 16 << 20;
+/// How deep a type may nest: a block that takes a block that takes a block.
+const type_depth_max = 16;
+/// How deep an enum constant's value may be in its declaration.
+const constant_depth_max = 64;
+/// How many ancestors a class may have.
+const ancestors_max = 64;
+/// How many underscores a name may be given to tell it from others.
+const rename_max = 16;
+
+/// clang's JSON is not what this tool was written to read.
+const DumpError = error{UnexpectedDump};
 
 pub fn main(init: std.process.Init) !void {
     const arena = init.arena.allocator();
@@ -64,6 +89,19 @@ pub fn main(init: std.process.Init) !void {
 
 // -- running clang --------------------------------------------------------
 
+/// One running clang, and the files it writes.
+const Job = struct { child: std.process.Child, out_path: []const u8, err_path: []const u8 };
+
+/// What every dump is made with.
+const Clang = struct {
+    arena: Allocator,
+    io: std.Io,
+    zig_exe: []const u8,
+    sdk: []const u8,
+    scratch: []const u8,
+    frameworks: []const u8,
+};
+
 /// Dumps the declarations matching each filter, in parallel -- a parse of
 /// the umbrella header apiece, about a second -- and returns the JSON text
 /// of each.
@@ -75,6 +113,7 @@ fn dumpAll(
     scratch: []const u8,
     names: []const []const u8,
 ) ![][]const u8 {
+    assert(names.len > 0);
     const cwd = std.Io.Dir.cwd();
     try cwd.createDirPath(io, scratch);
 
@@ -87,71 +126,129 @@ fn dumpAll(
             break :blk text;
         },
     });
-    const frameworks = try std.fs.path.join(arena, &.{ sdk, "System/Library/Frameworks" });
+    const clang: Clang = .{
+        .arena = arena,
+        .io = io,
+        .zig_exe = zig_exe,
+        .sdk = sdk,
+        .scratch = scratch,
+        .frameworks = try std.fs.path.join(arena, &.{ sdk, "System/Library/Frameworks" }),
+    };
 
-    const Job = struct { child: std.process.Child, out_path: []const u8, err_path: []const u8 };
     const jobs = try arena.alloc(Job, names.len);
-
-    for (names, jobs) |name, *job| {
-        job.out_path = try std.fmt.allocPrint(arena, "{s}/{s}.json", .{ scratch, name });
-        job.err_path = try std.fmt.allocPrint(arena, "{s}/{s}.err", .{ scratch, name });
-        const out_file = try cwd.createFile(io, job.out_path, .{});
-        defer out_file.close(io);
-        const err_file = try cwd.createFile(io, job.err_path, .{});
-        defer err_file.close(io);
-
-        job.child = try std.process.spawn(io, .{
-            .argv = &.{
-                zig_exe,                                                        "cc",
-                "-x",                                                           "objective-c",
-                "-fsyntax-only",                                                "-isysroot",
-                sdk,                                                            "-iframework",
-                frameworks,                                                     "-Xclang",
-                "-ast-dump=json",                                               "-Xclang",
-                try std.fmt.allocPrint(arena, "-ast-dump-filter={s}", .{name}), "umbrella.m",
-            },
-            // Run from the scratch directory: `zig cc` leaves an empty
-            // a.out behind, and it should not land in the source tree.
-            .cwd = .{ .path = scratch },
-            .stdin = .ignore,
-            .stdout = .{ .file = out_file },
-            .stderr = .{ .file = err_file },
-        });
-    }
+    for (names, jobs) |name, *job| job.* = try startDump(clang, name);
 
     const texts = try arena.alloc([]const u8, names.len);
-    for (jobs, texts, names) |*job, *text, name| {
-        _ = try job.child.wait(io);
-        // `zig cc` always exits 1 here: after the dump, it looks for an
-        // output file that -fsyntax-only never writes. So success is judged
-        // by what clang said, not by the exit code. Zig 0.17.0 words that
-        // as `error: FileNotFound`; 0.17.1 as `error: failed to rename
-        // '...umbrella.o' ...: FileNotFound`. Both are benign.
-        const errors = try cwd.readFileAlloc(io, job.err_path, arena, .unlimited);
-        const missing_output = std.mem.indexOf(u8, errors, "error: FileNotFound") != null or
-            std.mem.indexOf(u8, errors, "umbrella.o") != null and std.mem.indexOf(u8, errors, "FileNotFound") != null;
-        if (std.mem.indexOf(u8, errors, "fatal error") != null or
-            std.mem.indexOf(u8, errors, " error: ") != null and !missing_output)
-        {
-            std.debug.print("clang failed on {s}:\n{s}\n", .{ name, errors });
-            return error.ClangFailed;
-        }
-        text.* = try cwd.readFileAlloc(io, job.out_path, arena, .unlimited);
-    }
+    for (jobs, texts, names) |*job, *text, name| text.* = try finishDump(clang, job, name);
     return texts;
 }
 
+/// Starts clang on the declarations whose names contain `name`.
+fn startDump(clang: Clang, name: []const u8) !Job {
+    const cwd = std.Io.Dir.cwd();
+    const arena = clang.arena;
+    const out_path = try std.fmt.allocPrint(arena, "{s}/{s}.json", .{ clang.scratch, name });
+    const err_path = try std.fmt.allocPrint(arena, "{s}/{s}.err", .{ clang.scratch, name });
+    const out_file = try cwd.createFile(clang.io, out_path, .{});
+    defer out_file.close(clang.io);
+    const err_file = try cwd.createFile(clang.io, err_path, .{});
+    defer err_file.close(clang.io);
+
+    const child = try std.process.spawn(clang.io, .{
+        .argv = &.{
+            clang.zig_exe,                                                  "cc",
+            "-x",                                                           "objective-c",
+            "-fsyntax-only",                                                "-isysroot",
+            clang.sdk,                                                      "-iframework",
+            clang.frameworks,                                               "-Xclang",
+            "-ast-dump=json",                                               "-Xclang",
+            try std.fmt.allocPrint(arena, "-ast-dump-filter={s}", .{name}), "umbrella.m",
+        },
+        // Run from the scratch directory: `zig cc` leaves an empty
+        // a.out behind, and it should not land in the source tree.
+        .cwd = .{ .path = clang.scratch },
+        .stdin = .ignore,
+        .stdout = .{ .file = out_file },
+        .stderr = .{ .file = err_file },
+    });
+    return .{ .child = child, .out_path = out_path, .err_path = err_path };
+}
+
+/// Waits for `job`, and returns the JSON it wrote.
+fn finishDump(clang: Clang, job: *Job, name: []const u8) ![]const u8 {
+    const cwd = std.Io.Dir.cwd();
+    // `zig cc` always exits 1 here: after the dump, it looks for an
+    // output file that -fsyntax-only never writes. So success is judged
+    // by what clang said, not by the exit code. Zig 0.17.0 words that
+    // as `error: FileNotFound`; 0.17.1 as `error: failed to rename
+    // '...umbrella.o' ...: FileNotFound`. Both are benign.
+    _ = try job.child.wait(clang.io);
+    const errors = try cwd.readFileAlloc(clang.io, job.err_path, clang.arena, .limited(clang_errors_bytes_max));
+    const missing_output = std.mem.indexOf(u8, errors, "error: FileNotFound") != null or
+        std.mem.indexOf(u8, errors, "umbrella.o") != null and std.mem.indexOf(u8, errors, "FileNotFound") != null;
+    if (std.mem.indexOf(u8, errors, "fatal error") != null or
+        std.mem.indexOf(u8, errors, " error: ") != null and !missing_output)
+    {
+        std.debug.print("clang failed on {s}:\n{s}\n", .{ name, errors });
+        return error.ClangFailed;
+    }
+    return cwd.readFileAlloc(clang.io, job.out_path, clang.arena, .limited(dump_bytes_max));
+}
+
 // -- reading the dump -----------------------------------------------------
+
+/// The member `name` of `value`, or null when there is none.
+fn member(value: Value, name: []const u8) DumpError!?Value {
+    return switch (value) {
+        .object => |object| object.get(name),
+        else => error.UnexpectedDump,
+    };
+}
+
+fn optionalString(value: Value, name: []const u8) DumpError!?[]const u8 {
+    const found = try member(value, name) orelse return null;
+    return switch (found) {
+        .string => |string| string,
+        else => error.UnexpectedDump,
+    };
+}
+
+fn requiredString(value: Value, name: []const u8) DumpError![]const u8 {
+    return try optionalString(value, name) orelse error.UnexpectedDump;
+}
+
+/// A flag, which clang leaves out when it is false.
+fn flag(value: Value, name: []const u8) DumpError!bool {
+    const found = try member(value, name) orelse return false;
+    return switch (found) {
+        .bool => |set| set,
+        else => error.UnexpectedDump,
+    };
+}
+
+/// The list `name` of `value`, or null when there is none.
+fn optionalList(value: Value, name: []const u8) DumpError!?[]const Value {
+    const found = try member(value, name) orelse return null;
+    return switch (found) {
+        .array => |array| array.items,
+        else => error.UnexpectedDump,
+    };
+}
+
+fn isKind(value: Value, kind: []const u8) DumpError!bool {
+    return std.mem.eql(u8, try requiredString(value, "kind"), kind);
+}
 
 const TypeRef = struct {
     qual: []const u8,
     desugared: ?[]const u8,
 
-    fn from(value: Value) TypeRef {
-        const object = value.object;
+    /// The type in `value`'s member `name`.
+    fn from(value: Value, name: []const u8) DumpError!TypeRef {
+        const found = try member(value, name) orelse return error.UnexpectedDump;
         return .{
-            .qual = object.get("qualType").?.string,
-            .desugared = if (object.get("desugaredQualType")) |d| d.string else null,
+            .qual = try requiredString(found, "qualType"),
+            .desugared = try optionalString(found, "desugaredQualType"),
         };
     }
 };
@@ -225,6 +322,8 @@ const Model = struct {
     /// written, since a parameter anywhere in the file may not shadow one.
     global_names: std.StringArrayHashMapUnmanaged([]const u8) = .empty,
     file_scope: std.StringHashMapUnmanaged(void) = .empty,
+    /// How many calls of `spell` are under way.
+    type_depth: usize = 0,
 
     fn wantsClass(name: []const u8) bool {
         for (manifest.classes) |c| if (std.mem.eql(u8, c, name)) return true;
@@ -257,7 +356,9 @@ const Model = struct {
         // one it printed, so the current file is carried from declaration
         // to declaration -- through the ones not parsed as well.
         var file: []const u8 = "";
+        // Ends: every step takes at least a pair of braces off `rest`.
         while (nextObject(rest)) |span| {
+            assert(span.end >= 2);
             rest = rest[span.end..];
             const skimmed = skim(span.text);
             const decl_file = skimmed.file orelse file;
@@ -297,10 +398,8 @@ const Model = struct {
 
     /// Whether `file` is a header of one of the manifest's frameworks.
     fn fromFramework(file: []const u8) bool {
-        for (manifest.frameworks) |framework| {
-            var buffer: [128]u8 = undefined;
-            const needle = std.fmt.bufPrint(&buffer, "/{s}.framework/", .{framework}) catch continue;
-            if (std.mem.indexOf(u8, file, needle) != null) return true;
+        inline for (manifest.frameworks) |framework| {
+            if (std.mem.indexOf(u8, file, "/" ++ framework ++ ".framework/") != null) return true;
         }
         return false;
     }
@@ -309,19 +408,18 @@ const Model = struct {
     /// `MTLClearColorMake` -- have no symbol to link to and are left out,
     /// as is anything variadic.
     fn global(self: *Model, value: Value) !void {
-        const object = value.object;
-        const name = object.get("name").?.string;
-        if (self.globals.contains(name) or hasAttr(value, "UnavailableAttr")) return;
-        const storage = if (object.get("storageClass")) |s| s.string else "";
+        const name = try requiredString(value, "name");
+        if (self.globals.contains(name) or try hasAttr(value, "UnavailableAttr")) return;
+        const storage = try optionalString(value, "storageClass") orelse "";
         if (!std.mem.eql(u8, storage, "extern") and storage.len != 0) return;
-        if (object.get("inline")) |i| if (i.bool) return;
-        const type_ref: TypeRef = .from(object.get("type").?);
+        if (try flag(value, "inline")) return;
+        const type_ref: TypeRef = try .from(value, "type");
         // Declared for iOS only: there is no symbol on macOS to link to.
         // The JSON's availability attributes carry no detail, but the macro
         // survives in the type's spelling.
         if (unavailableOnMacos(type_ref.qual)) return;
 
-        if (std.mem.eql(u8, object.get("kind").?.string, "VarDecl")) {
+        if (try isKind(value, "VarDecl")) {
             if (!std.mem.eql(u8, storage, "extern")) return;
             try self.globals.put(self.arena, name, .{ .name = name, .type = type_ref, .params = null });
             return;
@@ -333,15 +431,20 @@ const Model = struct {
             .desugared = if (type_ref.desugared) |d| resultOf(d) else null,
         };
         if (std.mem.indexOf(u8, type_ref.qual, "...") != null) return;
+        try self.globals.put(self.arena, name, .{ .name = name, .type = result, .params = try self.parameters(value) });
+    }
+
+    /// The parameters of a function or a method.
+    fn parameters(self: *Model, value: Value) ![]Param {
         var params: std.ArrayList(Param) = .empty;
-        if (object.get("inner")) |parts| for (parts.array.items) |part| {
-            if (!std.mem.eql(u8, part.object.get("kind").?.string, "ParmVarDecl")) continue;
+        for (try optionalList(value, "inner") orelse &.{}) |part| {
+            if (!try isKind(part, "ParmVarDecl")) continue;
             try params.append(self.arena, .{
-                .name = if (part.object.get("name")) |n| n.string else "arg",
-                .type = .from(part.object.get("type").?),
+                .name = try optionalString(part, "name") orelse "arg",
+                .type = try .from(part, "type"),
             });
-        };
-        try self.globals.put(self.arena, name, .{ .name = name, .type = result, .params = params.items });
+        }
+        return params.items;
     }
 
     /// The declaration's kind and name, and a category's class, from the
@@ -370,15 +473,14 @@ const Model = struct {
     }
 
     fn declaration(self: *Model, value: Value) !void {
-        const object = value.object;
-        const kind = object.get("kind").?.string;
-        if (std.mem.eql(u8, kind, "RecordDecl") and object.get("name") == null) {
-            self.anonymous_fields = if (object.get("inner")) |inner| try self.fields(inner) else null;
+        const inner = try optionalList(value, "inner");
+        const name = try optionalString(value, "name") orelse {
+            if (!try isKind(value, "RecordDecl")) return;
+            self.anonymous_fields = if (inner) |list| try self.fields(list) else null;
             return;
-        }
-        const name = if (object.get("name")) |n| n.string else return;
+        };
 
-        if (std.mem.eql(u8, kind, "TypedefDecl") and wantsStruct(name) and !self.structs.contains(name)) {
+        if (try isKind(value, "TypedefDecl") and wantsStruct(name) and !self.structs.contains(name)) {
             if (self.anonymous_fields) |pending| {
                 if (pending.len > 0) try self.structs.put(self.arena, name, .{ .name = name, .fields = pending });
             }
@@ -386,69 +488,73 @@ const Model = struct {
             return;
         }
 
-        if (std.mem.eql(u8, kind, "ObjCInterfaceDecl") and wantsClass(name)) {
-            const inner = object.get("inner") orelse return; // a forward declaration
+        // Without an `inner`, a forward declaration.
+        const list = inner orelse return;
+        if (try isKind(value, "ObjCInterfaceDecl") and wantsClass(name)) {
             const class = try self.classNamed(name);
-            if (object.get("super")) |super| class.superclass = super.object.get("name").?.string;
-            try self.methods(class, inner);
-        } else if (std.mem.eql(u8, kind, "ObjCCategoryDecl")) {
-            const interface = (object.get("interface") orelse return).object.get("name").?.string;
-            if (!wantsClass(interface)) return;
-            const inner = object.get("inner") orelse return;
-            try self.methods(try self.classNamed(interface), inner);
-        } else if (std.mem.eql(u8, kind, "ObjCProtocolDecl") and wantsProtocol(name)) {
-            const inner = object.get("inner") orelse return;
-            const entry = try self.protocols.getOrPut(self.arena, name);
-            if (!entry.found_existing) entry.value_ptr.* = .{ .name = name, .is_protocol = true };
-            // A protocol's parent is its "superclass" here: the first one
-            // it adopts that is also being generated.
-            if (entry.value_ptr.superclass == null) if (object.get("protocols")) |parents| {
-                for (parents.array.items) |parent| {
-                    const parent_name = parent.object.get("name").?.string;
-                    if (wantsProtocol(parent_name)) {
-                        entry.value_ptr.superclass = parent_name;
-                        break;
-                    }
-                }
-            };
-            try self.methods(entry.value_ptr, inner);
-        } else if (std.mem.eql(u8, kind, "RecordDecl") and wantsStruct(name) and !self.structs.contains(name)) {
-            const inner = object.get("inner") orelse return;
-            const found = try self.fields(inner);
+            if (try member(value, "super")) |super| class.superclass = try requiredString(super, "name");
+            try self.methods(class, list);
+        } else if (try isKind(value, "ObjCCategoryDecl")) {
+            const interface = try requiredString(try member(value, "interface") orelse return, "name");
+            if (wantsClass(interface)) try self.methods(try self.classNamed(interface), list);
+        } else if (try isKind(value, "ObjCProtocolDecl") and wantsProtocol(name)) {
+            try self.addProtocol(value, name, list);
+        } else if (try isKind(value, "RecordDecl") and wantsStruct(name) and !self.structs.contains(name)) {
+            const found = try self.fields(list);
             if (found.len > 0) try self.structs.put(self.arena, name, .{ .name = name, .fields = found });
-        } else if (std.mem.eql(u8, kind, "EnumDecl") and wantsEnum(name) and !self.enums.contains(name)) {
-            const inner = object.get("inner") orelse return;
-            var constants: std.ArrayList(Constant) = .empty;
-            var flags = false;
-            var next_value: i128 = 0;
-            for (inner.array.items) |child| {
-                const child_kind = child.object.get("kind").?.string;
-                if (std.mem.eql(u8, child_kind, "FlagEnumAttr")) flags = true;
-                if (!std.mem.eql(u8, child_kind, "EnumConstantDecl")) continue;
-                const constant_value = constantValue(child) orelse next_value;
-                try constants.append(self.arena, .{
-                    .name = child.object.get("name").?.string,
-                    .value = constant_value,
-                });
-                next_value = constant_value + 1;
-            }
-            if (constants.items.len == 0) return; // a redeclaration
-            try self.enums.put(self.arena, name, .{
-                .name = name,
-                .underlying = if (object.get("fixedUnderlyingType")) |t| TypeRef.from(t) else null,
-                .flags = flags,
-                .constants = constants.items,
-            });
+        } else if (try isKind(value, "EnumDecl") and wantsEnum(name) and !self.enums.contains(name)) {
+            try self.addEnum(value, name, list);
         }
     }
 
-    fn fields(self: *Model, inner: Value) ![]const Param {
+    fn addProtocol(self: *Model, value: Value, name: []const u8, inner: []const Value) !void {
+        const entry = try self.protocols.getOrPut(self.arena, name);
+        if (!entry.found_existing) entry.value_ptr.* = .{ .name = name, .is_protocol = true };
+        // A protocol's parent is its "superclass" here: the first one
+        // it adopts that is also being generated.
+        if (entry.value_ptr.superclass == null) {
+            for (try optionalList(value, "protocols") orelse &.{}) |parent| {
+                const parent_name = try requiredString(parent, "name");
+                if (wantsProtocol(parent_name)) {
+                    entry.value_ptr.superclass = parent_name;
+                    break;
+                }
+            }
+        }
+        try self.methods(entry.value_ptr, inner);
+    }
+
+    fn addEnum(self: *Model, value: Value, name: []const u8, inner: []const Value) !void {
+        var constants: std.ArrayList(Constant) = .empty;
+        var flags = false;
+        var next_value: i128 = 0;
+        for (inner) |child| {
+            if (try isKind(child, "FlagEnumAttr")) flags = true;
+            if (!try isKind(child, "EnumConstantDecl")) continue;
+            const constant_value = try constantValue(child) orelse next_value;
+            try constants.append(self.arena, .{
+                .name = try requiredString(child, "name"),
+                .value = constant_value,
+            });
+            next_value = constant_value + 1;
+        }
+        if (constants.items.len == 0) return; // a redeclaration
+        const has_underlying = try member(value, "fixedUnderlyingType") != null;
+        try self.enums.put(self.arena, name, .{
+            .name = name,
+            .underlying = if (has_underlying) try TypeRef.from(value, "fixedUnderlyingType") else null,
+            .flags = flags,
+            .constants = constants.items,
+        });
+    }
+
+    fn fields(self: *Model, inner: []const Value) ![]const Param {
         var list: std.ArrayList(Param) = .empty;
-        for (inner.array.items) |child| {
-            if (!std.mem.eql(u8, child.object.get("kind").?.string, "FieldDecl")) continue;
+        for (inner) |child| {
+            if (!try isKind(child, "FieldDecl")) continue;
             try list.append(self.arena, .{
-                .name = child.object.get("name").?.string,
-                .type = .from(child.object.get("type").?),
+                .name = try requiredString(child, "name"),
+                .type = try .from(child, "type"),
             });
         }
         return list.items;
@@ -460,52 +566,45 @@ const Model = struct {
         return entry.value_ptr;
     }
 
-    fn methods(self: *Model, class: *Class, inner: Value) !void {
+    fn methods(self: *Model, class: *Class, inner: []const Value) !void {
         // Whether each property -- by name, and by getter -- was declared
         // with explicit nullability. See `recoverNullability`.
         var explicit: std.StringHashMapUnmanaged(bool) = .empty;
-        for (inner.array.items) |child| {
-            const object = child.object;
-            if (std.mem.eql(u8, object.get("kind").?.string, "ObjCTypeParamDecl")) {
-                try self.type_params.put(self.arena, object.get("name").?.string, {});
+        for (inner) |child| {
+            if (try isKind(child, "ObjCTypeParamDecl")) {
+                try self.type_params.put(self.arena, try requiredString(child, "name"), {});
                 continue;
             }
-            if (!std.mem.eql(u8, object.get("kind").?.string, "ObjCPropertyDecl")) continue;
-            const flagged = if (object.get("nullability")) |n| n.bool else false;
-            try explicit.put(self.arena, object.get("name").?.string, flagged);
-            if (object.get("getter")) |getter| {
-                if (getter.object.get("name")) |g| try explicit.put(self.arena, g.string, flagged);
+            if (!try isKind(child, "ObjCPropertyDecl")) continue;
+            const flagged = try flag(child, "nullability");
+            try explicit.put(self.arena, try requiredString(child, "name"), flagged);
+            if (try member(child, "getter")) |getter| {
+                if (try optionalString(getter, "name")) |g| try explicit.put(self.arena, g, flagged);
             }
         }
 
-        for (inner.array.items) |child| {
-            const object = child.object;
-            if (!std.mem.eql(u8, object.get("kind").?.string, "ObjCMethodDecl")) continue;
-            if (hasAttr(child, "UnavailableAttr")) continue;
+        for (inner) |child| {
+            if (!try isKind(child, "ObjCMethodDecl")) continue;
+            if (try hasAttr(child, "UnavailableAttr")) continue;
 
-            const selector = object.get("name").?.string;
-            const instance = object.get("instance").?.bool;
+            const selector = try requiredString(child, "name");
+            if (selector.len == 0) return error.UnexpectedDump;
+            const instance = try flag(child, "instance");
             const key = try std.fmt.allocPrint(self.arena, "{c}{s}", .{ @as(u8, if (instance) '-' else '+'), selector });
             if ((try class.seen.getOrPut(self.arena, key)).found_existing) continue;
 
-            const implicit = if (object.get("isImplicit")) |i| i.bool else false;
-            const property: ?bool = if (!implicit) null else explicit.get(accessorProperty(selector)) orelse
+            const implicit = try flag(child, "isImplicit");
+            const property: ?bool = if (!implicit) null else explicit.get(try accessorProperty(self.arena, selector)) orelse
                 explicit.get(selector);
 
-            var params: std.ArrayList(Param) = .empty;
-            if (object.get("inner")) |parts| for (parts.array.items) |part| {
-                if (!std.mem.eql(u8, part.object.get("kind").?.string, "ParmVarDecl")) continue;
-                try params.append(self.arena, .{
-                    .name = if (part.object.get("name")) |n| n.string else "arg",
-                    .type = try self.recoverNullability(.from(part.object.get("type").?), property),
-                });
-            };
+            const params = try self.parameters(child);
+            for (params) |*param| param.type = try self.recoverNullability(param.type, property);
             try class.methods.append(self.arena, .{
                 .selector = selector,
                 .instance = instance,
-                .returns = try self.recoverNullability(.from(object.get("returnType").?), property),
-                .params = params.items,
-                .variadic = if (object.get("variadic")) |v| v.bool else false,
+                .returns = try self.recoverNullability(try .from(child, "returnType"), property),
+                .params = params,
+                .variadic = try flag(child, "variadic"),
             });
         }
     }
@@ -533,45 +632,7 @@ const Model = struct {
     // -- writing Zig ---------------------------------------------------
 
     fn emit(self: *Model, w: *std.Io.Writer) !void {
-        try w.print(
-            \\//! {s} wrappers generated from the macOS SDK by `zig build generate`,
-            \\//! from the manifest in `tools/objc_gen/{s}.zig`. Do not edit: add to the
-            \\//! manifest and regenerate, or write a hand-made wrapper beside this file.
-            \\
-            \\const objc = @import("../objc/objc.zig");
-            \\const foundation = @import("../foundation/foundation.zig");
-            \\const cg = @import("../cg/cg.zig");
-            \\// Snake case, which no generated method is: `-[MTLTexture iosurface]`
-            \\// would otherwise hide it.
-            \\const io_surface = @import("../iosurface/iosurface.zig");
-            \\const core_video = @import("../corevideo/corevideo.zig");
-            \\const core_media = @import("../coremedia/coremedia.zig");
-            \\
-            \\/// Whether `Descendant` is `Ancestor`, or inherits from it.
-            \\fn inherits(comptime Descendant: type, comptime Ancestor: type) bool {{
-            \\    if (Ancestor == objc.Object) return true;
-            \\    comptime var current: type = Descendant;
-            \\    inline while (true) {{
-            \\        if (current == Ancestor) return true;
-            \\        if (current.Super == objc.Object) return false;
-            \\        current = current.Super;
-            \\    }}
-            \\}}
-            \\
-            \\fn lookUp(comptime name: [:0]const u8) objc.Class {{
-            \\    return objc.getClass(name) orelse @panic(name ++ " is not loaded: link " ++ framework);
-            \\}}
-            \\
-            \\const framework = "{s}";
-            \\
-            \\/// Every constant and C function is linked weakly: one that a newer SDK
-            \\/// declares and the running macOS lacks leaves the program able to start,
-            \\/// and panics only if it is used.
-            \\fn missing(comptime name: []const u8) noreturn {{
-            \\    @panic(name ++ " is not in this version of macOS");
-            \\}}
-            \\
-        , .{ manifest.framework, lowerFramework(), manifest.framework });
+        try w.print(templates.file, .{ manifest.framework, lowerFramework(), 8, 9, manifest.framework });
 
         try self.nameGlobals();
         for (manifest.structs) |name| {
@@ -610,11 +671,29 @@ const Model = struct {
             try self.file_scope.put(self.arena, n, {});
         }
         for (self.globals.values()) |g| {
-            var name = try globalName(self.arena, g.name);
-            while (self.file_scope.contains(name)) name = try std.fmt.allocPrint(self.arena, "{s}_", .{name});
+            const name = try self.unusedName(try globalName(self.arena, g.name), &.{&self.file_scope}, &.{});
             try self.file_scope.put(self.arena, name, {});
             try self.global_names.put(self.arena, g.name, name);
         }
+    }
+
+    /// `name`, with as many underscores after it as it takes to be none of
+    /// `used` and in none of `scopes`.
+    fn unusedName(
+        self: *Model,
+        name: []const u8,
+        scopes: []const *const std.StringHashMapUnmanaged(void),
+        used: []const []const u8,
+    ) ![]const u8 {
+        var candidate = name;
+        for (0..rename_max) |_| {
+            const in_scope = for (scopes) |scope| {
+                if (scope.contains(candidate)) break true;
+            } else false;
+            if (!in_scope and !contains(used, candidate)) return candidate;
+            candidate = try std.fmt.allocPrint(self.arena, "{s}_", .{candidate});
+        }
+        return error.TooManyRenames;
     }
 
     /// Each constant as a function returning it, and each C function as a
@@ -626,68 +705,25 @@ const Model = struct {
         var skipped: std.ArrayList([]const u8) = .empty;
 
         for (self.globals.values()) |g| {
-            const zig_type = self.zigType(&dummy, g.type, .result) catch {
-                try skipped.append(self.arena, try std.fmt.allocPrint(self.arena, "{s}: {s}", .{ g.name, g.type.qual }));
+            const zig_type = self.zigType(&dummy, g.type, .result) catch |err| switch (err) {
+                error.OutOfMemory => return error.OutOfMemory,
+                error.Unsupported => {
+                    try skipped.append(self.arena, try std.fmt.allocPrint(self.arena, "{s}: {s}", .{ g.name, g.type.qual }));
+                    continue;
+                },
+            };
+            const params = g.params orelse {
+                try self.emitConstant(w, g, zig_type);
                 continue;
             };
-            var param_types: std.ArrayList([]const u8) = .empty;
-            var supported = true;
-            if (g.params) |params| for (params) |p| {
-                const t = self.zigType(&dummy, p.type, .param) catch {
-                    supported = false;
-                    break;
-                };
-                try param_types.append(self.arena, t);
+            const param_types = self.zigTypes(&dummy, params) catch |err| switch (err) {
+                error.OutOfMemory => return error.OutOfMemory,
+                error.Unsupported => {
+                    try skipped.append(self.arena, try std.fmt.allocPrint(self.arena, "{s}()", .{g.name}));
+                    continue;
+                },
             };
-            if (!supported) {
-                try skipped.append(self.arena, try std.fmt.allocPrint(self.arena, "{s}()", .{g.name}));
-                continue;
-            }
-
-            const name = self.global_names.get(g.name).?;
-
-            if (g.params == null) {
-                // A constant is resolved when the program is linked; one
-                // that is not marked nullable is not nil.
-                const constant_type = if (zig_type[0] == '?' and std.mem.indexOf(u8, g.type.qual, "_Nullable") == null)
-                    zig_type[1..]
-                else
-                    zig_type;
-                try w.print(
-                    \\
-                    \\/// `{s}`.
-                    \\pub fn {f}() {s} {{
-                    \\    const symbol = @extern(?*const objc.abi.Abi({s}), .{{ .name = "{s}", .linkage = .weak }}) orelse missing("{s}");
-                    \\    return objc.abi.fromAbi({s}, symbol.*);
-                    \\}}
-                    \\
-                , .{ g.name, ident(name), constant_type, constant_type, g.name, g.name, constant_type });
-                continue;
-            }
-
-            const params = g.params.?;
-            const owned = std.mem.indexOf(u8, g.name, "Create") != null or std.mem.indexOf(u8, g.name, "Copy") != null;
-            try w.print("\n/// `{s}`.{s}\npub fn {f}(", .{ g.name, if (owned) " What it returns is yours to release." else "", ident(name) });
-            var names: std.ArrayList([]const u8) = .empty;
-            for (params, param_types.items, 0..) |p, t, i| {
-                var pname = try self.snake(p.name);
-                while (self.file_scope.contains(pname) or contains(names.items, pname)) pname = try std.fmt.allocPrint(self.arena, "{s}_", .{pname});
-                try names.append(self.arena, pname);
-                if (i > 0) try w.writeAll(", ");
-                try w.print("{f}: {s}", .{ ident(pname), t });
-            }
-            try w.print(") {s} {{\n    const function = @extern(?*const fn (", .{zig_type});
-            for (param_types.items, 0..) |t, i| {
-                if (i > 0) try w.writeAll(", ");
-                try w.print("objc.abi.Abi({s})", .{t});
-            }
-            try w.print(") callconv(.c) objc.abi.Abi({s}), .{{ .name = \"{s}\", .linkage = .weak }}) orelse missing(\"{s}\");\n", .{ zig_type, g.name, g.name });
-            try w.print("    return objc.abi.fromAbi({s}, function(", .{zig_type});
-            for (names.items, param_types.items, 0..) |pname, t, i| {
-                if (i > 0) try w.writeAll(", ");
-                try w.print("objc.abi.toAbi({s}, {f})", .{ t, ident(pname) });
-            }
-            try w.writeAll("));\n}\n");
+            try self.emitFunction(w, g, zig_type, params, param_types);
         }
         if (skipped.items.len > 0) {
             try w.writeAll("\n// Not generated:\n");
@@ -695,13 +731,77 @@ const Model = struct {
         }
     }
 
+    /// The Zig spelling of each parameter's type, or `error.Unsupported`
+    /// when one has none.
+    fn zigTypes(self: *Model, class: *Class, params: []const Param) error{ Unsupported, OutOfMemory }![]const []const u8 {
+        const types = try self.arena.alloc([]const u8, params.len);
+        for (params, types) |param, *t| t.* = try self.zigType(class, param.type, .param);
+        return types;
+    }
+
+    fn emitConstant(self: *Model, w: *std.Io.Writer, g: Global, zig_type: []const u8) !void {
+        assert(g.params == null);
+        assert(zig_type.len > 0);
+        // A constant is resolved when the program is linked; one
+        // that is not marked nullable is not nil.
+        const constant_type = if (zig_type[0] == '?' and std.mem.indexOf(u8, g.type.qual, "_Nullable") == null)
+            zig_type[1..]
+        else
+            zig_type;
+        try w.print(
+            \\
+            \\/// `{s}`.
+            \\pub fn {f}() {s} {{
+            \\    const symbol = @extern(?*const objc.abi.Abi({s}), .{{ .name = "{s}", .linkage = .weak }}) orelse missing("{s}");
+            \\    return objc.abi.fromAbi({s}, symbol.*);
+            \\}}
+            \\
+        , .{ g.name, ident(self.global_names.get(g.name).?), constant_type, constant_type, g.name, g.name, constant_type });
+    }
+
+    fn emitFunction(
+        self: *Model,
+        w: *std.Io.Writer,
+        g: Global,
+        zig_type: []const u8,
+        params: []const Param,
+        param_types: []const []const u8,
+    ) !void {
+        assert(params.len == param_types.len);
+        const name = self.global_names.get(g.name).?;
+        const owned = std.mem.indexOf(u8, g.name, "Create") != null or std.mem.indexOf(u8, g.name, "Copy") != null;
+        try w.print("\n/// `{s}`.{s}\npub fn {f}(", .{ g.name, if (owned) " What it returns is yours to release." else "", ident(name) });
+        var names: std.ArrayList([]const u8) = .empty;
+        for (params, param_types, 0..) |p, t, i| {
+            const pname = try self.unusedName(try self.snake(p.name), &.{&self.file_scope}, names.items);
+            try names.append(self.arena, pname);
+            if (i > 0) try w.writeAll(", ");
+            try w.print("{f}: {s}", .{ ident(pname), t });
+        }
+        try w.print(") {s} {{\n    const function = @extern(?*const fn (", .{zig_type});
+        for (param_types, 0..) |t, i| {
+            if (i > 0) try w.writeAll(", ");
+            try w.print("objc.abi.Abi({s})", .{t});
+        }
+        try w.print(") callconv(.c) objc.abi.Abi({s}), .{{ .name = \"{s}\", .linkage = .weak }}) orelse missing(\"{s}\");\n", .{ zig_type, g.name, g.name });
+        try w.print("    return objc.abi.fromAbi({s}, function(", .{zig_type});
+        for (names.items, param_types, 0..) |pname, t, i| {
+            if (i > 0) try w.writeAll(", ");
+            try w.print("objc.abi.toAbi({s}, {f})", .{ t, ident(pname) });
+        }
+        try w.writeAll("));\n}\n");
+    }
+
     fn emitStruct(self: *Model, w: *std.Io.Writer, record: Record) !void {
         var dummy: Class = .{ .name = record.name };
         try w.print("\n/// `{s}`.\npub const {s} = extern struct {{\n", .{ record.name, stripPrefix(record.name) });
         for (record.fields) |field| {
-            const t = self.zigType(&dummy, field.type, .param) catch {
-                try w.print("    // Not generated: field {s}, of type {s}\n", .{ field.name, field.type.qual });
-                continue;
+            const t = self.zigType(&dummy, field.type, .param) catch |err| switch (err) {
+                error.OutOfMemory => return error.OutOfMemory,
+                error.Unsupported => {
+                    try w.print("    // Not generated: field {s}, of type {s}\n", .{ field.name, field.type.qual });
+                    continue;
+                },
             };
             try w.print("    {f}: {s},\n", .{ ident(try self.snake(field.name)), t });
         }
@@ -716,7 +816,7 @@ const Model = struct {
         try w.writeAll("\n    /// Each method's signature, for `objc.Subclass` to check overrides against.\n");
         try w.writeAll("    pub const signatures = struct {\n");
         for (list) |m| {
-            if (self.unsupportedReason(class, m) != null) continue;
+            if (try self.unsupportedReason(class, m) != null) continue;
             const result = try self.zigType(class, m.returns, .result);
             var params: std.ArrayList(u8) = .empty;
             var generic = false;
@@ -742,61 +842,70 @@ const Model = struct {
         const prefix = constantPrefix(e);
 
         try w.print("\n/// `{s}`.\n", .{e.name});
-        if (e.flags) {
-            const bits = backingBits(backing);
-            try w.print("pub const {s} = packed struct(u{d}) {{\n", .{ zig_name, bits });
-            var owner: [64]?[]const u8 = @splat(null);
-            for (e.constants) |c| {
-                const unsigned: u64 = @truncate(@as(u128, @bitCast(c.value)));
-                if (unsigned != 0 and std.math.isPowerOfTwo(unsigned)) {
-                    const bit = std.math.log2_int(u64, unsigned);
-                    if (bit < bits and owner[bit] == null) owner[bit] = c.name;
-                }
+        if (e.flags) try self.emitFlags(w, e, zig_name, backing, prefix) else try self.emitChoices(w, e, zig_name, backing, prefix);
+    }
+
+    /// A set of flags, as a packed struct of `bool`s.
+    fn emitFlags(self: *Model, w: *std.Io.Writer, e: Enum, zig_name: []const u8, backing: []const u8, prefix: []const u8) !void {
+        const bits = backingBits(backing);
+        assert(bits <= 64);
+        try w.print("pub const {s} = packed struct(u{d}) {{\n", .{ zig_name, bits });
+        var owner: [64]?[]const u8 = @splat(null);
+        for (e.constants) |c| {
+            const unsigned: u64 = @truncate(@as(u128, @bitCast(c.value)));
+            if (unsigned != 0 and std.math.isPowerOfTwo(unsigned)) {
+                const bit = std.math.log2_int(u64, unsigned);
+                if (bit < bits and owner[bit] == null) owner[bit] = c.name;
             }
-            var bit: usize = 0;
-            while (bit < bits) {
-                if (owner[bit]) |name| {
-                    try w.print("    {f}: bool = false,\n", .{ident(try self.snake(name[prefix.len..]))});
-                    bit += 1;
-                } else {
-                    const start = bit;
-                    while (bit < bits and owner[bit] == null) bit += 1;
-                    try w.print("    _{d}: u{d} = 0,\n", .{ start, bit - start });
-                }
-            }
-            for (e.constants) |c| {
-                const unsigned: u64 = @truncate(@as(u128, @bitCast(c.value)));
-                const is_field = unsigned != 0 and std.math.isPowerOfTwo(unsigned) and
-                    std.mem.eql(u8, owner[std.math.log2_int(u64, unsigned)] orelse "", c.name);
-                if (is_field) continue;
-                try w.print("    pub const {f}: {s} = @fromBackingInt(0x{x});\n", .{
-                    ident(try self.snake(c.name[prefix.len..])), zig_name, unsigned,
-                });
-            }
-            try w.writeAll("};\n");
-        } else {
-            try w.print("pub const {s} = enum({s}) {{\n", .{ zig_name, backing });
-            var seen: std.AutoHashMapUnmanaged(i128, []const u8) = .empty;
-            var aliases: std.ArrayList(Constant) = .empty;
-            for (e.constants) |c| {
-                const found = try seen.getOrPut(self.arena, c.value);
-                if (found.found_existing) {
-                    try aliases.append(self.arena, c);
-                    continue;
-                }
-                found.value_ptr.* = c.name;
-                try w.print("    {f} = {d},\n", .{ ident(try self.snake(c.name[prefix.len..])), c.value });
-            }
-            try w.writeAll("    _,\n");
-            for (aliases.items) |c| {
-                const original = seen.get(c.value).?;
-                const alias = try self.snake(c.name[prefix.len..]);
-                const target = try self.snake(original[prefix.len..]);
-                if (std.mem.eql(u8, alias, target)) continue;
-                try w.print("    pub const {f}: {s} = .{f};\n", .{ ident(alias), zig_name, ident(target) });
-            }
-            try w.writeAll("};\n");
         }
+        var bit: usize = 0;
+        while (bit < bits) {
+            if (owner[bit]) |name| {
+                try w.print("    {f}: bool = false,\n", .{ident(try self.snake(name[prefix.len..]))});
+                bit += 1;
+            } else {
+                const start = bit;
+                while (bit < bits and owner[bit] == null) bit += 1;
+                try w.print("    _{d}: u{d} = 0,\n", .{ start, bit - start });
+            }
+        }
+        for (e.constants) |c| {
+            const unsigned: u64 = @truncate(@as(u128, @bitCast(c.value)));
+            const is_field = unsigned != 0 and std.math.isPowerOfTwo(unsigned) and
+                std.mem.eql(u8, owner[std.math.log2_int(u64, unsigned)] orelse "", c.name);
+            if (is_field) continue;
+            try w.print("    pub const {f}: {s} = @fromBackingInt(0x{x});\n", .{
+                ident(try self.snake(c.name[prefix.len..])), zig_name, unsigned,
+            });
+        }
+        try w.writeAll("};\n");
+    }
+
+    /// One of several values, as an enum that stays open: a newer macOS may
+    /// return one that the SDK did not have.
+    fn emitChoices(self: *Model, w: *std.Io.Writer, e: Enum, zig_name: []const u8, backing: []const u8, prefix: []const u8) !void {
+        assert(e.constants.len > 0);
+        try w.print("pub const {s} = enum({s}) {{\n", .{ zig_name, backing });
+        var seen: std.AutoHashMapUnmanaged(i128, []const u8) = .empty;
+        var aliases: std.ArrayList(Constant) = .empty;
+        for (e.constants) |c| {
+            const found = try seen.getOrPut(self.arena, c.value);
+            if (found.found_existing) {
+                try aliases.append(self.arena, c);
+                continue;
+            }
+            found.value_ptr.* = c.name;
+            try w.print("    {f} = {d},\n", .{ ident(try self.snake(c.name[prefix.len..])), c.value });
+        }
+        try w.writeAll("    _,\n");
+        for (aliases.items) |c| {
+            const original = seen.get(c.value).?;
+            const alias = try self.snake(c.name[prefix.len..]);
+            const target = try self.snake(original[prefix.len..]);
+            if (std.mem.eql(u8, alias, target)) continue;
+            try w.print("    pub const {f}: {s} = .{f};\n", .{ ident(alias), zig_name, ident(target) });
+        }
+        try w.writeAll("};\n");
     }
 
     fn isGenerated(name: []const u8) bool {
@@ -808,48 +917,16 @@ const Model = struct {
         return self.classes.getPtr(name) orelse self.protocols.getPtr(name);
     }
 
-    fn emitClass(self: *Model, w: *std.Io.Writer, class: *Class) !void {
+    /// Everything in a wrapper that comes before the SDK's own methods.
+    fn emitClassStart(w: *std.Io.Writer, class: *const Class) !void {
+        assert(class.name.len > 0);
         const zig_name = stripPrefix(class.name);
         const super: []const u8 = if (class.superclass) |s|
             (if (isGenerated(s)) stripPrefix(s) else "objc.Object")
         else
             "objc.Object";
 
-        if (class.is_protocol) try w.print(
-            \\
-            \\/// An object conforming to `{s}`{s}{s}{s}. As an `objc.Subclass`
-            \\/// protocol, each method the class implements is checked against it.
-            \\pub const {s} = extern struct {{
-            \\    object: objc.Object,
-            \\
-            \\    const Self = @This();
-            \\    pub const Super = {s};
-            \\    pub const protocol_name = "{s}";
-            \\
-            \\    /// An object that came from elsewhere, taken to conform to `{s}`.
-            \\    pub fn from(object: objc.Object) Self {{
-            \\        return .{{ .object = object }};
-            \\    }}
-            \\
-            \\    /// This object as a parent protocol's wrapper, or `objc.Object`.
-            \\    pub fn into(self: Self, comptime T: type) T {{
-            \\        if (!comptime inherits(Self, T)) @compileError(protocol_name ++ " does not inherit from " ++ @typeName(T));
-            \\        return objc.abi.wrap(T, self.object);
-            \\    }}
-            \\
-            \\    pub fn retain(self: Self) Self {{
-            \\        return .{{ .object = self.object.retain() }};
-            \\    }}
-            \\
-            \\    pub fn release(self: Self) void {{
-            \\        self.object.release();
-            \\    }}
-            \\
-            \\    pub fn autorelease(self: Self) Self {{
-            \\        return .{{ .object = self.object.autorelease() }};
-            \\    }}
-            \\
-        , .{
+        if (class.is_protocol) try w.print(templates.protocol, .{
             class.name,
             if (class.superclass != null) ", which extends `" else "",
             class.superclass orelse "",
@@ -858,54 +935,7 @@ const Model = struct {
             super,
             class.name,
             class.name,
-        }) else try w.print(
-            \\
-            \\/// `{s}`{s}{s}{s}.
-            \\pub const {s} = extern struct {{
-            \\    object: objc.Object,
-            \\
-            \\    const Self = @This();
-            \\    pub const Super = {s};
-            \\    pub const class_name = "{s}";
-            \\
-            \\    pub fn class() objc.Class {{
-            \\        return lookUp(class_name);
-            \\    }}
-            \\
-            \\    /// An uninitialised instance, for an `init...` method. Yours.
-            \\    pub fn alloc() Self {{
-            \\        return class().msgSend(Self, "alloc", .{{}});
-            \\    }}
-            \\
-            \\    /// `[[{s} alloc] init]`. Yours.
-            \\    pub fn new() Self {{
-            \\        return class().msgSend(Self, "new", .{{}});
-            \\    }}
-            \\
-            \\    /// An object that came from elsewhere, taken to be a `{s}`.
-            \\    pub fn from(object: objc.Object) Self {{
-            \\        return .{{ .object = object }};
-            \\    }}
-            \\
-            \\    /// This object as a superclass's wrapper, or `objc.Object`.
-            \\    pub fn into(self: Self, comptime T: type) T {{
-            \\        if (!comptime inherits(Self, T)) @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
-            \\        return objc.abi.wrap(T, self.object);
-            \\    }}
-            \\
-            \\    pub fn retain(self: Self) Self {{
-            \\        return .{{ .object = self.object.retain() }};
-            \\    }}
-            \\
-            \\    pub fn release(self: Self) void {{
-            \\        self.object.release();
-            \\    }}
-            \\
-            \\    pub fn autorelease(self: Self) Self {{
-            \\        return .{{ .object = self.object.autorelease() }};
-            \\    }}
-            \\
-        , .{
+        }) else try w.print(templates.class, .{
             class.name,
             if (class.superclass != null) ", a subclass of `" else "",
             class.superclass orelse "",
@@ -916,6 +946,10 @@ const Model = struct {
             class.name,
             class.name,
         });
+    }
+
+    fn emitClass(self: *Model, w: *std.Io.Writer, class: *Class) !void {
+        try emitClassStart(w, class);
 
         // Names the struct already uses, which a method must not take.
         var taken: std.StringHashMapUnmanaged(void) = .empty;
@@ -923,38 +957,21 @@ const Model = struct {
             try taken.put(self.arena, n, {});
         }
 
-        // Its own methods, then each generated ancestor's that it does not
-        // redeclare -- so that `window.becomeFirstResponder()` works without
-        // `into(Responder)` first.
-        const Entry = struct { method: Method, origin: []const u8 };
-        var all: std.ArrayList(Entry) = .empty;
-        var keys: std.StringHashMapUnmanaged(void) = .empty;
-        var owner: ?*Class = class;
-        while (owner) |current| {
-            for (current.methods.items) |m| {
-                // A protocol's class methods have no class to be sent to.
-                if (class.is_protocol and !m.instance) continue;
-                if ((try keys.getOrPut(self.arena, try Class.key(self.arena, m))).found_existing) continue;
-                try all.append(self.arena, .{ .method = m, .origin = current.name });
-            }
-            const next = current.superclass orelse break;
-            owner = if (isGenerated(next)) self.container(next) else null;
-        }
-
+        const all = try self.inheritedMethods(class);
         var skipped: std.ArrayList([]const u8) = .empty;
         var method_names: std.ArrayList([]const u8) = .empty;
-        for (all.items) |entry| {
+        for (all) |entry| {
             const m = entry.method;
             var name = try methodName(self.arena, m.selector);
             if (!m.instance and taken.contains(name)) name = try std.fmt.allocPrint(self.arena, "class{c}{s}", .{ std.ascii.toUpper(name[0]), name[1..] });
-            while (taken.contains(name)) name = try std.fmt.allocPrint(self.arena, "{s}_", .{name});
+            name = try self.unusedName(name, &.{&taken}, &.{});
             try taken.put(self.arena, name, {});
             try method_names.append(self.arena, name);
         }
 
-        for (all.items, method_names.items) |entry, name| {
+        for (all, method_names.items) |entry, name| {
             const m = entry.method;
-            if (self.unsupportedReason(class, m)) |why| {
+            if (try self.unsupportedReason(class, m)) |why| {
                 // An ancestor's gaps are listed on the ancestor.
                 if (entry.origin.ptr != class.name.ptr) continue;
                 try skipped.append(self.arena, try std.fmt.allocPrint(self.arena, "{c}[{s} {s}]: {s}", .{
@@ -972,12 +989,45 @@ const Model = struct {
         try w.writeAll("};\n");
     }
 
+    /// A method, and the class or protocol that declares it.
+    const Entry = struct { method: Method, origin: []const u8 };
+
+    fn inheritedMethods(self: *Model, class: *Class) ![]const Entry {
+        // Its own methods, then each generated ancestor's that it does not
+        // redeclare -- so that `window.becomeFirstResponder()` works without
+        // `into(Responder)` first.
+        var all: std.ArrayList(Entry) = .empty;
+        var keys: std.StringHashMapUnmanaged(void) = .empty;
+        var current = class;
+        for (0..ancestors_max) |_| {
+            for (current.methods.items) |m| {
+                // A protocol's class methods have no class to be sent to.
+                if (class.is_protocol and !m.instance) continue;
+                if ((try keys.getOrPut(self.arena, try Class.key(self.arena, m))).found_existing) continue;
+                try all.append(self.arena, .{ .method = m, .origin = current.name });
+            }
+            const next = current.superclass orelse return all.items;
+            if (!isGenerated(next)) return all.items;
+            current = self.container(next) orelse return all.items;
+        }
+        return error.TooManyAncestors;
+    }
+
     /// Why `m` cannot be generated, or null when it can.
-    fn unsupportedReason(self: *Model, class: *Class, m: Method) ?[]const u8 {
+    fn unsupportedReason(self: *Model, class: *Class, m: Method) Allocator.Error!?[]const u8 {
         if (m.variadic) return "variadic";
-        _ = self.zigType(class, m.returns, .result) catch return typeReason(m.returns);
-        for (m.params) |p| _ = self.zigType(class, p.type, .param) catch return typeReason(p.type);
+        if (!try self.isSupported(class, m.returns, .result)) return typeReason(m.returns);
+        for (m.params) |p| if (!try self.isSupported(class, p.type, .param)) return typeReason(p.type);
         return null;
+    }
+
+    fn isSupported(self: *Model, class: *Class, t: TypeRef, position: Position) Allocator.Error!bool {
+        // Only whether there is a spelling matters here, not what it is.
+        _ = self.zigType(class, t, position) catch |err| switch (err) {
+            error.OutOfMemory => return error.OutOfMemory,
+            error.Unsupported => return false,
+        };
+        return true;
     }
 
     /// A skipped method is described by the C type that stopped it.
@@ -993,22 +1043,19 @@ const Model = struct {
         });
         if (m.instance) try w.writeAll("self: Self");
 
-        var param_names: std.ArrayList([]const u8) = .empty;
+        // `self` is taken before the first of them.
+        var names: std.ArrayList([]const u8) = .empty;
+        try names.append(self.arena, "self");
         for (m.params, 0..) |p, i| {
-            var pname = try self.snake(p.name);
-            while (taken.contains(pname) or isFileScope(pname) or self.file_scope.contains(pname) or std.mem.eql(u8, pname, "self") or
-                contains(param_names.items, pname))
-            {
-                pname = try std.fmt.allocPrint(self.arena, "{s}_", .{pname});
-            }
-            try param_names.append(self.arena, pname);
+            const pname = try self.unusedName(try self.snake(p.name), &.{ taken, &self.file_scope }, names.items);
+            try names.append(self.arena, pname);
             if (m.instance or i > 0) try w.writeAll(", ");
             try w.print("{f}: {s}", .{ ident(pname), try self.zigType(class, p.type, .param) });
         }
         try w.print(") {s} {{\n        return ", .{result});
         try w.writeAll(if (m.instance) "self.object" else "class()");
         try w.print(".msgSend({s}, \"{s}\", .{{", .{ result, m.selector });
-        for (param_names.items, 0..) |pname, i| {
+        for (names.items[1..], 0..) |pname, i| {
             if (i > 0) try w.writeAll(", ");
             try w.print("{f}", .{ident(pname)});
         }
@@ -1026,10 +1073,17 @@ const Model = struct {
         return error.Unsupported;
     }
 
+    // P1 exception: `spell` and `callable` MAY call each other, because a block's parameters can be blocks, and
+    // what is worked out for one needs a frame's worth of state. `type_depth_max` MUST bound how deep they go.
     fn spell(self: *Model, class: *Class, raw_type: []const u8, position: Position) Allocator.Error!?[]const u8 {
         // Every type now maps the same way in and out; blocks, which once
         // could only go in, were the last to differ.
         _ = position;
+        // A typedef can lead back to itself; nothing real nests this deep.
+        if (self.type_depth == type_depth_max) return null;
+        self.type_depth += 1;
+        defer self.type_depth -= 1;
+
         const cleaned = try clean(self.arena, raw_type);
         const text = cleaned.text;
         const optional = !cleaned.nonnull;
@@ -1045,6 +1099,20 @@ const Model = struct {
         }
         if (std.mem.indexOfScalar(u8, text, '(') != null) return null;
 
+        const pointer = stripPointers(text);
+        return switch (pointer.depth) {
+            0 => try self.spellValue(class, pointer.base, optional),
+            1 => try self.spellPointer(raw_type, pointer.base, pointer.is_const, optional),
+            2 => try self.spellDoublePointer(pointer.base),
+            else => null,
+        };
+    }
+
+    const Pointer = struct { base: []const u8, depth: usize, is_const: bool };
+
+    /// What `text` points at, how many pointers away, and whether it is
+    /// const.
+    fn stripPointers(text: []const u8) Pointer {
         var depth: usize = 0;
         var base = text;
         // `NSString *const`: the pointer itself is const, which a value
@@ -1062,80 +1130,83 @@ const Model = struct {
             is_const = true;
             base = base[0 .. base.len - " const".len];
         }
+        return .{ .base = base, .depth = depth, .is_const = is_const };
+    }
 
-        switch (depth) {
-            0 => {
-                if (std.mem.eql(u8, base, "void")) return "void";
-                if (std.mem.eql(u8, base, "instancetype")) {
-                    return try self.maybeOptional(if (class.is_protocol) "objc.Object" else stripPrefix(class.name), optional);
-                }
-                if (cgHandle(base)) |handle| return try self.maybeOptional(handle, optional);
-                if (std.mem.startsWith(u8, base, "id<") and std.mem.endsWith(u8, base, ">")) {
-                    // One generated protocol: its wrapper. Otherwise a bare object.
-                    const inside = std.mem.trim(u8, base[3 .. base.len - 1], " ");
-                    const wrapper = if (std.mem.indexOfScalar(u8, inside, ',') == null and wantsProtocol(inside))
-                        stripPrefix(inside)
-                    else
-                        "objc.Object";
-                    return try self.maybeOptional(wrapper, optional);
-                }
-                if (std.mem.eql(u8, base, "id") or self.type_params.contains(base))
-                    return try self.maybeOptional("objc.Object", optional);
-                if (std.mem.eql(u8, base, "SEL")) return try self.maybeOptional("objc.Sel", optional);
-                // `Class<NSWindowRestoration>` is a class that adopts a protocol.
-                if (std.mem.eql(u8, base, "Class") or std.mem.startsWith(u8, base, "Class<"))
-                    return try self.maybeOptional("objc.Class", optional);
-                if (scalar(base)) |s| return s;
-                if (self.typedefs.get(base)) |target| {
-                    // Inside a block's parameters, where clang did not
-                    // desugar it: `NSModalResponse`, `NSErrorUserInfoKey`.
-                    if (scalar(target)) |s| return s;
-                    if (std.mem.indexOfScalar(u8, target, '*') != null and std.mem.indexOfScalar(u8, target, '(') == null) {
-                        return try self.spell(class, try std.fmt.allocPrint(self.arena, "{s}{s}", .{
-                            target, if (optional) " _Nullable" else " _Nonnull",
-                        }), .param);
-                    }
-                }
-                if (structType(base)) |s| return s;
-                const struct_name = if (std.mem.startsWith(u8, base, "struct ")) base["struct ".len..] else base;
-                if (self.structs.contains(struct_name)) return stripPrefix(struct_name);
-                const enum_name = if (std.mem.startsWith(u8, base, "enum ")) base["enum ".len..] else base;
-                if (self.enums.contains(enum_name)) return stripPrefix(enum_name);
-                return null;
-            },
-            1 => {
-                if (std.mem.eql(u8, base, "char")) return if (optional) "?[*:0]const u8" else "[*:0]const u8";
-                if (std.mem.eql(u8, base, "void")) return if (is_const) "?*const anyopaque" else "?*anyopaque";
-                const unqualified = if (std.mem.indexOfScalar(u8, base, '<')) |a| base[0..a] else base;
-                if (std.mem.eql(u8, base, "id") or std.mem.startsWith(u8, base, "id<") or self.type_params.contains(unqualified)) {
-                    return try self.objectArray(raw_type, base, is_const);
-                }
-                if (scalar(base) orelse structType(base) orelse self.generatedStruct(base)) |s| {
-                    // An input handed over by pointer is, in C, nearly always
-                    // an array -- offsets, viewports, lengths -- and so are
-                    // bytes. A pointer to be written through is one value:
-                    // `BOOL *stop`, `NSRect *out`.
-                    const many = is_const or std.mem.eql(u8, s, "u8") or std.mem.eql(u8, s, "i8");
-                    return try std.fmt.allocPrint(self.arena, "?{s}{s}{s}", .{
-                        if (many) "[*]" else "*", if (is_const) "const " else "", s,
-                    });
-                }
-                // An opaque C handle -- `CGImageRef`, `NSModalSession` --
-                // which Zig can carry without knowing what it points at.
-                if (std.mem.startsWith(u8, base, "struct ")) return if (is_const) "?*const anyopaque" else "?*anyopaque";
-                if (try self.objectType(base)) |object| return try self.maybeOptional(object, optional);
-                return null;
-            },
-            2 => {
-                // `NSError **` and friends: an out-parameter for an object.
-                if (try self.objectType(base) != null or self.type_params.contains(base)) return "?*objc.abi.Id";
-                // `unsigned char **`: an array of byte buffers, like the
-                // planes of a bitmap.
-                if (scalar(base)) |s| if (std.mem.eql(u8, s, "u8")) return "?[*]?[*]u8";
-                return null;
-            },
-            else => return null,
+    /// A type that is not a pointer, as C spells it.
+    fn spellValue(self: *Model, class: *Class, base: []const u8, optional: bool) Allocator.Error!?[]const u8 {
+        if (std.mem.eql(u8, base, "void")) return "void";
+        if (std.mem.eql(u8, base, "instancetype")) {
+            return try self.maybeOptional(if (class.is_protocol) "objc.Object" else stripPrefix(class.name), optional);
         }
+        if (cgHandle(base)) |handle| return try self.maybeOptional(handle, optional);
+        if (std.mem.startsWith(u8, base, "id<") and std.mem.endsWith(u8, base, ">")) {
+            // One generated protocol: its wrapper. Otherwise a bare object.
+            const inside = std.mem.trim(u8, base[3 .. base.len - 1], " ");
+            const wrapper = if (std.mem.indexOfScalar(u8, inside, ',') == null and wantsProtocol(inside))
+                stripPrefix(inside)
+            else
+                "objc.Object";
+            return try self.maybeOptional(wrapper, optional);
+        }
+        if (std.mem.eql(u8, base, "id") or self.type_params.contains(base))
+            return try self.maybeOptional("objc.Object", optional);
+        if (std.mem.eql(u8, base, "SEL")) return try self.maybeOptional("objc.Sel", optional);
+        // `Class<NSWindowRestoration>` is a class that adopts a protocol.
+        if (std.mem.eql(u8, base, "Class") or std.mem.startsWith(u8, base, "Class<"))
+            return try self.maybeOptional("objc.Class", optional);
+        if (scalar(base)) |s| return s;
+        if (self.typedefs.get(base)) |target| {
+            // Inside a block's parameters, where clang did not
+            // desugar it: `NSModalResponse`, `NSErrorUserInfoKey`.
+            if (scalar(target)) |s| return s;
+            if (std.mem.indexOfScalar(u8, target, '*') != null and std.mem.indexOfScalar(u8, target, '(') == null) {
+                return try self.spell(class, try std.fmt.allocPrint(self.arena, "{s}{s}", .{
+                    target, if (optional) " _Nullable" else " _Nonnull",
+                }), .param);
+            }
+        }
+        if (structType(base)) |s| return s;
+        const struct_name = if (std.mem.startsWith(u8, base, "struct ")) base["struct ".len..] else base;
+        if (self.structs.contains(struct_name)) return stripPrefix(struct_name);
+        const enum_name = if (std.mem.startsWith(u8, base, "enum ")) base["enum ".len..] else base;
+        if (self.enums.contains(enum_name)) return stripPrefix(enum_name);
+        return null;
+    }
+
+    /// A pointer to `base`.
+    fn spellPointer(self: *Model, raw_type: []const u8, base: []const u8, is_const: bool, optional: bool) Allocator.Error!?[]const u8 {
+        if (std.mem.eql(u8, base, "char")) return if (optional) "?[*:0]const u8" else "[*:0]const u8";
+        if (std.mem.eql(u8, base, "void")) return if (is_const) "?*const anyopaque" else "?*anyopaque";
+        const unqualified = if (std.mem.indexOfScalar(u8, base, '<')) |a| base[0..a] else base;
+        if (std.mem.eql(u8, base, "id") or std.mem.startsWith(u8, base, "id<") or self.type_params.contains(unqualified)) {
+            return try self.objectArray(raw_type, base, is_const);
+        }
+        if (scalar(base) orelse structType(base) orelse self.generatedStruct(base)) |s| {
+            // An input handed over by pointer is, in C, nearly always
+            // an array -- offsets, viewports, lengths -- and so are
+            // bytes. A pointer to be written through is one value:
+            // `BOOL *stop`, `NSRect *out`.
+            const many = is_const or std.mem.eql(u8, s, "u8") or std.mem.eql(u8, s, "i8");
+            return try std.fmt.allocPrint(self.arena, "?{s}{s}{s}", .{
+                if (many) "[*]" else "*", if (is_const) "const " else "", s,
+            });
+        }
+        // An opaque C handle -- `CGImageRef`, `NSModalSession` --
+        // which Zig can carry without knowing what it points at.
+        if (std.mem.startsWith(u8, base, "struct ")) return if (is_const) "?*const anyopaque" else "?*anyopaque";
+        if (try self.objectType(base)) |object| return try self.maybeOptional(object, optional);
+        return null;
+    }
+
+    /// A pointer to a pointer to `base`.
+    fn spellDoublePointer(self: *Model, base: []const u8) Allocator.Error!?[]const u8 {
+        // `NSError **` and friends: an out-parameter for an object.
+        if (try self.objectType(base) != null or self.type_params.contains(base)) return "?*objc.abi.Id";
+        // `unsigned char **`: an array of byte buffers, like the
+        // planes of a bitmap.
+        if (scalar(base)) |s| if (std.mem.eql(u8, s, "u8")) return "?[*]?[*]u8";
+        return null;
     }
 
     /// A C function pointer, `R (*)(A, B)`, as a Zig one. The pieces go
@@ -1237,10 +1308,7 @@ const Model = struct {
                 if (name.len == "NSDictionary".len) "Dictionary" else "MutableDictionary", key, value,
             });
         }
-        if (foundationType(name)) |f| return f;
-        if (std.mem.eql(u8, name, "Protocol")) return "objc.Protocol";
-        if (wantsClass(name)) return stripPrefix(name);
-        return "objc.Object";
+        return plainClass(name);
     }
 
     /// A collection's element type: a known wrapper, or `objc.Object`.
@@ -1255,7 +1323,23 @@ const Model = struct {
         if (!std.mem.endsWith(u8, t, "*")) return "objc.Object";
         t = std.mem.trimEnd(u8, t[0 .. t.len - 1], " ");
         if (std.mem.indexOfScalar(u8, t, '<') != null) return "objc.Object";
-        return (try self.objectType(t)) orelse "objc.Object";
+        return if (isClassName(t)) plainClass(t) else "objc.Object";
+    }
+
+    /// The wrapper for class `name`, spelled without generic arguments.
+    fn plainClass(name: []const u8) []const u8 {
+        assert(std.mem.indexOfScalar(u8, name, '<') == null);
+        const collections = .{
+            .{ "NSArray", "foundation.Array(objc.Object)" },
+            .{ "NSMutableArray", "foundation.MutableArray(objc.Object)" },
+            .{ "NSDictionary", "foundation.Dictionary(objc.Object, objc.Object)" },
+            .{ "NSMutableDictionary", "foundation.MutableDictionary(objc.Object, objc.Object)" },
+        };
+        inline for (collections) |entry| if (std.mem.eql(u8, name, entry[0])) return entry[1];
+        if (foundationType(name)) |f| return f;
+        if (std.mem.eql(u8, name, "Protocol")) return "objc.Protocol";
+        if (wantsClass(name)) return stripPrefix(name);
+        return "objc.Object";
     }
 
     fn snake(self: *Model, raw_name: []const u8) ![]const u8 {
@@ -1355,23 +1439,39 @@ fn stringAfter(text: []const u8, marker: []const u8) ?[]const u8 {
     return text[start..end];
 }
 
-fn hasAttr(value: Value, kind: []const u8) bool {
-    const inner = value.object.get("inner") orelse return false;
-    for (inner.array.items) |child| {
-        if (std.mem.eql(u8, child.object.get("kind").?.string, kind)) return true;
+fn hasAttr(value: Value, kind: []const u8) DumpError!bool {
+    for (try optionalList(value, "inner") orelse &.{}) |child| {
+        if (try isKind(child, kind)) return true;
     }
     return false;
 }
 
 /// The integer an enum constant was given, from the constant expression
 /// clang evaluated for it.
-fn constantValue(value: Value) ?i128 {
-    const object = value.object;
-    if (std.mem.eql(u8, object.get("kind").?.string, "ConstantExpr")) {
-        if (object.get("value")) |v| return std.fmt.parseInt(i128, v.string, 10) catch null;
+fn constantValue(declared: Value) (DumpError || error{TooDeep})!?i128 {
+    // Depth first, with what is left to visit of each level.
+    var levels: [constant_depth_max][]const Value = undefined;
+    levels[0] = (&declared)[0..1];
+    var depth: usize = 1;
+    // Ends: every step takes a node off a level, or takes off a level.
+    while (depth > 0) {
+        const level = &levels[depth - 1];
+        if (level.len == 0) {
+            depth -= 1;
+            continue;
+        }
+        const value = level.*[0];
+        level.* = level.*[1..];
+        if (try isKind(value, "ConstantExpr")) {
+            if (try optionalString(value, "value")) |digits| {
+                return std.fmt.parseInt(i128, digits, 10) catch error.UnexpectedDump;
+            }
+        }
+        const inner = try optionalList(value, "inner") orelse continue;
+        if (depth == constant_depth_max) return error.TooDeep;
+        levels[depth] = inner;
+        depth += 1;
     }
-    const inner = object.get("inner") orelse return null;
-    for (inner.array.items) |child| if (constantValue(child)) |v| return v;
     return null;
 }
 
@@ -1485,16 +1585,11 @@ fn cgHandle(name: []const u8) ?[]const u8 {
 
 /// The property an implicit accessor belongs to: `setTitle:` to `title`,
 /// `title` to itself.
-fn accessorProperty(selector: []const u8) []const u8 {
+fn accessorProperty(arena: Allocator, selector: []const u8) ![]const u8 {
     if (std.mem.startsWith(u8, selector, "set") and std.mem.endsWith(u8, selector, ":") and selector.len > 4) {
-        const Lowered = struct {
-            var buffer: [256]u8 = undefined;
-        };
-        const name = selector[3 .. selector.len - 1];
-        if (name.len > Lowered.buffer.len) return selector;
-        @memcpy(Lowered.buffer[0..name.len], name);
-        Lowered.buffer[0] = std.ascii.toLower(name[0]);
-        return Lowered.buffer[0..name.len];
+        const name = try arena.dupe(u8, selector[3 .. selector.len - 1]);
+        name[0] = std.ascii.toLower(name[0]);
+        return name;
     }
     return selector;
 }
@@ -1660,13 +1755,6 @@ fn contains(list: []const []const u8, name: []const u8) bool {
     return false;
 }
 
-/// Names declared at the top of the generated file, which a parameter
-/// may not shadow.
-fn isFileScope(name: []const u8) bool {
-    return contains(&.{ "objc", "foundation", "cg", "io_surface", "core_video", "core_media", "inherits", "lookUp", "framework", "missing" }, name) or
-        cgHandle(name) != null;
-}
-
 /// An identifier, quoted with `@"..."` when it is a keyword or a
 /// primitive type name.
 fn ident(name: []const u8) std.fmt.Alt([]const u8, formatIdent) {
@@ -1679,4 +1767,82 @@ fn formatIdent(name: []const u8, w: *std.Io.Writer) std.Io.Writer.Error!void {
     } else {
         try w.print("@\"{s}\"", .{name});
     }
+}
+
+test "an enum constant's value is found, and too deep a search is an error" {
+    var arena_state: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+
+    const nested =
+        \\{"kind":"EnumConstantDecl","inner":[{"kind":"FullComment"},
+        \\ {"kind":"ImplicitCastExpr","inner":[{"kind":"ConstantExpr","value":"-7"}]}]}
+    ;
+    const declared = try std.json.parseFromSliceLeaky(Value, arena, nested, .{});
+    try std.testing.expectEqual(@as(?i128, -7), try constantValue(declared));
+
+    const bare = try std.json.parseFromSliceLeaky(Value, arena, "{\"kind\":\"EnumConstantDecl\"}", .{});
+    try std.testing.expectEqual(@as(?i128, null), try constantValue(bare));
+
+    const no_kind = try std.json.parseFromSliceLeaky(Value, arena, "{\"inner\":[]}", .{});
+    try std.testing.expectError(error.UnexpectedDump, constantValue(no_kind));
+
+    // The deepest that is read, and one more.
+    for ([_]usize{ constant_depth_max - 1, constant_depth_max }) |parents| {
+        var text: std.ArrayList(u8) = .empty;
+        for (0..parents) |_| try text.appendSlice(arena, "{\"kind\":\"ParenExpr\",\"inner\":[");
+        try text.appendSlice(arena, "{\"kind\":\"ConstantExpr\",\"value\":\"3\"}");
+        for (0..parents) |_| try text.appendSlice(arena, "]}");
+        const value = try std.json.parseFromSliceLeaky(Value, arena, text.items, .{});
+        if (parents < constant_depth_max) {
+            try std.testing.expectEqual(@as(?i128, 3), try constantValue(value));
+        } else {
+            try std.testing.expectError(error.TooDeep, constantValue(value));
+        }
+    }
+}
+
+test "a type is spelled in Zig, nested blocks included, up to a limit" {
+    var arena_state: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var model: Model = .{ .arena = arena };
+    var class: Class = .{ .name = "NSObject" };
+
+    const cases = [_][2][]const u8{
+        .{ "NSInteger", "objc.Integer" },
+        .{ "NSArray<NSString *> * _Nonnull", "foundation.Array(foundation.String)" },
+        .{ "NSArray<NSArray *> *", "?foundation.Array(foundation.Array(objc.Object))" },
+        .{ "NSError **", "?*objc.abi.Id" },
+        .{ "void (^ _Nonnull)(void (^ _Nonnull)(BOOL))", "objc.BlockRef(fn (objc.BlockRef(fn (bool) void)) void)" },
+    };
+    for (cases) |case| {
+        try std.testing.expectEqualStrings(case[1], (try model.spell(&class, case[0], .param)).?);
+    }
+    try std.testing.expectEqual(@as(?[]const u8, null), try model.spell(&class, "NSError ***", .param));
+
+    // A typedef that leads back to itself stops.
+    try model.typedefs.put(arena, "Loop", "Pool *");
+    try model.typedefs.put(arena, "Pool", "Loop *");
+    try std.testing.expectEqual(@as(?[]const u8, null), try model.spell(&class, "Loop", .param));
+    try std.testing.expectEqual(@as(usize, 0), model.type_depth);
+}
+
+test "a name that is taken gets underscores, up to a limit" {
+    var arena_state: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var model: Model = .{ .arena = arena };
+
+    var scope: std.StringHashMapUnmanaged(void) = .empty;
+    try std.testing.expectEqualStrings("a", try model.unusedName("a", &.{&scope}, &.{}));
+    try scope.put(arena, "a", {});
+    try std.testing.expectEqualStrings("a__", try model.unusedName("a", &.{&scope}, &.{"a_"}));
+
+    var name: []const u8 = "a";
+    for (0..rename_max) |_| {
+        try scope.put(arena, name, {});
+        name = try std.fmt.allocPrint(arena, "{s}_", .{name});
+    }
+    try std.testing.expectError(error.TooManyRenames, model.unusedName("a", &.{&scope}, &.{}));
 }

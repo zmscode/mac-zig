@@ -19,6 +19,7 @@ const std = @import("std");
 const raw = @import("mac_raw");
 const errors = @import("../errors.zig");
 const cf = @import("../cf.zig");
+const cast = @import("../cast.zig");
 const corevideo = @import("../corevideo/corevideo.zig");
 
 const Error = errors.Error;
@@ -101,7 +102,7 @@ pub const SampleBuffer = struct {
     }
 
     pub fn retain(self: SampleBuffer) SampleBuffer {
-        return .{ .handle = @ptrCast(@constCast(raw.CFRetain(self.handle).?)) };
+        return .{ .handle = cast.retain(self.handle) };
     }
 
     pub fn deinit(self: SampleBuffer) void {
@@ -146,8 +147,9 @@ pub const SampleBuffer = struct {
     pub fn sampleAttachment(self: SampleBuffer, key: raw.CFStringRef) ?cf.Type {
         const array = raw.CMSampleBufferGetSampleAttachmentsArray(self.handle, 0) orelse return null;
         if (raw.CFArrayGetCount(array) == 0) return null;
-        const first: raw.CFDictionaryRef = @ptrCast(raw.CFArrayGetValueAtIndex(array, 0));
-        return cf.Type.fromRaw(raw.CFDictionaryGetValue(first, key));
+        const first = cf.Type.fromRaw(raw.CFArrayGetValueAtIndex(array, 0)) orelse return null;
+        const attachments = first.as(cf.Dictionary) orelse return null;
+        return cf.Type.fromRaw(raw.CFDictionaryGetValue(attachments.toRaw(), key));
     }
 };
 

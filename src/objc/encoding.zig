@@ -30,6 +30,10 @@
 //! `{?=dd}` instead of `{CGPoint=dd}` still works, it just describes itself
 //! less well.
 
+// P8 exception (this file): this module MAY reflect on types, because an encoding is a description of a
+// type.
+// It MUST run at compile time, and answer `?` for a type that has no encoding.
+
 const std = @import("std");
 const raw = @import("mac_raw");
 const geometry = @import("../cg/geometry.zig");
@@ -40,9 +44,13 @@ const Sel = @import("sel.zig").Sel;
 const Protocol = @import("protocol.zig").Protocol;
 const abi = @import("abi.zig");
 
+/// How deep a type is followed. A struct with a pointer to its own type has
+/// no end; past this, a type is `?`, which the runtime accepts as "unknown".
+const type_depth_max = 8;
+
 /// The encoding of `T`.
 pub fn encode(comptime T: type) [:0]const u8 {
-    return comptime inner(T) ++ "";
+    return comptime inner(T, 0) ++ "";
 }
 
 /// The encoding of a method implementation `F`, whose first two
@@ -50,8 +58,8 @@ pub fn encode(comptime T: type) [:0]const u8 {
 pub fn method(comptime F: type) [:0]const u8 {
     return comptime blk: {
         const info = @typeInfo(F).@"fn";
-        var out: []const u8 = inner(info.return_type.?) ++ "@:";
-        for (info.param_types[2..]) |P| out = out ++ inner(P.?);
+        var out: []const u8 = inner(info.return_type.?, 0) ++ "@:";
+        for (info.param_types[2..]) |P| out = out ++ inner(P.?, 0);
         break :blk out ++ "";
     };
 }
@@ -60,8 +68,8 @@ pub fn method(comptime F: type) [:0]const u8 {
 /// the receiver and selector supplied.
 pub fn methodFrom(comptime Return: type, comptime Args: []const type) [:0]const u8 {
     return comptime blk: {
-        var out: []const u8 = inner(Return) ++ "@:";
-        for (Args) |A| out = out ++ inner(A);
+        var out: []const u8 = inner(Return, 0) ++ "@:";
+        for (Args) |A| out = out ++ inner(A, 0);
         break :blk out ++ "";
     };
 }
@@ -70,8 +78,8 @@ pub fn methodFrom(comptime Return: type, comptime Args: []const type) [:0]const 
 /// block itself is the hidden first argument, spelled `@?`.
 pub fn block(comptime Return: type, comptime Args: []const type) [:0]const u8 {
     return comptime blk: {
-        var out: []const u8 = inner(Return) ++ "@?";
-        for (Args) |A| out = out ++ inner(A);
+        var out: []const u8 = inner(Return, 0) ++ "@?";
+        for (Args) |A| out = out ++ inner(A, 0);
         break :blk out ++ "";
     };
 }
@@ -85,7 +93,10 @@ inline fn isBlock(comptime T: type) bool {
     };
 }
 
-fn inner(comptime T: type) []const u8 {
+// P1 exception: `inner` and `pointerEncoding` MAY call themselves, because a type is made of types and an
+// encoding follows them. It is at compile time, and `type_depth_max` MUST bound how deep they go.
+fn inner(comptime T: type, comptime depth: usize) []const u8 {
+    if (depth == type_depth_max) return "?";
     if (T == void) return "v";
     if (T == bool) return if (raw.BOOL == bool) "B" else "c";
     if (isBlock(T)) return "@?";
@@ -120,29 +131,29 @@ fn inner(comptime T: type) []const u8 {
             80, 128 => "D",
             else => "?",
         },
-        .optional => |optional| inner(optional.child),
-        .pointer => |pointer| pointerEncoding(pointer),
-        .@"enum" => |e| inner(e.tag_type),
+        .optional => |optional| inner(optional.child, depth + 1),
+        .pointer => |pointer| pointerEncoding(pointer, depth),
+        .@"enum" => |e| inner(e.tag_type, depth + 1),
         .@"struct" => |s| switch (s.layout) {
-            .@"packed" => inner(s.backing_integer.?),
+            .@"packed" => inner(s.backing_integer.?, depth + 1),
             .@"extern" => blk: {
                 var out: []const u8 = "{?=";
-                for (s.field_types) |F| out = out ++ inner(F);
+                for (s.field_types) |F| out = out ++ inner(F, depth + 1);
                 break :blk out ++ "}";
             },
             .auto => "?",
         },
         .@"union" => |u| if (u.layout == .@"extern") blk: {
             var out: []const u8 = "(?=";
-            for (u.field_types) |F| out = out ++ inner(F);
+            for (u.field_types) |F| out = out ++ inner(F, depth + 1);
             break :blk out ++ ")";
         } else "?",
-        .array => |array| std.fmt.comptimePrint("[{d}{s}]", .{ array.len, inner(array.child) }),
+        .array => |array| std.fmt.comptimePrint("[{d}{s}]", .{ array.len, inner(array.child, depth + 1) }),
         else => "?",
     };
 }
 
-fn pointerEncoding(comptime pointer: std.lang.Type.Pointer) []const u8 {
+fn pointerEncoding(comptime pointer: std.lang.Type.Pointer, comptime depth: usize) []const u8 {
     const C = pointer.child;
     if (isBlock(C)) return "@?";
     if (C == u8 and pointer.size != .one and pointer.sentinel() == 0) return "*";
@@ -150,7 +161,7 @@ fn pointerEncoding(comptime pointer: std.lang.Type.Pointer) []const u8 {
     return switch (@typeInfo(C)) {
         .@"fn" => "^?",
         .@"opaque" => "^v",
-        else => "^" ++ inner(C),
+        else => "^" ++ inner(C, depth + 1),
     };
 }
 
@@ -178,6 +189,17 @@ test "structs" {
     try std.testing.expectEqualStrings("{?=iq}", encode(extern struct { a: i32, b: i64 }));
     try std.testing.expectEqualStrings("?", encode(struct { a: i32 }));
     try std.testing.expectEqualStrings("[4d]", encode([4]f64));
+}
+
+test "a type that contains itself ends in a question mark" {
+    const Node = extern struct { next: ?*@This(), value: i32 };
+    const encoded = encode(Node);
+    try std.testing.expect(std.mem.startsWith(u8, encoded, "{?=^{?=^"));
+    try std.testing.expect(std.mem.indexOf(u8, encoded, "?i}") != null);
+    try std.testing.expect(std.mem.endsWith(u8, encoded, "i}i}"));
+
+    const Link = extern struct { next: ?*@This(), previous: ?*@This() };
+    try std.testing.expect(std.mem.startsWith(u8, encode(Link), "{?=^{?=^"));
 }
 
 test "a method signature puts self and _cmd first" {

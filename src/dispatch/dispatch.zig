@@ -19,12 +19,17 @@
 //! and a context pointer, which is what a Zig function is.
 
 const std = @import("std");
+const cast = @import("../cast.zig");
 
 // -- the C API --------------------------------------------------------------
 
 const Work = *const fn (context: ?*anyopaque) callconv(.c) void;
 
+// P6 exception: this MAY be a mutable global, because libdispatch exports it; the main queue's
+// handle is the address. This package MUST NOT read or write through it.
 extern var _dispatch_main_q: u8;
+// P6 exception: this MAY be a mutable global, because libdispatch exports it; the attribute's
+// handle is the address. This package MUST NOT read or write through it.
 extern var _dispatch_queue_attr_concurrent: u8;
 extern fn dispatch_get_global_queue(identifier: isize, flags: usize) ?*anyopaque;
 extern fn dispatch_queue_create(label: ?[*:0]const u8, attr: ?*anyopaque) ?*anyopaque;
@@ -46,6 +51,13 @@ pub fn isMainThread() bool {
     return pthread_main_np() != 0;
 }
 
+/// `seconds` as dispatch counts time. Too many to count becomes the most
+/// there can be, which is centuries.
+fn nanoseconds(seconds: f64) i64 {
+    std.debug.assert(!std.math.isNan(seconds));
+    return std.math.lossyCast(i64, seconds * std.time.ns_per_s);
+}
+
 /// How urgent a global queue's work is.
 pub const Qos = enum(isize) {
     /// Work the user is waiting to see: animation, event handling.
@@ -58,6 +70,9 @@ pub const Qos = enum(isize) {
     /// Work the user is not waiting for at all.
     background = 0x09,
 };
+
+// P8 exception (this file): the functions that send work MAY take `anytype`, because the caller's
+// state can be any type. A context MUST be a pointer to one item, which `cast.checkPointer` checks.
 
 /// A queue of work, run in order (serial) or in parallel (concurrent) on
 /// threads the system manages.
@@ -96,7 +111,7 @@ pub const Queue = struct {
     /// `context` is a pointer, and whatever it points at has to live until
     /// `f` has run -- see `asyncOwned` for work that outlives its caller.
     pub fn async(self: Queue, context: anytype, comptime f: fn (@TypeOf(context)) void) void {
-        dispatch_async_f(self.handle, erase(context), Trampoline(@TypeOf(context), f).run);
+        dispatch_async_f(self.handle, cast.erase(context), Trampoline(@TypeOf(context), f).run);
     }
 
     /// Runs `f(context)` on this queue and waits for it. Never do this to
@@ -104,19 +119,20 @@ pub const Queue = struct {
     /// included -- which waits forever.
     pub fn sync(self: Queue, context: anytype, comptime f: fn (@TypeOf(context)) void) void {
         std.debug.assert(!(self.handle == @as(*anyopaque, &_dispatch_main_q) and isMainThread()));
-        dispatch_sync_f(self.handle, erase(context), Trampoline(@TypeOf(context), f).run);
+        dispatch_sync_f(self.handle, cast.erase(context), Trampoline(@TypeOf(context), f).run);
     }
 
     /// Runs `f(context)` on this queue once `seconds` have passed.
     pub fn after(self: Queue, seconds: f64, context: anytype, comptime f: fn (@TypeOf(context)) void) void {
-        const delay: i64 = @intFromFloat(seconds * std.time.ns_per_s);
-        dispatch_after_f(dispatch_time(time_now, delay), self.handle, erase(context), Trampoline(@TypeOf(context), f).run);
+        dispatch_after_f(dispatch_time(time_now, nanoseconds(seconds)), self.handle, cast.erase(context), Trampoline(@TypeOf(context), f).run);
     }
 
     /// `async`, for work that outlives the caller: `value` is copied to
     /// memory from `allocator`, `f` gets a pointer to the copy, and the
     /// copy is freed after `f` returns. `allocator` must be usable from
     /// the queue's thread.
+    // P3 exception: this MAY allocate outside setup, because the work outlives its caller's stack.
+    // The copy MUST be freed by `Box.run`, once, on the queue.
     pub fn asyncOwned(
         self: Queue,
         allocator: std.mem.Allocator,
@@ -145,8 +161,10 @@ pub const Semaphore = struct {
     handle: *anyopaque,
 
     /// Yours to `deinit`. `value` is the number of `wait`s that go through
-    /// before the first `signal`.
+    /// before the first `signal`. libdispatch traps if it is released with a
+    /// count lower than this, so `signal` once for each `wait` by then.
     pub fn init(value: usize) Semaphore {
+        std.debug.assert(value <= std.math.maxInt(isize));
         return .{ .handle = dispatch_semaphore_create(@intCast(value)).? };
     }
 
@@ -155,6 +173,7 @@ pub const Semaphore = struct {
     }
 
     pub fn signal(self: Semaphore) void {
+        // Only says whether a waiting thread was woken.
         _ = dispatch_semaphore_signal(self.handle);
     }
 
@@ -162,26 +181,17 @@ pub const Semaphore = struct {
     /// ever. False when it timed out.
     pub fn wait(self: Semaphore, timeout: ?f64) bool {
         const deadline = if (timeout) |seconds|
-            dispatch_time(time_now, @intFromFloat(seconds * std.time.ns_per_s))
+            dispatch_time(time_now, nanoseconds(seconds))
         else
             time_forever;
         return dispatch_semaphore_wait(self.handle, deadline) == 0;
     }
 };
 
-fn erase(context: anytype) ?*anyopaque {
-    const C = @TypeOf(context);
-    switch (@typeInfo(C)) {
-        .pointer => |p| if (p.size != .one) @compileError("dispatch context must be a single pointer; found " ++ @typeName(C)),
-        else => @compileError("dispatch context must be a pointer, so that it survives until the work runs; found " ++ @typeName(C)),
-    }
-    return @ptrCast(@constCast(context));
-}
-
 fn Trampoline(comptime C: type, comptime f: fn (C) void) type {
     return struct {
         fn run(context: ?*anyopaque) callconv(.c) void {
-            f(@ptrCast(@alignCast(context)));
+            f(cast.restore(C, context));
         }
     };
 }
@@ -262,4 +272,17 @@ test "a semaphore times out" {
     try std.testing.expect(!semaphore.wait(0.01));
     semaphore.signal();
     try std.testing.expect(semaphore.wait(0.01));
+}
+
+test "a delay too long to count is capped rather than overflowing" {
+    try std.testing.expectEqual(@as(i64, 0), nanoseconds(0));
+    try std.testing.expectEqual(@as(i64, 1_500_000_000), nanoseconds(1.5));
+    try std.testing.expectEqual(@as(i64, std.math.maxInt(i64)), nanoseconds(1e300));
+    try std.testing.expectEqual(@as(i64, std.math.maxInt(i64)), nanoseconds(std.math.inf(f64)));
+
+    // A wait that long still goes through when there is a signal.
+    const semaphore: Semaphore = .init(0);
+    defer semaphore.deinit();
+    semaphore.signal();
+    try std.testing.expect(semaphore.wait(1e300));
 }

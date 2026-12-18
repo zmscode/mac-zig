@@ -80,6 +80,8 @@ pub const Url = extern struct {
     }
 
     pub fn asCf(self: Url) cf.Url {
+        // P9 exception: this MAY cast an NSURL to a CFURL, because Apple documents the two as
+        // toll-free bridged. `object` MUST be an NSURL, which this type says.
         return .{ .handle = @ptrCast(self.object.value) };
     }
 };

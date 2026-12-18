@@ -11,6 +11,7 @@
 const std = @import("std");
 const raw = @import("mac_raw");
 const errors = @import("../errors.zig");
+const cast = @import("../cast.zig");
 const cg = @import("../cg/cg.zig");
 const corevideo = @import("corevideo.zig");
 
@@ -67,6 +68,7 @@ pub const DisplayLink = struct {
     }
 
     pub fn deinit(self: DisplayLink) void {
+        // Fails only when the link was not running, which is what is wanted.
         _ = raw.CVDisplayLinkStop(self.handle);
         raw.CVDisplayLinkRelease(self.handle);
     }
@@ -86,13 +88,14 @@ pub const DisplayLink = struct {
     /// It runs on CoreVideo's thread, not the main thread: hand anything
     /// for AppKit to `dispatch.Queue.main()`. `context` is a pointer that
     /// must stay valid until the link is stopped.
+    // P8 exception: `context` MAY be `anytype`, because the caller's state can be any type.
+    // It MUST be a pointer to one item, which `cast.checkPointer` checks.
     pub fn setCallback(
         self: DisplayLink,
         context: anytype,
         comptime callback: fn (@TypeOf(context), Tick) void,
     ) Error!void {
         const Context = @TypeOf(context);
-        if (@typeInfo(Context) != .pointer) @compileError("a display link's context is a pointer; found " ++ @typeName(Context));
         const Trampoline = struct {
             fn call(
                 _: raw.CVDisplayLinkRef,
@@ -102,15 +105,14 @@ pub const DisplayLink = struct {
                 _: [*c]raw.CVOptionFlags,
                 pointer: ?*anyopaque,
             ) callconv(.c) raw.CVReturn {
-                callback(@ptrCast(@alignCast(pointer)), .{
+                callback(cast.restore(Context, pointer), .{
                     .now = .{ .raw = now.* },
                     .output = .{ .raw = output.* },
                 });
                 return raw.kCVReturnSuccess;
             }
         };
-        const erased: ?*anyopaque = @ptrCast(@constCast(context));
-        try corevideo.check(raw.CVDisplayLinkSetOutputCallback(self.handle, Trampoline.call, erased));
+        try corevideo.check(raw.CVDisplayLinkSetOutputCallback(self.handle, Trampoline.call, cast.erase(context)));
     }
 
     pub fn start(self: DisplayLink) Error!void {
@@ -118,6 +120,7 @@ pub const DisplayLink = struct {
     }
 
     pub fn stop(self: DisplayLink) void {
+        // Fails only when the link was not running, which is what is wanted.
         _ = raw.CVDisplayLinkStop(self.handle);
     }
 
@@ -162,7 +165,7 @@ test "a display link ticks, with output times that move forward" {
     // A few refreshes, at up to a second's worth of patience.
     var waited: u32 = 0;
     while (counter.ticks.load(.acquire) < 3 and waited < 100) : (waited += 1) {
-        std.Io.sleep(std.testing.io, .fromMilliseconds(10), .awake) catch {};
+        try std.Io.sleep(std.testing.io, .fromMilliseconds(10), .awake);
     }
     link.stop();
     try std.testing.expect(counter.ticks.load(.acquire) >= 3);

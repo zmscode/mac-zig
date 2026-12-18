@@ -1,9 +1,50 @@
+// P3 exception (this file): the build script MAY allocate as it runs, because it exits once the build is
+// done. It MUST allocate only from the build's arena.
+
+// P8 exception (this file): the feature flags MAY choose what is built, because a dependent links only
+// the frameworks it asks for. Each flag MUST also be listed in README's "Build options".
+
 const std = @import("std");
+
+const assert = std.debug.assert;
+
+/// What every part of the build is made from.
+const Package = struct {
+    b: *std.Build,
+    target: std.Build.ResolvedTarget,
+    /// The macOS SDK's path.
+    sdk: []const u8,
+    features: Features,
+    options: *std.Build.Step.Options,
+};
 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
+    // Without a preferred mode: that would replace `-Doptimize`, which
+    // dependents pass, with `-Drelease`.
     const optimize = b.standardOptimizeOption(.{});
+    const features = readFeatures(b);
+    checkFeatures(features);
 
+    const package: Package = .{
+        .b = b,
+        .target = target,
+        .sdk = findSdk(b, target),
+        .features = features,
+        .options = addOptions(b, features),
+    };
+
+    const translate_c = translateHeaders(package, optimize);
+    const bindings_step = b.step("bindings", "Write the translated C bindings to zig-out/bindings");
+    bindings_step.dependOn(&b.addInstallFile(translate_c.getOutput(), "bindings/mac.zig").step);
+
+    const mac = addMacModule(package, optimize, translate_c);
+    addTests(package);
+    addGenerate(package);
+    addExamples(package, mac, optimize);
+}
+
+fn readFeatures(b: *std.Build) Features {
     const imageio = b.option(
         bool,
         "imageio",
@@ -44,32 +85,12 @@ pub fn build(b: *std.Build) void {
         "metal",
         "Expose the generated Metal wrappers and link Metal and QuartzCore (needs -Dobjc)",
     ) orelse objc;
-    if (corevideo and !iosurface) {
-        std.debug.print("-Dcorevideo needs -Diosurface: a pixel buffer is backed by an IOSurface.\n", .{});
-        std.process.exit(1);
-    }
     const screencapturekit = b.option(
         bool,
         "screencapturekit",
         "Expose the generated ScreenCaptureKit wrappers and link ScreenCaptureKit (needs -Dobjc and -Dcorevideo)",
     ) orelse (objc and corevideo);
-    if (screencapturekit and !(objc and corevideo)) {
-        std.debug.print("-Dscreencapturekit needs -Dobjc and -Dcorevideo: frames arrive as CoreMedia sample buffers.\n", .{});
-        std.process.exit(1);
-    }
-    if (metal and !iosurface) {
-        std.debug.print("-Dmetal needs -Diosurface: Metal's textures can be backed by an IOSurface.\n", .{});
-        std.process.exit(1);
-    }
-    if (metal and !objc) {
-        std.debug.print("-Dmetal needs -Dobjc: Metal is reached through the Objective-C runtime.\n", .{});
-        std.process.exit(1);
-    }
-    if (appkit and !objc) {
-        std.debug.print("-Dappkit needs -Dobjc: AppKit is reached through the Objective-C runtime.\n", .{});
-        std.process.exit(1);
-    }
-    const features: Features = .{
+    return .{
         .imageio = imageio,
         .coretext = coretext,
         .iokit = iokit,
@@ -80,7 +101,34 @@ pub fn build(b: *std.Build) void {
         .metal = metal,
         .screencapturekit = screencapturekit,
     };
+}
 
+/// Stops the build at a combination that cannot work, saying why.
+fn checkFeatures(features: Features) void {
+    if (features.corevideo and !features.iosurface) {
+        std.debug.print("-Dcorevideo needs -Diosurface: a pixel buffer is backed by an IOSurface.\n", .{});
+        std.process.exit(1);
+    }
+    if (features.screencapturekit and !(features.objc and features.corevideo)) {
+        std.debug.print("-Dscreencapturekit needs -Dobjc and -Dcorevideo: frames arrive as CoreMedia sample buffers.\n", .{});
+        std.process.exit(1);
+    }
+    if (features.metal and !features.iosurface) {
+        std.debug.print("-Dmetal needs -Diosurface: Metal's textures can be backed by an IOSurface.\n", .{});
+        std.process.exit(1);
+    }
+    if (features.metal and !features.objc) {
+        std.debug.print("-Dmetal needs -Dobjc: Metal is reached through the Objective-C runtime.\n", .{});
+        std.process.exit(1);
+    }
+    if (features.appkit and !features.objc) {
+        std.debug.print("-Dappkit needs -Dobjc: AppKit is reached through the Objective-C runtime.\n", .{});
+        std.process.exit(1);
+    }
+}
+
+/// The macOS SDK. Stops the build when there is none to use.
+fn findSdk(b: *std.Build, target: std.Build.ResolvedTarget) []const u8 {
     // -----------------------------------------------------------------
     // CoreGraphics ships with macOS, so there is nothing to build and
     // nothing to fetch -- but the headers live in the Xcode SDK, and the
@@ -95,7 +143,7 @@ pub fn build(b: *std.Build) void {
         std.process.exit(1);
     }
 
-    const sdk = std.zig.system.darwin.getSdk(b.graph.arena, b.graph.io, &target.result) orelse {
+    return std.zig.system.darwin.getSdk(b.graph.arena, b.graph.io, &target.result) orelse {
         std.debug.print(
             \\mac-zig needs the macOS SDK headers and could not find them.
             \\Install the Xcode command line tools with:
@@ -105,127 +153,181 @@ pub fn build(b: *std.Build) void {
         , .{});
         std.process.exit(1);
     };
+}
 
+fn addOptions(b: *std.Build, features: Features) *std.Build.Step.Options {
     const options = b.addOptions();
-    options.addOption(bool, "imageio", imageio);
-    options.addOption(bool, "coretext", coretext);
-    options.addOption(bool, "iokit", iokit);
-    options.addOption(bool, "iosurface", iosurface);
-    options.addOption(bool, "corevideo", corevideo);
-    options.addOption(bool, "objc", objc);
-    options.addOption(bool, "appkit", appkit);
-    options.addOption(bool, "metal", metal);
-    options.addOption(bool, "screencapturekit", screencapturekit);
+    options.addOption(bool, "imageio", features.imageio);
+    options.addOption(bool, "coretext", features.coretext);
+    options.addOption(bool, "iokit", features.iokit);
+    options.addOption(bool, "iosurface", features.iosurface);
+    options.addOption(bool, "corevideo", features.corevideo);
+    options.addOption(bool, "objc", features.objc);
+    options.addOption(bool, "appkit", features.appkit);
+    options.addOption(bool, "metal", features.metal);
+    options.addOption(bool, "screencapturekit", features.screencapturekit);
+    return options;
+}
 
-    // -----------------------------------------------------------------
-    // The raw layer.
-    // -----------------------------------------------------------------
+// ---------------------------------------------------------------------
+// The package
+// ---------------------------------------------------------------------
+
+/// The raw layer.
+fn translateHeaders(package: Package, optimize: std.lang.Optimize) *std.Build.Step.TranslateC {
+    const b = package.b;
+    const features = package.features;
     const translate_c = b.addTranslateC(.{
         .root_source_file = b.path("vendor/mac_translate.h"),
-        .target = target,
+        .target = package.target,
         .optimize = optimize,
         .link_libc = true,
     });
     translate_c.addSystemFrameworkPath(.{
-        .cwd_relative = b.pathJoin(&.{ sdk, "System/Library/Frameworks" }),
+        .cwd_relative = b.pathJoin(&.{ package.sdk, "System/Library/Frameworks" }),
     });
     translate_c.addSystemIncludePath(.{
-        .cwd_relative = b.pathJoin(&.{ sdk, "usr/include" }),
+        .cwd_relative = b.pathJoin(&.{ package.sdk, "usr/include" }),
     });
-    if (imageio) translate_c.defineCMacro("MAC_ZIG_IMAGEIO", "1");
-    if (iokit) translate_c.defineCMacro("MAC_ZIG_IOKIT", "1");
-    if (iosurface) translate_c.defineCMacro("MAC_ZIG_IOSURFACE", "1");
-    if (corevideo) translate_c.defineCMacro("MAC_ZIG_COREVIDEO", "1");
-    if (objc) translate_c.defineCMacro("MAC_ZIG_OBJC", "1");
+    if (features.imageio) translate_c.defineCMacro("MAC_ZIG_IMAGEIO", "1");
+    if (features.iokit) translate_c.defineCMacro("MAC_ZIG_IOKIT", "1");
+    if (features.iosurface) translate_c.defineCMacro("MAC_ZIG_IOSURFACE", "1");
+    if (features.corevideo) translate_c.defineCMacro("MAC_ZIG_COREVIDEO", "1");
+    if (features.objc) translate_c.defineCMacro("MAC_ZIG_OBJC", "1");
+    return translate_c;
+}
 
-    // -----------------------------------------------------------------
-    // The idiomatic layer.
-    // -----------------------------------------------------------------
+/// The idiomatic layer, as dependents import it.
+fn addMacModule(package: Package, optimize: std.lang.Optimize, translate_c: *std.Build.Step.TranslateC) *std.Build.Module {
+    const b = package.b;
     const mac = b.addModule("mac", .{
         .root_source_file = b.path("src/mac.zig"),
-        .target = target,
+        .target = package.target,
         .optimize = optimize,
         .link_libc = true,
         .imports = &.{
             .{ .name = "mac_raw", .module = translate_c.createModule() },
-            .{ .name = "mac_build_options", .module = options.createModule() },
+            .{ .name = "mac_build_options", .module = package.options.createModule() },
         },
     });
-    linkFrameworks(b, mac, sdk, features);
+    linkFrameworks(b, mac, package.sdk, package.features);
+    return mac;
+}
 
-    // -----------------------------------------------------------------
-    // Steps
-    // -----------------------------------------------------------------
-    const bindings_step = b.step("bindings", "Write the translated C bindings to zig-out/bindings");
-    bindings_step.dependOn(&b.addInstallFile(translate_c.getOutput(), "bindings/mac.zig").step);
-
-    const test_step = b.step("test", "Run the binding tests");
-
-    // The inline tests that sit next to the code they cover. The module is
-    // rebuilt here rather than reused, because `cg` is a dependency of the
-    // test artifact and a dependency's own tests do not come along.
-    const unit_tests = b.addTest(.{
-        .root_module = b.createModule(.{
-            .root_source_file = b.path("src/mac.zig"),
-            .target = target,
-            .optimize = optimize,
-            .link_libc = true,
-            .imports = &.{
-                .{ .name = "mac_raw", .module = translate_c.createModule() },
-                .{ .name = "mac_build_options", .module = options.createModule() },
-            },
-        }),
+/// The same, for this package's own tests, in a mode of their choosing.
+fn createMacModule(package: Package, mode: std.lang.Optimize) *std.Build.Module {
+    const b = package.b;
+    const mac = b.createModule(.{
+        .root_source_file = b.path("src/mac.zig"),
+        .target = package.target,
+        .optimize = mode,
+        .link_libc = true,
+        .imports = &.{
+            .{ .name = "mac_raw", .module = translateHeaders(package, mode).createModule() },
+            .{ .name = "mac_build_options", .module = package.options.createModule() },
+        },
     });
-    linkFrameworks(b, unit_tests.root_module, sdk, features);
-    test_step.dependOn(&b.addRunArtifact(unit_tests).step);
+    linkFrameworks(b, mac, package.sdk, package.features);
+    return mac;
+}
 
-    // The tests that use the package the way a dependent would.
-    const smoke_tests = b.addTest(.{
-        .root_module = b.createModule(.{
-            .root_source_file = b.path("tests/smoke.zig"),
-            .target = target,
-            .optimize = optimize,
-            .imports = &.{.{ .name = "mac", .module = mac }},
-        }),
-    });
-    test_step.dependOn(&b.addRunArtifact(smoke_tests).step);
+// ---------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------
 
-    // -----------------------------------------------------------------
-    // Regenerating the Objective-C wrappers. Not part of a normal build:
-    // the output is checked in, and this needs the SDK's full headers.
-    // -----------------------------------------------------------------
-    const generate_step = b.step("generate", "Regenerate the Objective-C wrappers from the SDK's headers");
-    // Each manifest, and where its wrappers go. The generator is built once
-    // per manifest, since the manifest is compiled into it.
-    for ([_][2][]const u8{ .{ "appkit", "src/appkit" }, .{ "metal", "src/metal" }, .{ "foundation", "src/foundation" }, .{ "screencapturekit", "src/screencapturekit" } }) |job| {
-        const generator = b.addExecutable(.{
-            .name = b.fmt("objc_gen_{s}", .{job[0]}),
-            .root_module = b.createModule(.{
-                .root_source_file = b.path("tools/objc_gen/main.zig"),
-                .target = b.graph.host,
-                .optimize = .ReleaseSafe,
-                .imports = &.{.{
-                    .name = "manifest",
-                    .module = b.createModule(.{ .root_source_file = b.path(b.fmt("tools/objc_gen/{s}.zig", .{job[0]})) }),
-                }},
+/// Every test in both of the modes that check for mistakes: Debug, which is
+/// the fast one to build, and ReleaseSafe, which is the one to ship.
+fn addTests(package: Package) void {
+    const b = package.b;
+    const test_step = b.step("test", "Run the tests in Debug and ReleaseSafe, then check the formatting");
+    const unit_step = b.step("unit", "Run the tests in Debug only");
+    for ([_]std.lang.Optimize{ .debug, .safe }) |mode| {
+        const mac = createMacModule(package, mode);
+        const roots = [_]*std.Build.Module{
+            // The inline tests that sit next to the code they cover. The
+            // module is the root here, because a dependency's own tests do
+            // not come along with it.
+            mac,
+            // The tests that use the package the way a dependent would.
+            b.createModule(.{
+                .root_source_file = b.path("tests/smoke.zig"),
+                .target = package.target,
+                .optimize = mode,
+                .imports = &.{.{ .name = "mac", .module = mac }},
             }),
+            // The generator's, with a manifest for it to be built with.
+            generatorModule(b, "appkit", mode),
+        };
+        for (roots) |root| {
+            const run = b.addRunArtifact(b.addTest(.{ .root_module = root }));
+            test_step.dependOn(&run.step);
+            if (mode == .debug) unit_step.dependOn(&run.step);
+        }
+    }
+
+    const sources: []const std.Build.LazyPath = &.{
+        b.path("build.zig"), b.path("build.zig.zon"), b.path("examples"),
+        b.path("src"),       b.path("tests"),         b.path("tools"),
+    };
+    test_step.dependOn(&b.addFmt(.{ .paths = sources, .check = true }).step);
+    b.step("fmt", "Format the sources").dependOn(&b.addFmt(.{ .paths = sources }).step);
+}
+
+// ---------------------------------------------------------------------
+// The generator
+// ---------------------------------------------------------------------
+
+/// The generator for one manifest, which is compiled into it.
+fn generatorModule(b: *std.Build, manifest: []const u8, optimize: std.lang.Optimize) *std.Build.Module {
+    return b.createModule(.{
+        .root_source_file = b.path("tools/objc_gen/main.zig"),
+        .target = b.graph.host,
+        .optimize = optimize,
+        .imports = &.{.{
+            .name = "manifest",
+            .module = b.createModule(.{ .root_source_file = b.path(b.fmt("tools/objc_gen/{s}.zig", .{manifest})) }),
+        }},
+    });
+}
+
+/// Regenerating the Objective-C wrappers. Not part of a normal build:
+/// the output is checked in, and this needs the SDK's full headers.
+fn addGenerate(package: Package) void {
+    const b = package.b;
+    const generate_step = b.step("generate", "Regenerate the Objective-C wrappers from the SDK's headers");
+    // Each manifest, whose wrappers go in the directory of `src` that has
+    // its name. The generator is built once per manifest, since the
+    // manifest is compiled into it.
+    for ([_][]const u8{ "appkit", "metal", "foundation", "screencapturekit" }) |name| {
+        const directory = b.fmt("src/{s}", .{name});
+        const generator = b.addExecutable(.{
+            .name = b.fmt("objc_gen_{s}", .{name}),
+            .root_module = generatorModule(b, name, .safe),
         });
         const generate = b.addRunArtifact(generator);
-        generate.addArgs(&.{ b.graph.zig_exe, sdk });
+        generate.addArgs(&.{ b.graph.zig_exe, package.sdk });
+        // Where clang's dumps go, which nothing else reads.
         _ = generate.addOutputDirectoryArg("dumps");
-        generate.addDirectoryArg(b.path(job[1]));
+        generate.addDirectoryArg(b.path(directory));
         generate.has_side_effects = true;
-        const format_generated = b.addFmt(.{ .paths = &.{b.path(b.fmt("{s}/generated.zig", .{job[1]}))} });
+        const format_generated = b.addFmt(.{ .paths = &.{b.path(b.fmt("{s}/generated.zig", .{directory}))} });
         format_generated.step.dependOn(&generate.step);
         generate_step.dependOn(&format_generated.step);
     }
+}
 
+// ---------------------------------------------------------------------
+// Examples
+// ---------------------------------------------------------------------
+
+fn addExamples(package: Package, mac: *std.Build.Module, optimize: std.lang.Optimize) void {
+    const b = package.b;
     const examples_step = b.step("examples", "Build every example");
     for ([_][]const u8{ "info", "power", "shapes", "gradient", "text", "pdf", "objc", "window", "metal", "capture" }) |name| {
-        const exe = addExample(b, examples_step, mac, target, optimize, name);
+        const exe = addExample(b, examples_step, mac, package.target, optimize, name);
 
         // The window example again, as the app it is.
-        if (std.mem.eql(u8, name, "window") and appkit) {
+        if (std.mem.eql(u8, name, "window") and package.features.appkit) {
             const bundle = addAppBundle(b, exe, .{
                 .name = "mac-zig Window",
                 .identifier = "io.github.zmscode.mac-zig.window",
@@ -306,6 +408,8 @@ pub const AppBundle = struct {
 /// and signs it. A dependent reaches this from its own `build.zig` through
 /// the package, `@import("mac").addAppBundle(b, exe, .{ ... })`.
 pub fn addAppBundle(b: *std.Build, exe: *std.Build.Step.Compile, options: AppBundleOptions) AppBundle {
+    assert(options.name.len > 0);
+    assert(options.identifier.len > 0);
     const app_dir = b.fmt("{s}.app", .{options.name});
     const contents = b.fmt("{s}/Contents", .{app_dir});
     const step = b.step(b.fmt("bundle {s}", .{options.name}), b.fmt("Bundle {s}.app", .{options.name}));
@@ -478,7 +582,7 @@ fn addExample(
     step: *std.Build.Step,
     mac: *std.Build.Module,
     target: std.Build.ResolvedTarget,
-    optimize: std.builtin.OptimizeMode,
+    optimize: std.lang.Optimize,
     name: []const u8,
 ) *std.Build.Step.Compile {
     const exe = b.addExecutable(.{

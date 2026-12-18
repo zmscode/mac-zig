@@ -1,3 +1,9 @@
+//! The generated Metal and QuartzCore wrappers: that all of them compile,
+//! and that a GPU does what it is told through them.
+
+// P8 exception (this file): the tests of generated code MAY reflect on it, because naming each of its
+// thousands of declarations is not practical. That MUST NOT be used outside a test.
+
 const std = @import("std");
 const objc = @import("../objc/objc.zig");
 const foundation = @import("../foundation/foundation.zig");
@@ -38,13 +44,8 @@ const shader =
     \\}
 ;
 
-test "a triangle, rendered offscreen and read back" {
-    const pool = objc.AutoreleasePool.init();
-    defer pool.deinit();
-
-    const device = metal.createSystemDefaultDevice() orelse return error.SkipZigTest;
-    defer device.release();
-
+/// A pipeline that fills the triangle above with red. Yours to `release`.
+fn trianglePipeline(device: metal.Device) !metal.RenderPipelineState {
     const library = try metal.newLibrary(device, shader, null);
     defer library.release();
     const vertex_fn = metal.function(library, "vertex_main").?;
@@ -52,13 +53,23 @@ test "a triangle, rendered offscreen and read back" {
     const fragment_fn = metal.function(library, "fragment_main").?;
     defer fragment_fn.release();
 
+    const descriptor = metal.RenderPipelineDescriptor.new();
+    defer descriptor.release();
+    descriptor.setVertexFunction(vertex_fn);
+    descriptor.setFragmentFunction(fragment_fn);
+    descriptor.colorAttachments().objectAtIndexedSubscript(0).setPixelFormat(.rgba8_unorm);
+    return metal.newRenderPipelineState(device, descriptor, null);
+}
+
+test "a triangle, rendered offscreen and read back" {
+    const pool = objc.AutoreleasePool.init();
+    defer pool.deinit();
+
+    const device = metal.createSystemDefaultDevice() orelse return error.SkipZigTest;
+    defer device.release();
+
     const size = 8;
-    const pipeline_descriptor = metal.RenderPipelineDescriptor.new();
-    defer pipeline_descriptor.release();
-    pipeline_descriptor.setVertexFunction(vertex_fn);
-    pipeline_descriptor.setFragmentFunction(fragment_fn);
-    pipeline_descriptor.colorAttachments().objectAtIndexedSubscript(0).setPixelFormat(.rgba8_unorm);
-    const pipeline = try metal.newRenderPipelineState(device, pipeline_descriptor, null);
+    const pipeline = try trianglePipeline(device);
     defer pipeline.release();
 
     // Managed storage, synchronised back after drawing: readable from the
@@ -129,6 +140,22 @@ test "a shader that does not compile is an error with the compiler's message" {
 
 const iosurface = @import("../iosurface/iosurface.zig");
 
+/// Has the GPU clear all of `texture` to red, and waits for it.
+fn clearToRed(device: metal.Device, texture: metal.Texture) void {
+    const queue = device.newCommandQueue().?;
+    defer queue.release();
+    const commands = queue.commandBuffer().?;
+    const pass = metal.RenderPassDescriptor.renderPassDescriptor();
+    const color = pass.colorAttachments().objectAtIndexedSubscript(0);
+    color.setTexture(texture);
+    color.setLoadAction(.clear);
+    color.setClearColor(metal.clearColor(1, 0, 0, 1));
+    color.setStoreAction(.store);
+    commands.renderCommandEncoderWithDescriptor(pass).?.endEncoding();
+    commands.commit();
+    commands.waitUntilCompleted();
+}
+
 test "an IOSurface shared between cg, Metal and a layer, without copies" {
     const pool = objc.AutoreleasePool.init();
     defer pool.deinit();
@@ -164,18 +191,7 @@ test "an IOSurface shared between cg, Metal and a layer, without copies" {
     try std.testing.expectEqual([4]u8{ 0, 255, 0, 255 }, pixel); // B, G, R, A
 
     // 3. The GPU draws: clears the whole texture to red.
-    const queue = device.newCommandQueue().?;
-    defer queue.release();
-    const commands = queue.commandBuffer().?;
-    const pass = metal.RenderPassDescriptor.renderPassDescriptor();
-    const color = pass.colorAttachments().objectAtIndexedSubscript(0);
-    color.setTexture(texture);
-    color.setLoadAction(.clear);
-    color.setClearColor(metal.clearColor(1, 0, 0, 1));
-    color.setStoreAction(.store);
-    commands.renderCommandEncoderWithDescriptor(pass).?.endEncoding();
-    commands.commit();
-    commands.waitUntilCompleted();
+    clearToRed(device, texture);
 
     // 4. The CPU sees the GPU's work, through the surface.
     {
@@ -188,7 +204,7 @@ test "an IOSurface shared between cg, Metal and a layer, without copies" {
     const layer = metal.Layer.new();
     defer layer.release();
     layer.setContents(objc.Object.fromCf(surface));
-    try std.testing.expect(layer.contents().?.value == @as(*anyopaque, @ptrCast(surface.handle)));
+    try std.testing.expect(layer.contents().?.value == objc.Object.fromCf(surface).value);
 }
 
 // -- blocks the SDK calls back ---------------------------------------------
@@ -259,6 +275,8 @@ test "an asynchronous API, waited on with std.Io" {
 
     // Compiles on Metal's own threads; `wait` is an ordinary Io wait.
     {
+        // P3 exception: this test MAY use a global allocator, because the handler may free the state on its own
+        // thread, which `std.testing.allocator` does not allow. The test MUST free what it allocates.
         var done = try Compiled.init(std.heap.smp_allocator, std.testing.io);
         defer done.deinit();
         const text = try foundation.String.init(shader);
@@ -273,6 +291,8 @@ test "an asynchronous API, waited on with std.Io" {
 
     // And a compile error comes back as a Zig error, with the NSError.
     {
+        // P3 exception: this test MAY use a global allocator, because the handler may free the state on its own
+        // thread, which `std.testing.allocator` does not allow. The test MUST free what it allocates.
         var done = try Compiled.init(std.heap.smp_allocator, std.testing.io);
         defer done.deinit();
         device.newLibraryWithSourceOptionsCompletionHandler(.literal("not metal"), null, done.handler());

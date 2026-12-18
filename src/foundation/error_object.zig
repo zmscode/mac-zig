@@ -26,13 +26,13 @@ const Object = objc.Object;
 pub const ErrorObject = extern struct {
     object: Object,
 
-    /// Yours, when it came through a `details` parameter.
     /// Every method `NSError` has -- this is the everyday part -- as the
     /// generated wrapper for the same object.
     pub fn all(self: ErrorObject) generated.Error {
         return .from(self.object);
     }
 
+    /// Yours, when it came through a `details` parameter.
     pub fn deinit(self: ErrorObject) void {
         self.object.release();
     }
@@ -74,6 +74,8 @@ pub const ErrorObject = extern struct {
 /// ```
 ///
 /// The value is the completion's, and lives until its `deinit`.
+// P8 exception: `result` MAY be `anytype`, because its type depends on the completion handler's. It
+// MUST be a tuple of two optionals, the second an `ErrorObject`; nothing else compiles.
 pub fn valueOrError(result: anytype, details: ?*ErrorObject) errors.Error!@typeInfo(@TypeOf(result[0])).optional.child {
     if (result[0]) |value| return value;
     if (details) |out| {

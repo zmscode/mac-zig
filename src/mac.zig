@@ -44,6 +44,8 @@
 //! - `dispatch` -- Grand Central Dispatch: queues and the main thread.
 //! - `cf` -- just enough CoreFoundation to work the rest.
 
+// P8 exception: the feature flags MAY choose what is compiled, because a dependent links only
+// the frameworks it asks for. Each flag MUST also be listed in README's "Build options".
 const build_options = @import("mac_build_options");
 
 /// The complete, mechanically translated C API of every framework that is
@@ -169,6 +171,8 @@ test {
     // bitfield structs that translate-c can only render as `opaque`.
     _ = errors;
     _ = cf;
+    _ = @import("cast.zig");
+    _ = @import("compile_test.zig");
     _ = cg;
     _ = iokit;
     _ = objc;

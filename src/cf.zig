@@ -23,8 +23,10 @@
 const std = @import("std");
 const raw = @import("mac_raw");
 const errors = @import("errors.zig");
+const cast = @import("cast.zig");
 
 const Error = errors.Error;
+const CopyError = errors.CopyError;
 
 /// `kCFAllocatorDefault`, which is null and means "the default allocator".
 /// CoreFoundation allocates its own memory; a Zig allocator never reaches
@@ -75,6 +77,8 @@ pub const Type = extern struct {
     /// array gets narrowed, since those hold `CFTypeRef`.
     pub fn as(self: Type, comptime T: type) ?T {
         if (self.typeId() != T.typeId()) return null;
+        // P9 exception: this MAY cast the handle, because `CFTypeRef` has no static type. The
+        // type ID MUST have been checked first, and `T.typeId` MUST be the ID of `T.handle`.
         return .{ .handle = @ptrCast(self.handle) };
     }
 };
@@ -104,7 +108,7 @@ pub const String = struct {
     }
 
     pub fn retain(self: String) String {
-        return .{ .handle = @ptrCast(raw.CFRetain(self.handle).?) };
+        return .{ .handle = cast.retain(self.handle) };
     }
 
     pub fn asType(self: String) Type {
@@ -131,10 +135,14 @@ pub const String = struct {
     /// bytes and sometimes refuse, depending on how the string was made, so
     /// this always copies rather than exposing a borrowed slice that is
     /// only sometimes available.
-    pub fn toOwnedSlice(self: String, allocator: std.mem.Allocator) ![]u8 {
+    // P3 exception: this MAY allocate outside setup, because the length is known only once the
+    // string exists. It MUST use only the allocator it is given, and free on every failure.
+    pub fn toOwnedSlice(self: String, allocator: std.mem.Allocator) CopyError![]u8 {
         const utf16_len = raw.CFStringGetLength(self.handle);
         const max = raw.CFStringGetMaximumSizeForEncoding(utf16_len, raw.kCFStringEncodingUTF8);
-        const buffer = try allocator.alloc(u8, @intCast(max + 1));
+        // kCFNotFound, which is negative: the string is too long to measure.
+        const len_max = std.math.cast(usize, max) orelse return Error.Failed;
+        const buffer = try allocator.alloc(u8, len_max + 1);
         errdefer allocator.free(buffer);
 
         if (raw.CFStringGetCString(
@@ -144,7 +152,9 @@ pub const String = struct {
             raw.kCFStringEncodingUTF8,
         ) == 0) return Error.Failed;
 
-        const len = std.mem.indexOfScalar(u8, buffer, 0) orelse buffer.len;
+        // A successful CFStringGetCString always ends what it wrote with a 0.
+        const len = std.mem.findScalar(u8, buffer, 0) orelse return Error.Failed;
+        std.debug.assert(len <= len_max);
         return allocator.realloc(buffer, len);
     }
 };
@@ -169,7 +179,7 @@ pub const Data = struct {
     }
 
     pub fn retain(self: Data) Data {
-        return .{ .handle = @ptrCast(raw.CFRetain(self.handle).?) };
+        return .{ .handle = cast.retain(self.handle) };
     }
 
     pub fn asType(self: Data) Type {
@@ -200,6 +210,8 @@ pub const MutableData = struct {
     handle: *raw.struct___CFData,
 
     /// `capacity` of 0 means unbounded.
+    // P2 exception: a `capacity` of 0 MAY grow without a limit, because an encoder's output size
+    // is not known beforehand. Whoever passes 0 MUST write an amount they bounded themselves.
     pub fn init(capacity: usize) Error!MutableData {
         const created = raw.CFDataCreateMutable(default_allocator, @intCast(capacity));
         return .{ .handle = try errors.checkPtr(created) };
@@ -272,14 +284,18 @@ pub const Number = struct {
         return raw.CFNumberIsFloatType(self.handle) != 0;
     }
 
+    /// The value as an integer, truncating a float.
     pub fn toInt(self: Number) i64 {
         var value: i64 = 0;
+        // False only says the conversion lost something, as documented above;
+        // the nearest value is stored either way.
         _ = raw.CFNumberGetValue(self.handle, raw.kCFNumberSInt64Type, &value);
         return value;
     }
 
     pub fn toFloat(self: Number) f64 {
         var value: f64 = 0;
+        // False only says a 64-bit integer was rounded; the value is stored.
         _ = raw.CFNumberGetValue(self.handle, raw.kCFNumberDoubleType, &value);
         return value;
     }
@@ -325,6 +341,8 @@ pub const Array = struct {
     pub fn init(values: []const Type) Error!Array {
         const created = raw.CFArrayCreate(
             default_allocator,
+            // P9 exception: this MAY pass a slice of `Type` as C's array of `void *`, because
+            // the call takes no other type. `Type` MUST stay an `extern struct` of one pointer.
             @ptrCast(@constCast(values.ptr)),
             @intCast(values.len),
             &raw.kCFTypeArrayCallBacks,
@@ -399,7 +417,7 @@ pub const Dictionary = struct {
     pub fn init(
         allocator: std.mem.Allocator,
         pairs: []const Pair,
-    ) (Error || std.mem.Allocator.Error)!Dictionary {
+    ) CopyError!Dictionary {
         const scratch = try allocator.alloc(?*const anyopaque, pairs.len * 2);
         defer allocator.free(scratch);
 
@@ -429,6 +447,8 @@ pub const Dictionary = struct {
     ///     .{ .key = quality_key, .value = quality.asType() },
     /// });
     /// ```
+    // P8 exception: this MAY reflect on `pairs`, because the arrays are on the stack and need a
+    // length known at compile time. It MUST read nothing but the number of fields.
     pub fn initFixed(pairs: anytype) Error!Dictionary {
         const n = @typeInfo(@TypeOf(pairs)).@"struct".field_names.len;
         var keys: [n]?*const anyopaque = undefined;
@@ -523,11 +543,13 @@ pub const Dictionary = struct {
     }
 
     /// A UTF-8 copy of a string entry found by a plain Zig string key.
+    // P3 exception: this MAY allocate outside setup, because the length is known only once the
+    // string exists. It MUST use only the allocator it is given, and free on every failure.
     pub fn lookupString(
         self: Dictionary,
         allocator: std.mem.Allocator,
         key: []const u8,
-    ) ![]u8 {
+    ) CopyError![]u8 {
         const found = try self.lookup(String, key) orelse return Error.Failed;
         return found.toOwnedSlice(allocator);
     }
@@ -547,11 +569,13 @@ pub const Dictionary = struct {
     }
 
     /// A UTF-8 copy of a string entry, in memory the caller owns.
+    // P3 exception: this MAY allocate outside setup, because the length is known only once the
+    // string exists. It MUST use only the allocator it is given, and free on every failure.
     pub fn getString(
         self: Dictionary,
         allocator: std.mem.Allocator,
         key: raw.CFStringRef,
-    ) !?[]u8 {
+    ) CopyError!?[]u8 {
         const found = self.getAs(String, key) orelse return null;
         return try found.toOwnedSlice(allocator);
     }
@@ -603,6 +627,24 @@ test "a string survives a round trip through CoreFoundation" {
     try std.testing.expectEqualStrings("hello, τ world", copy);
     // Two UTF-16 code units fewer than the UTF-8 byte count, because of τ.
     try std.testing.expectEqual(@as(usize, 14), text.length());
+}
+
+fn copyTau(allocator: std.mem.Allocator) !void {
+    const text = try String.init("τ, copied");
+    defer text.deinit();
+    allocator.free(try text.toOwnedSlice(allocator));
+}
+
+test "copying a string out leaks nothing when any allocation fails" {
+    try std.testing.checkAllAllocationFailures(std.testing.allocator, copyTau, .{});
+}
+
+test "an empty string copies to an empty slice" {
+    const text = try String.init("");
+    defer text.deinit();
+    const copy = try text.toOwnedSlice(std.testing.allocator);
+    defer std.testing.allocator.free(copy);
+    try std.testing.expectEqual(@as(usize, 0), copy.len);
 }
 
 test "numbers remember whether they were stored as floats" {

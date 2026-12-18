@@ -30,12 +30,17 @@
 //! Nothing when nothing is thrown: on 64-bit, `@try` is a table entry, not
 //! code on the fast path. The call is no longer inlined, which is all.
 
+// P8 exception (this file): this module MAY reflect on types, because a call inside `@try` depends on the
+// function's signature.
+// It MUST run at compile time, and only to build the context for one call.
+
 const std = @import("std");
 const abi = @import("abi.zig");
 const message = @import("message.zig");
 const sel = @import("sel.zig");
 const errors = @import("../errors.zig");
 const cf = @import("../cf.zig");
+const cast = @import("../cast.zig");
 
 const Object = @import("object.zig").Object;
 
@@ -55,17 +60,21 @@ pub const Exception = struct {
     /// The exception's name -- `NSRangeException`,
     /// `NSInvalidArgumentException` -- in memory the caller owns. Empty if
     /// what was thrown is not an `NSException`.
-    pub fn name(self: Exception, allocator: std.mem.Allocator) ![]u8 {
+    // P3 exception: this MAY allocate outside setup, because the length is known only once the value
+    // exists. It MUST use only the allocator it is given, and free on every failure.
+    pub fn name(self: Exception, allocator: std.mem.Allocator) errors.CopyError![]u8 {
         return self.stringProperty(allocator, "name");
     }
 
     /// Why it was thrown, in memory the caller owns. Empty if there is no
     /// reason, or if what was thrown is not an `NSException`.
-    pub fn reason(self: Exception, allocator: std.mem.Allocator) ![]u8 {
+    // P3 exception: this MAY allocate outside setup, because the length is known only once the value
+    // exists. It MUST use only the allocator it is given, and free on every failure.
+    pub fn reason(self: Exception, allocator: std.mem.Allocator) errors.CopyError![]u8 {
         return self.stringProperty(allocator, "reason");
     }
 
-    fn stringProperty(self: Exception, allocator: std.mem.Allocator, comptime property: [:0]const u8) ![]u8 {
+    fn stringProperty(self: Exception, allocator: std.mem.Allocator, comptime property: [:0]const u8) errors.CopyError![]u8 {
         if (!self.object.respondsTo(property)) return allocator.alloc(u8, 0);
         const text = self.object.msgSend(?Object, property, .{}) orelse return allocator.alloc(u8, 0);
         const string = text.asCf(cf.String) orelse return allocator.alloc(u8, 0);
@@ -78,6 +87,7 @@ pub const Exception = struct {
         var buffer: [1024]u8 = undefined;
         var fixed = std.heap.FixedBufferAllocator.init(&buffer);
         const allocator = fixed.allocator();
+        // What does not fit is left out: this is for a log line.
         const n = self.name(allocator) catch "";
         const r = self.reason(allocator) catch "";
         try writer.print("{s}: {s}", .{ n, r });
@@ -99,12 +109,12 @@ pub fn tryCall(
         result: R = undefined,
 
         fn body(pointer: ?*anyopaque) callconv(.c) void {
-            const context: *@This() = @ptrCast(@alignCast(pointer));
+            const context = cast.restore(*@This(), pointer);
             context.result = @call(.auto, f, context.args);
         }
     };
     var context: Context = .{ .args = args };
-    try run(&Context.body, &context, caught);
+    try run(&Context.body, cast.erase(&context), caught);
     return context.result;
 }
 
@@ -123,12 +133,12 @@ pub fn trySend(
         result: Return = undefined,
 
         fn body(pointer: ?*anyopaque) callconv(.c) void {
-            const context: *@This() = @ptrCast(@alignCast(pointer));
+            const context = cast.restore(*@This(), pointer);
             context.result = message.send(context.receiver, Return, context.selector, context.args);
         }
     };
     var context: Context = .{ .receiver = receiver, .selector = selector, .args = args };
-    try run(&Context.body, &context, caught);
+    try run(&Context.body, cast.erase(&context), caught);
     return context.result;
 }
 

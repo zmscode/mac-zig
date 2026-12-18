@@ -70,6 +70,8 @@ pub const MetalTextureCache = struct {
     /// long as the GPU may read the texture, since the buffer is only
     /// recycled once nobody does.
     pub fn texture(self: MetalTextureCache, buffer: PixelBuffer, options: TextureOptions) Error!MetalTexture {
+        // CoreVideo answers 0 by 0 for a plane that is not there, and then
+        // refuses to make the texture.
         const w, const h = if (buffer.isPlanar()) .{
             raw.CVPixelBufferGetWidthOfPlane(buffer.handle, options.plane),
             raw.CVPixelBufferGetHeightOfPlane(buffer.handle, options.plane),
@@ -151,4 +153,17 @@ test "a pixel buffer drawn by the CPU, read back through a Metal texture" {
     }, 0);
     try std.testing.expectEqualSlices(u8, &.{ 10, 20, 30, 255 }, &pixel);
     cache.flush();
+}
+
+test "a plane the buffer does not have is an error" {
+    const device = metal.createSystemDefaultDevice() orelse return error.SkipZigTest;
+    defer device.object.release();
+    const buffer = try PixelBuffer.init(.{ .width = 16, .height = 8, .pixel_format = .ycbcr420_video });
+    defer buffer.deinit();
+    const cache = try MetalTextureCache.init(device);
+    defer cache.deinit();
+    if (cache.texture(buffer, .{ .pixel_format = .r8_unorm, .plane = 2 })) |made| {
+        made.deinit();
+        return error.TestUnexpectedResult;
+    } else |_| {}
 }

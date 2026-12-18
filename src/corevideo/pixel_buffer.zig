@@ -7,6 +7,7 @@ const std = @import("std");
 const raw = @import("mac_raw");
 const errors = @import("../errors.zig");
 const cf = @import("../cf.zig");
+const cast = @import("../cast.zig");
 const cg = @import("../cg/cg.zig");
 const iosurface = @import("../iosurface/iosurface.zig");
 const corevideo = @import("corevideo.zig");
@@ -150,6 +151,8 @@ pub const Locked = struct {
     options: LockOptions,
 
     pub fn unlock(self: Locked) void {
+        // Fails only for a buffer that is not locked, and a `Locked` is proof
+        // that it is.
         _ = raw.CVPixelBufferUnlockBaseAddress(self.buffer.handle, @bitCast(self.options));
     }
 
@@ -157,13 +160,14 @@ pub const Locked = struct {
     /// while the lock is held. A planar buffer's bytes are by `plane`.
     pub fn bytes(self: Locked) []u8 {
         std.debug.assert(!self.buffer.isPlanar());
-        const base: [*]u8 = @ptrCast(raw.CVPixelBufferGetBaseAddress(self.buffer.handle).?);
-        return base[0 .. self.buffer.bytesPerRow() * self.buffer.height()];
+        const base = raw.CVPixelBufferGetBaseAddress(self.buffer.handle).?;
+        return cast.bytes(base, self.buffer.bytesPerRow() * self.buffer.height());
     }
 
     /// Row `y`, from the top, of a packed buffer -- padding included, since
     /// the pixel size is the format's business.
     pub fn row(self: Locked, y: usize) []u8 {
+        std.debug.assert(y < self.buffer.height());
         const stride = self.buffer.bytesPerRow();
         return self.bytes()[y * stride ..][0..stride];
     }
@@ -175,9 +179,9 @@ pub const Locked = struct {
         std.debug.assert(index < self.buffer.planeCount());
         const stride = raw.CVPixelBufferGetBytesPerRowOfPlane(handle, index);
         const rows = raw.CVPixelBufferGetHeightOfPlane(handle, index);
-        const base: [*]u8 = @ptrCast(raw.CVPixelBufferGetBaseAddressOfPlane(handle, index).?);
+        const base = raw.CVPixelBufferGetBaseAddressOfPlane(handle, index).?;
         return .{
-            .bytes = base[0 .. stride * rows],
+            .bytes = cast.bytes(base, stride * rows),
             .bytes_per_row = stride,
             .width = raw.CVPixelBufferGetWidthOfPlane(handle, index),
             .height = rows,
@@ -208,6 +212,7 @@ pub const Plane = struct {
     height: usize,
 
     pub fn row(self: Plane, y: usize) []u8 {
+        std.debug.assert(y < self.height);
         return self.bytes[y * self.bytes_per_row ..][0..self.bytes_per_row];
     }
 };

@@ -36,6 +36,7 @@ const std = @import("std");
 const raw = @import("mac_raw");
 const errors = @import("../errors.zig");
 const cf = @import("../cf.zig");
+const cast = @import("../cast.zig");
 const cg = @import("../cg/cg.zig");
 
 const Error = errors.Error;
@@ -106,41 +107,60 @@ pub const Surface = struct {
         return raw.IOSurfaceGetTypeID();
     }
 
+    /// The most properties `init` describes a surface with.
+    const properties_max = 6;
+
     /// A new surface, its memory allocated but not yet written. Yours.
+    ///
+    /// `error.RangeCheck` when the size is more than can be counted.
     pub fn init(options: Options) Error!Surface {
-        const wide = try cf.Number.initInt(@intCast(options.width));
+        const wide = try number(options.width);
         defer wide.deinit();
-        const high = try cf.Number.initInt(@intCast(options.height));
+        const high = try number(options.height);
         defer high.deinit();
-        const element = try cf.Number.initInt(@intCast(options.bytes_per_element));
+        const element = try number(options.bytes_per_element);
         defer element.deinit();
-        const format = try cf.Number.initInt(@backingInt(options.pixel_format));
+        const format = try number(@backingInt(options.pixel_format));
         defer format.deinit();
-        const row = try cf.Number.initInt(@intCast(options.bytes_per_row orelse
-            raw.IOSurfaceAlignProperty(raw.kIOSurfaceBytesPerRow, options.width * options.bytes_per_element)));
+        const row = try number(try strideOf(options));
         defer row.deinit();
-        const label = if (options.name) |text| try cf.String.init(text) else null;
-        defer if (label) |l| l.deinit();
+        // An empty name, when there is none, is left out of the dictionary.
+        const label = try cf.String.init(options.name orelse "");
+        defer label.deinit();
 
-        var keys: [6]cf.Type = .{
-            key(raw.kIOSurfaceWidth),           key(raw.kIOSurfaceHeight),
-            key(raw.kIOSurfaceBytesPerElement), key(raw.kIOSurfacePixelFormat),
-            key(raw.kIOSurfaceBytesPerRow),     key(raw.kIOSurfaceName),
+        const pairs: [properties_max]cf.Dictionary.Pair = .{
+            .{ .key = key(raw.kIOSurfaceWidth), .value = wide.asType() },
+            .{ .key = key(raw.kIOSurfaceHeight), .value = high.asType() },
+            .{ .key = key(raw.kIOSurfaceBytesPerElement), .value = element.asType() },
+            .{ .key = key(raw.kIOSurfacePixelFormat), .value = format.asType() },
+            .{ .key = key(raw.kIOSurfaceBytesPerRow), .value = row.asType() },
+            .{ .key = key(raw.kIOSurfaceName), .value = label.asType() },
         };
-        var values: [6]cf.Type = .{ wide.asType(), high.asType(), element.asType(), format.asType(), row.asType(), undefined };
-        const count: usize = if (label) |l| blk: {
-            values[5] = l.asType();
-            break :blk 6;
-        } else 5;
+        const count: usize = if (options.name == null) properties_max - 1 else properties_max;
 
-        var pairs: [6]cf.Dictionary.Pair = undefined;
-        for (keys[0..count], values[0..count], pairs[0..count]) |k, v, *pair| pair.* = .{ .key = k, .value = v };
-        var buffer: [256]u8 = undefined;
-        var fixed = std.heap.FixedBufferAllocator.init(&buffer);
-        const properties = cf.Dictionary.init(fixed.allocator(), pairs[0..count]) catch return Error.Failed;
+        // Exactly what `Dictionary.init` asks for: a key and a value a pair.
+        var buffer: [properties_max * 2]?*const anyopaque = undefined;
+        var fixed = std.heap.FixedBufferAllocator.init(std.mem.asBytes(&buffer));
+        const properties = cf.Dictionary.init(fixed.allocator(), pairs[0..count]) catch |err| switch (err) {
+            // The buffer above is always enough, so this is CoreFoundation's.
+            error.OutOfMemory => return Error.Failed,
+            else => |other| return other,
+        };
         defer properties.deinit();
 
         return .{ .handle = raw.IOSurfaceCreate(properties.toRaw()) orelse return Error.Failed };
+    }
+
+    /// Bytes per row: what was asked for, or what IOSurface prefers.
+    fn strideOf(options: Options) Error!usize {
+        if (options.bytes_per_row) |asked| return asked;
+        const packed_row = std.math.mul(usize, options.width, options.bytes_per_element) catch
+            return Error.RangeCheck;
+        return raw.IOSurfaceAlignProperty(raw.kIOSurfaceBytesPerRow, packed_row);
+    }
+
+    fn number(value: usize) Error!cf.Number {
+        return cf.Number.initInt(std.math.cast(i64, value) orelse return Error.RangeCheck);
     }
 
     fn key(value: raw.CFStringRef) cf.Type {
@@ -172,7 +192,7 @@ pub const Surface = struct {
     }
 
     pub fn retain(self: Surface) Surface {
-        return .{ .handle = @ptrCast(@constCast(raw.CFRetain(self.handle).?)) };
+        return .{ .handle = cast.retain(self.handle) };
     }
 
     pub fn asType(self: Surface) cf.Type {
@@ -247,18 +267,20 @@ pub const Locked = struct {
     seed: u32,
 
     pub fn unlock(self: Locked) void {
+        // Fails only for a surface that is not locked, and a `Locked` is proof
+        // that it is.
         _ = raw.IOSurfaceUnlock(self.surface.handle, @bitCast(self.options), null);
     }
 
     /// Every byte of the surface: `bytesPerRow() * height()` and then some.
     /// Only for as long as the lock is held.
     pub fn bytes(self: Locked) []u8 {
-        const base: [*]u8 = @ptrCast(raw.IOSurfaceGetBaseAddress(self.surface.handle).?);
-        return base[0..self.surface.allocSize()];
+        return cast.bytes(raw.IOSurfaceGetBaseAddress(self.surface.handle).?, self.surface.allocSize());
     }
 
     /// Row `y`, from the top, without its padding.
     pub fn row(self: Locked, y: usize) []u8 {
+        std.debug.assert(y < self.surface.height());
         const stride = self.surface.bytesPerRow();
         const start = y * stride;
         return self.bytes()[start..][0 .. self.surface.width() * self.surface.bytesPerElement()];
@@ -326,4 +348,14 @@ test "a surface can be found again by its ID" {
     const locked = try found.lock(.{ .read_only = true });
     defer locked.unlock();
     try std.testing.expectEqual(@as(u8, 0xAB), locked.row(2)[0]);
+}
+
+test "a surface too big to describe is refused" {
+    const huge = std.math.maxInt(usize);
+    try std.testing.expectError(Error.RangeCheck, Surface.init(.{ .width = huge, .height = 1 }));
+    try std.testing.expectError(Error.RangeCheck, Surface.init(
+        .{ .width = 1, .height = huge, .bytes_per_row = 4 },
+    ));
+    // Countable, but no machine has the memory.
+    try std.testing.expectError(Error.Failed, Surface.init(.{ .width = 1 << 40, .height = 1 << 20 }));
 }

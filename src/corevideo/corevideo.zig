@@ -45,6 +45,8 @@ pub const DisplayLink = display_link.DisplayLink;
 pub const Tick = display_link.Tick;
 pub const TimeStamp = display_link.TimeStamp;
 
+// P8 exception: the feature flags MAY choose what is compiled, because a dependent links only
+// the frameworks it asks for. Each flag MUST also be listed in README's "Build options".
 const metal_enabled = @import("mac_build_options").metal;
 const metal_texture_cache = if (metal_enabled) @import("metal_texture_cache.zig") else struct {};
 

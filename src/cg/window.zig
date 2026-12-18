@@ -28,6 +28,7 @@ const geometry = @import("geometry.zig");
 const image_mod = @import("image.zig");
 
 const Error = errors.Error;
+const CopyError = errors.CopyError;
 const Float = geometry.Float;
 const Rect = geometry.Rect;
 const Image = image_mod.Image;
@@ -104,10 +105,7 @@ pub const List = struct {
     windows: []const Window,
 
     pub fn deinit(self: List, allocator: std.mem.Allocator) void {
-        for (self.windows) |window| {
-            if (window.owner_name) |name| allocator.free(name);
-            if (window.title) |name| allocator.free(name);
-        }
+        for (self.windows) |window| freeStrings(allocator, window);
         allocator.free(self.windows);
     }
 };
@@ -144,39 +142,55 @@ pub fn requestScreenCaptureAccess() bool {
 ///
 /// `relative_to` is the window the above/below options are measured
 /// against, and is ignored otherwise -- pass 0.
+// P3 exception: this MAY allocate outside setup, because only the window server knows how many
+// windows there are. It MUST use only the allocator it is given, and free on every failure.
 pub fn list(
     allocator: std.mem.Allocator,
     options: ListOptions,
     relative_to: u32,
-) !List {
+) CopyError!List {
     const info = raw.CGWindowListCopyWindowInfo(@backingInt(options), relative_to);
-    const array = cf.Array.fromRaw(try errors.checkPtr(info)) orelse return Error.Failed;
+    const array: cf.Array = .{ .handle = try errors.checkPtr(info) };
     defer array.deinit();
 
     var windows: std.ArrayList(Window) = .empty;
     // Frees whatever was parsed before the failure, strings included.
-    errdefer {
-        for (windows.items) |window| {
-            if (window.owner_name) |name| allocator.free(name);
-            if (window.title) |name| allocator.free(name);
-        }
-        windows.deinit(allocator);
-    }
+    errdefer deinitWindows(allocator, &windows);
+    // Room for every entry, so that a parsed window always has a place to go.
+    try windows.ensureTotalCapacityPrecise(allocator, array.count());
 
     var it = array.iterator();
     while (it.next()) |entry| {
         const dictionary = entry.as(cf.Dictionary) orelse continue;
-        try windows.append(allocator, try parse(allocator, dictionary));
+        windows.appendAssumeCapacity(try parse(allocator, dictionary));
     }
 
     return .{ .windows = try windows.toOwnedSlice(allocator) };
 }
 
-fn parse(allocator: std.mem.Allocator, dictionary: cf.Dictionary) !Window {
+fn freeStrings(allocator: std.mem.Allocator, window: Window) void {
+    if (window.owner_name) |name| allocator.free(name);
+    if (window.title) |name| allocator.free(name);
+}
+
+/// Frees a list that is still being built, with the strings in it.
+fn deinitWindows(allocator: std.mem.Allocator, windows: *std.ArrayList(Window)) void {
+    for (windows.items) |window| freeStrings(allocator, window);
+    windows.deinit(allocator);
+}
+
+/// An integer entry as a `T`, or 0 when it is missing or does not fit: the
+/// dictionary comes from another process, so nothing about it is certain.
+fn intOrZero(comptime T: type, dictionary: cf.Dictionary, key: raw.CFStringRef) T {
+    const value = dictionary.getInt(key) orelse return 0;
+    return std.math.cast(T, value) orelse 0;
+}
+
+fn parse(allocator: std.mem.Allocator, dictionary: cf.Dictionary) CopyError!Window {
     var window: Window = .{
-        .id = @intCast(dictionary.getInt(raw.kCGWindowNumber) orelse 0),
-        .owner_pid = @intCast(dictionary.getInt(raw.kCGWindowOwnerPID) orelse 0),
-        .layer = @intCast(dictionary.getInt(raw.kCGWindowLayer) orelse 0),
+        .id = intOrZero(u32, dictionary, raw.kCGWindowNumber),
+        .owner_pid = intOrZero(i32, dictionary, raw.kCGWindowOwnerPID),
+        .layer = intOrZero(i32, dictionary, raw.kCGWindowLayer),
         .bounds = .zero,
         .alpha = dictionary.getFloat(raw.kCGWindowAlpha) orelse 1,
         .is_on_screen = dictionary.getBool(raw.kCGWindowIsOnscreen) orelse false,
@@ -194,7 +208,8 @@ fn parse(allocator: std.mem.Allocator, dictionary: cf.Dictionary) !Window {
     }
 
     window.owner_name = try dictionary.getString(allocator, raw.kCGWindowOwnerName);
-    errdefer if (window.owner_name) |name| allocator.free(name);
+    // `title` is still null here, so this frees the owner's name alone.
+    errdefer freeStrings(allocator, window);
 
     window.title = try dictionary.getString(allocator, raw.kCGWindowName);
 
@@ -259,4 +274,38 @@ test "the list options pack into the word CoreGraphics expects" {
             @as(u32, raw.kCGWindowListExcludeDesktopElements),
         @backingInt(ListOptions.visible),
     );
+}
+
+/// A window's dictionary, as the window server would send it.
+fn testWindow(id: i64) !cf.Dictionary {
+    const name = try cf.String.init("owner");
+    defer name.deinit();
+    const title = try cf.String.init("title");
+    defer title.deinit();
+    const number = try cf.Number.initInt(id);
+    defer number.deinit();
+    return cf.Dictionary.initFixed(.{
+        .{ .key = cf.Type{ .handle = raw.kCGWindowOwnerName.? }, .value = name.asType() },
+        .{ .key = cf.Type{ .handle = raw.kCGWindowName.? }, .value = title.asType() },
+        .{ .key = cf.Type{ .handle = raw.kCGWindowNumber.? }, .value = number.asType() },
+    });
+}
+
+fn parseAndFree(allocator: std.mem.Allocator, dictionary: cf.Dictionary) !void {
+    freeStrings(allocator, try parse(allocator, dictionary));
+}
+
+test "parsing a window leaks nothing when any allocation fails" {
+    const dictionary = try testWindow(7);
+    defer dictionary.deinit();
+    try std.testing.checkAllAllocationFailures(std.testing.allocator, parseAndFree, .{dictionary});
+}
+
+test "a number that does not fit its field reads as 0 rather than crashing" {
+    const dictionary = try testWindow(std.math.maxInt(i64));
+    defer dictionary.deinit();
+    const window = try parse(std.testing.allocator, dictionary);
+    defer freeStrings(std.testing.allocator, window);
+    try std.testing.expectEqual(@as(u32, 0), window.id);
+    try std.testing.expectEqualStrings("title", window.title.?);
 }

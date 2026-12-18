@@ -20,6 +20,8 @@ const generated = @import("generated.zig");
 
 const Object = objc.Object;
 
+// P8 exception: this MAY reflect on `T`, because a collection's memory layout depends on it. It
+// MUST run at compile time, and reject anything that is not laid out as one object pointer.
 fn checkElement(comptime T: type) void {
     const ok = T == Object or (objc.abi.isObject(T) and @typeInfo(T).@"struct".layout == .@"extern");
     if (!ok) @compileError(@typeName(T) ++ " cannot be a collection element: use objc.Object, " ++
@@ -31,6 +33,8 @@ fn raw(comptime T: type, item: T) Object {
 }
 
 /// An immutable, ordered collection of `T`.
+// P4 exception: this function MAY be over 60 lines, because it returns a type and each of that
+// type's methods counts towards it. Every function inside it MUST be 60 lines or fewer.
 pub fn Array(comptime T: type) type {
     checkElement(T);
     return extern struct {
@@ -52,7 +56,7 @@ pub fn Array(comptime T: type) type {
         /// An array holding `items`, each retained. Yours.
         pub fn init(items: []const T) Self {
             return class().msgSend(Object, "alloc", .{}).msgSend(Self, "initWithObjects:count:", .{
-                @as([*]const T, items.ptr),
+                items.ptr,
                 @as(objc.UInteger, items.len),
             });
         }
@@ -106,10 +110,12 @@ pub fn Array(comptime T: type) type {
 
         /// The elements, copied into memory the caller owns. The objects
         /// themselves are not retained.
-        pub fn toOwnedSlice(self: Self, allocator: std.mem.Allocator) ![]T {
+        // P3 exception: this MAY allocate outside setup, because the length is known only once the value
+        // exists. It MUST use only the allocator it is given, and free on every failure.
+        pub fn toOwnedSlice(self: Self, allocator: std.mem.Allocator) std.mem.Allocator.Error![]T {
             const items = try allocator.alloc(T, self.count());
             self.object.msgSend(void, "getObjects:range:", .{
-                @as([*]T, items.ptr),
+                items.ptr,
                 objc.Range{ .location = 0, .length = items.len },
             });
             return items;
@@ -149,6 +155,8 @@ pub fn Array(comptime T: type) type {
 }
 
 /// A growable, ordered collection of `T`.
+// P4 exception: this function MAY be over 60 lines, because it returns a type and each of that
+// type's methods counts towards it. Every function inside it MUST be 60 lines or fewer.
 pub fn MutableArray(comptime T: type) type {
     checkElement(T);
     return extern struct {
@@ -227,6 +235,8 @@ pub fn MutableArray(comptime T: type) type {
 
 /// An immutable map from `K` to `V`. Keys are copied in, so they must
 /// adopt `NSCopying`: strings and numbers do.
+// P4 exception: this function MAY be over 60 lines, because it returns a type and each of that
+// type's methods counts towards it. Every function inside it MUST be 60 lines or fewer.
 pub fn Dictionary(comptime K: type, comptime V: type) type {
     checkElement(K);
     checkElement(V);
@@ -250,8 +260,8 @@ pub fn Dictionary(comptime K: type, comptime V: type) type {
         pub fn init(key_items: []const K, value_items: []const V) Self {
             std.debug.assert(key_items.len == value_items.len);
             return class().msgSend(Object, "alloc", .{}).msgSend(Self, "initWithObjects:forKeys:count:", .{
-                @as([*]const V, value_items.ptr),
-                @as([*]const K, key_items.ptr),
+                value_items.ptr,
+                key_items.ptr,
                 @as(objc.UInteger, key_items.len),
             });
         }

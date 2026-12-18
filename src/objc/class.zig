@@ -1,6 +1,10 @@
 //! Classes: looking them up, sending them messages, and defining new ones
 //! from Zig.
 
+// P8 exception (this file): this module MAY reflect on types, because a method's C signature is read from
+// the Zig function's.
+// It MUST run at compile time, and reject a function that is not shaped like a method.
+
 const std = @import("std");
 const raw = @import("mac_raw");
 const abi = @import("abi.zig");
@@ -14,6 +18,10 @@ const Error = errors.Error;
 const Object = @import("object.zig").Object;
 const Sel = sel.Sel;
 const Protocol = @import("protocol.zig").Protocol;
+
+/// The most superclasses a class can have above it. AppKit's deepest is
+/// about ten; past this the runtime's data is damaged.
+const depth_max = 256;
 
 /// A class, such as `NSString` or one defined with `allocateClassPair`.
 /// Classes are objects too, and `msgSend` on a `Class` is how the class
@@ -79,10 +87,12 @@ pub const Class = extern struct {
     /// True when this is `other` or inherits from it.
     pub fn isSubclassOf(self: Class, other: Class) bool {
         var current: ?Class = self;
-        while (current) |class| : (current = class.superclass()) {
+        for (0..depth_max) |_| {
+            const class = current orelse return false;
             if (class.value == other.value) return true;
+            current = class.superclass();
         }
-        return false;
+        @panic("a class with more superclasses than depth_max");
     }
 
     /// True when instances respond to `selector`. This asks the class, so
@@ -94,10 +104,12 @@ pub const Class = extern struct {
     /// True when this class, or a superclass, adopts `protocol`.
     pub fn conformsTo(self: Class, protocol: Protocol) bool {
         var current: ?Class = self;
-        while (current) |class| : (current = class.superclass()) {
+        for (0..depth_max) |_| {
+            const class = current orelse return false;
             if (abi.fromAbi(bool, raw.class_conformsToProtocol(class.value, protocol.value))) return true;
+            current = class.superclass();
         }
-        return false;
+        @panic("a class with more superclasses than depth_max");
     }
 
     /// The size in bytes of an instance.
@@ -139,6 +151,8 @@ pub const Class = extern struct {
         const added = raw.class_addMethod(
             self.value,
             s.value,
+            // P9 exception: this MAY cast the function to `IMP`, because the runtime stores every method as
+            // one type. The encoding next to it MUST be made from the same `imp`.
             @ptrCast(abi.adapt(imp)),
             encoding.method(@TypeOf(imp)),
         );
@@ -150,9 +164,12 @@ pub const Class = extern struct {
     /// the failure, for when replacing is the point.
     pub inline fn replaceMethod(self: Class, selector: anytype, comptime imp: anytype) void {
         const s = resolveFor(selector, imp);
+        // The implementation it had, if any, which is not wanted.
         _ = raw.class_replaceMethod(
             self.value,
             s.value,
+            // P9 exception: this MAY cast the function to `IMP`, because the runtime stores every method as
+            // one type. The encoding next to it MUST be made from the same `imp`.
             @ptrCast(abi.adapt(imp)),
             encoding.method(@TypeOf(imp)),
         );

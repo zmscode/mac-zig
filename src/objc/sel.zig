@@ -1,5 +1,9 @@
 //! Selectors: the names messages are sent by.
 
+// P8 exception (this file): this module MAY reflect on types, because a selector is given as a string or as
+// a `Sel`.
+// It MUST only compare the argument's type with `Sel`; anything else MUST be a string.
+
 const std = @import("std");
 const raw = @import("mac_raw");
 
@@ -26,6 +30,8 @@ pub const Sel = extern struct {
             // Referenced so that each name gets its own `Cache` -- a
             // struct that does not mention `text` is shared between them.
             const key = text;
+            // P6 exception: this MAY be a mutable global, because a selector is looked up once and
+            // never changes. It MUST be read and written only with atomics.
             var value: ?*raw.struct_objc_selector = null;
         };
         if (@atomicLoad(?*raw.struct_objc_selector, &Cache.value, .monotonic)) |value| {

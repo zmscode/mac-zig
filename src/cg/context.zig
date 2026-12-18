@@ -58,6 +58,7 @@ const std = @import("std");
 const raw = @import("mac_raw");
 const errors = @import("../errors.zig");
 const cf = @import("../cf.zig");
+const cast = @import("../cast.zig");
 const geometry = @import("geometry.zig");
 const color_mod = @import("color.zig");
 const image_mod = @import("image.zig");
@@ -65,6 +66,7 @@ const path_mod = @import("path.zig");
 const pdf_mod = @import("pdf.zig");
 
 const Error = errors.Error;
+const CopyError = errors.CopyError;
 const Float = geometry.Float;
 const Point = geometry.Point;
 const Size = geometry.Size;
@@ -200,12 +202,14 @@ pub const Context = struct {
         if (options.width == 0 or options.height == 0) return Error.IllegalArgument;
         if (!options.bitmap_info.isDrawable()) return Error.IllegalArgument;
 
-        const space = options.space orelse try ColorSpace.named(.srgb);
-        defer if (options.space == null) space.deinit();
+        const space = if (options.space) |given| given.retain() else try ColorSpace.named(.srgb);
+        defer space.deinit();
 
         if (options.pixels) |buffer| {
             if (options.bytes_per_row == 0) return Error.IllegalArgument;
-            if (buffer.len < options.bytes_per_row * options.height) return Error.RangeCheck;
+            const needed = std.math.mul(usize, options.bytes_per_row, options.height) catch
+                return Error.RangeCheck;
+            if (buffer.len < needed) return Error.RangeCheck;
         }
 
         const created = raw.CGBitmapContextCreate(
@@ -239,12 +243,12 @@ pub const Context = struct {
         allocator: std.mem.Allocator,
         path: []const u8,
         options: PdfOptions,
-    ) !Context {
+    ) CopyError!Context {
         const url = try cf.Url.initFilePath(path);
         defer url.deinit();
 
         const info = try pdfInfoDictionary(allocator, options);
-        defer if (info) |d| d.deinit();
+        defer deinitInfo(info);
 
         var media_box = (options.media_box orelse Rect.init(0, 0, 612, 792)).toRaw();
         const created = raw.CGPDFContextCreateWithURL(
@@ -261,13 +265,13 @@ pub const Context = struct {
         allocator: std.mem.Allocator,
         into: cf.MutableData,
         options: PdfOptions,
-    ) !Context {
+    ) CopyError!Context {
         const consumer = raw.CGDataConsumerCreateWithCFData(into.toRaw());
         const checked_consumer = try errors.checkPtr(consumer);
         defer raw.CGDataConsumerRelease(checked_consumer);
 
         const info = try pdfInfoDictionary(allocator, options);
-        defer if (info) |d| d.deinit();
+        defer deinitInfo(info);
 
         var media_box = (options.media_box orelse Rect.init(0, 0, 612, 792)).toRaw();
         const created = raw.CGPDFContextCreate(
@@ -281,37 +285,36 @@ pub const Context = struct {
     fn pdfInfoDictionary(
         allocator: std.mem.Allocator,
         options: PdfOptions,
-    ) !?cf.Dictionary {
+    ) CopyError!?cf.Dictionary {
         if (options.title == null and options.author == null and options.creator == null) {
             return null;
         }
 
-        var pairs: std.ArrayList(cf.Dictionary.Pair) = .empty;
-        defer pairs.deinit(allocator);
-        // Values are retained by the dictionary, so the strings made here
-        // are released once it exists.
-        var strings: std.ArrayList(cf.String) = .empty;
-        defer {
-            for (strings.items) |s| s.deinit();
-            strings.deinit(allocator);
-        }
-
-        inline for (.{
+        const entries = [_]struct { ?[]const u8, raw.CFStringRef }{
             .{ options.title, raw.kCGPDFContextTitle },
             .{ options.author, raw.kCGPDFContextAuthor },
             .{ options.creator, raw.kCGPDFContextCreator },
-        }) |entry| {
-            if (entry[0]) |text| {
-                const value = try cf.String.init(text);
-                try strings.append(allocator, value);
-                try pairs.append(allocator, .{
-                    .key = .{ .handle = entry[1].? },
-                    .value = value.asType(),
-                });
-            }
-        }
+        };
+        var pairs: [entries.len]cf.Dictionary.Pair = undefined;
+        // Values are retained by the dictionary, so the strings made here
+        // are released once it exists.
+        var strings: [entries.len]cf.String = undefined;
+        var count: usize = 0;
+        defer for (strings[0..count]) |s| s.deinit();
 
-        return try cf.Dictionary.init(allocator, pairs.items);
+        for (entries) |entry| {
+            const text, const key = entry;
+            strings[count] = try cf.String.init(text orelse continue);
+            pairs[count] = .{ .key = .{ .handle = key.? }, .value = strings[count].asType() };
+            count += 1;
+        }
+        std.debug.assert(count > 0);
+
+        return try cf.Dictionary.init(allocator, pairs[0..count]);
+    }
+
+    fn deinitInfo(info: ?cf.Dictionary) void {
+        if (info) |dictionary| dictionary.deinit();
     }
 
     pub fn deinit(self: Context) void {
@@ -547,11 +550,11 @@ pub const Context = struct {
     }
 
     pub fn addRects(self: Context, areas: []const Rect) void {
-        raw.CGContextAddRects(self.handle, @ptrCast(areas.ptr), areas.len);
+        raw.CGContextAddRects(self.handle, cast.cArray(raw.CGRect, Rect, areas), areas.len);
     }
 
     pub fn addLines(self: Context, points: []const Point) void {
-        raw.CGContextAddLines(self.handle, @ptrCast(points.ptr), points.len);
+        raw.CGContextAddLines(self.handle, cast.cArray(raw.CGPoint, Point, points), points.len);
     }
 
     pub fn addEllipseInRect(self: Context, area: Rect) void {
@@ -643,7 +646,7 @@ pub const Context = struct {
     }
 
     pub fn fillRects(self: Context, areas: []const Rect) void {
-        raw.CGContextFillRects(self.handle, @ptrCast(areas.ptr), areas.len);
+        raw.CGContextFillRects(self.handle, cast.cArray(raw.CGRect, Rect, areas), areas.len);
     }
 
     pub fn strokeRect(self: Context, area: Rect) void {
@@ -666,7 +669,7 @@ pub const Context = struct {
     /// must have an even length. For a connected run, use `addLines`.
     pub fn strokeLineSegments(self: Context, points: []const Point) void {
         std.debug.assert(points.len % 2 == 0);
-        raw.CGContextStrokeLineSegments(self.handle, @ptrCast(points.ptr), points.len);
+        raw.CGContextStrokeLineSegments(self.handle, cast.cArray(raw.CGPoint, Point, points), points.len);
     }
 
     /// Erases `area` to transparent, ignoring the fill colour and the blend
@@ -696,7 +699,7 @@ pub const Context = struct {
     }
 
     pub fn clipToRects(self: Context, areas: []const Rect) void {
-        raw.CGContextClipToRects(self.handle, @ptrCast(areas.ptr), areas.len);
+        raw.CGContextClipToRects(self.handle, cast.cArray(raw.CGRect, Rect, areas), areas.len);
     }
 
     /// Clips to a prebuilt path.
@@ -883,7 +886,7 @@ pub const Context = struct {
         const stride = raw.CGBitmapContextGetBytesPerRow(self.handle);
         const rows = raw.CGBitmapContextGetHeight(self.handle);
         if (stride == 0 or rows == 0) return null;
-        return @as([*]u8, @ptrCast(base))[0 .. stride * rows];
+        return cast.bytes(base, stride * rows);
     }
 
     pub fn bitmapWidth(self: Context) usize {
@@ -982,7 +985,7 @@ pub const Gradient = struct {
     pub fn init(
         allocator: std.mem.Allocator,
         stops: []const Stop,
-    ) (Error || std.mem.Allocator.Error)!Gradient {
+    ) CopyError!Gradient {
         if (stops.len < 2) return Error.IllegalArgument;
 
         const space = try ColorSpace.deviceRgb();
@@ -1333,4 +1336,28 @@ test "clipToPath replaces the current path" {
     // Inside the circle is painted; the corner is outside it.
     try std.testing.expectEqual(@as(u8, 255), pixelAt(ctx, 4, 4)[0]);
     try std.testing.expectEqual(@as(u8, 0), pixelAt(ctx, 0, 0)[3]);
+}
+
+test "a supplied buffer has to hold every row, even when the size overflows" {
+    var pixels: [64]u8 = undefined;
+    const ctx = try Context.initBitmap(.{ .width = 4, .height = 4, .bytes_per_row = 16, .pixels = &pixels });
+    ctx.deinit();
+    try std.testing.expectError(Error.RangeCheck, Context.initBitmap(
+        .{ .width = 4, .height = 4, .bytes_per_row = 16, .pixels = pixels[0..63] },
+    ));
+    try std.testing.expectError(Error.RangeCheck, Context.initBitmap(
+        .{ .width = 4, .height = 4, .bytes_per_row = std.math.maxInt(usize), .pixels = &pixels },
+    ));
+}
+
+fn writeTitledPdf(allocator: std.mem.Allocator) !void {
+    const data = try cf.MutableData.init(0);
+    defer data.deinit();
+    const ctx = try Context.initPdfData(allocator, data, .{ .title = "t", .author = "a", .creator = "c" });
+    ctx.closePdf();
+    ctx.deinit();
+}
+
+test "a PDF with metadata leaks nothing when any allocation fails" {
+    try std.testing.checkAllAllocationFailures(std.testing.allocator, writeTitledPdf, .{});
 }

@@ -159,7 +159,7 @@ test "a block called by Foundation" {
 
     const values = [_]Object{ number(1), number(2), number(3), number(4) };
     const array = class("NSArray").msgSend(Object, "arrayWithObjects:count:", .{
-        @as([*]const Object, &values),
+        &values,
         @as(UInteger, values.len),
     });
 
@@ -185,7 +185,7 @@ test "a block that returns a value to Foundation" {
 
     const values = [_]Object{ number(3), number(1), number(2) };
     const array = class("NSArray").msgSend(Object, "arrayWithObjects:count:", .{
-        @as([*]const Object, &values),
+        &values,
         @as(UInteger, values.len),
     });
 
@@ -236,6 +236,8 @@ test "a block kept by Foundation outlives the stack block, and holds its objects
 const Counter = struct {
     object: Object,
 
+    // P6 exception: this MAY be a mutable global, because a class can be defined once in a process and
+    // several tests share it. It MUST be used only from the test runner's one thread.
     var class_: ?objc.Class = null;
 
     /// Defined once per process; classes cannot be defined twice.
@@ -433,7 +435,7 @@ test "tryCall catches across several messages, and passes results through" {
 
     const values = [_]Object{ number(5), number(7) };
     const pair = class("NSArray").msgSend(Object, "arrayWithObjects:count:", .{
-        @as([*]const Object, &values),
+        &values,
         @as(UInteger, 2),
     });
     try std.testing.expectEqual(@as(i64, 12), try objc.tryCall(Steps.lastTwo, .{pair}, null));
@@ -466,6 +468,8 @@ test "an exception thrown through a method implemented in Zig" {
 
 // -- Subclass ------------------------------------------------------------
 
+// P6 exception: this MAY be a mutable global, because the object that counts is gone by the time the
+// count is read. It MUST be used only from the test runner's one thread.
 var tally_deinits: usize = 0;
 
 const Tally = objc.Subclass(.{ .name = "MacZigTestTally", .protocols = &.{"NSCopying"} }, struct {

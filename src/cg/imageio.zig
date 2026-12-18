@@ -233,7 +233,11 @@ pub const Source = struct {
 
         const w = properties.getInt(raw.kCGImagePropertyPixelWidth) orelse return Error.Failed;
         const h = properties.getInt(raw.kCGImagePropertyPixelHeight) orelse return Error.Failed;
-        return .{ .width = @intCast(w), .height = @intCast(h) };
+        // From the file, so anything might be in them.
+        return .{
+            .width = std.math.cast(usize, w) orelse return Error.Failed,
+            .height = std.math.cast(usize, h) orelse return Error.Failed,
+        };
     }
 };
 

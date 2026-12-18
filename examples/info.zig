@@ -2,6 +2,9 @@
 //!
 //!     zig build run-info
 
+// P3 exception (this file): this example MAY allocate as it runs, because it does one thing and exits.
+// It MUST free what it allocates, as a longer-lived program would have to.
+
 const std = @import("std");
 const mac = @import("mac");
 const cg = mac.cg;
@@ -10,6 +13,7 @@ const print = std.debug.print;
 
 pub fn main() !void {
     var debug_allocator: std.heap.DebugAllocator(.{}) = .init;
+    // It prints each leak itself, which is all this example would do.
     defer _ = debug_allocator.deinit();
     const allocator = debug_allocator.allocator();
 
@@ -18,8 +22,11 @@ pub fn main() !void {
         mac.features.coretext,
     });
 
-    // -- displays -----------------------------------------------------
+    try printDisplays();
+    try printWindows(allocator);
+}
 
+fn printDisplays() !void {
     var display_buffer: [64]cg.Display = undefined;
     const displays = try cg.Display.active(&display_buffer);
     print("{d} active display(s)\n", .{displays.len});
@@ -47,9 +54,9 @@ pub fn main() !void {
         defer modes.deinit();
         print("    modes    {d} available\n", .{modes.count()});
     }
+}
 
-    // -- windows ------------------------------------------------------
-
+fn printWindows(allocator: std.mem.Allocator) !void {
     const windows = try cg.window.list(allocator, .visible, 0);
     defer windows.deinit(allocator);
 

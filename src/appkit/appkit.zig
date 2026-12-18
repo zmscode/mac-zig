@@ -67,6 +67,8 @@ pub const app = @import("app.zig");
 
 /// A view that shows Metal, redrawn at the display's refresh rate by a Zig
 /// `draw` function. Needs `-Dmetal`.
+// P8 exception: the feature flags MAY choose what is compiled, because a dependent links only
+// the frameworks it asks for. Each flag MUST also be listed in README's "Build options".
 pub const MetalView = if (@import("mac_build_options").metal) @import("metal_view.zig").MetalView else struct {
     pub const enabled = false;
 };

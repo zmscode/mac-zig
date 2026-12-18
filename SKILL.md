@@ -7,19 +7,19 @@ description: Integrate, configure, test, and debug the mac-zig Zig 0.17 bindings
 
 One package, a namespace per framework:
 
-| Namespace | Framework |
-| --------- | --------- |
-| `mac.cg` | CoreGraphics |
-| `mac.cg.imageio` | ImageIO, under `-Dimageio` |
-| `mac.cg.text` | CoreText, under `-Dcoretext` |
-| `mac.iokit` | IOKit power sources, under `-Diokit` |
-| `mac.objc` | the Objective-C runtime, under `-Dobjc` |
-| `mac.foundation` | Foundation, hand-wrapped, under `-Dobjc` |
-| `mac.appkit` | AppKit, generated from the SDK, under `-Dappkit` |
-| `mac.metal` | Metal and QuartzCore's Metal layer, generated, under `-Dmetal` |
-| `mac.iosurface` | IOSurface, shared pixel buffers, under `-Diosurface` |
-| `mac.dispatch` | Grand Central Dispatch |
-| `mac.cf` | CoreFoundation |
+| Namespace        | Framework                                                      |
+| ---------------- | -------------------------------------------------------------- |
+| `mac.cg`         | CoreGraphics                                                   |
+| `mac.cg.imageio` | ImageIO, under `-Dimageio`                                     |
+| `mac.cg.text`    | CoreText, under `-Dcoretext`                                   |
+| `mac.iokit`      | IOKit power sources, under `-Diokit`                           |
+| `mac.objc`       | the Objective-C runtime, under `-Dobjc`                        |
+| `mac.foundation` | Foundation, hand-wrapped, under `-Dobjc`                       |
+| `mac.appkit`     | AppKit, generated from the SDK, under `-Dappkit`               |
+| `mac.metal`      | Metal and QuartzCore's Metal layer, generated, under `-Dmetal` |
+| `mac.iosurface`  | IOSurface, shared pixel buffers, under `-Diosurface`           |
+| `mac.dispatch`   | Grand Central Dispatch                                         |
+| `mac.cf`         | CoreFoundation                                                 |
 
 Use the idiomatic namespaces by default. Reach for `mac.raw` only when a wrapper does not
 cover a call.
@@ -79,8 +79,8 @@ try cg.imageio.writeContext(ctx, "out.png", .png, .{});
    empty. To draw a shape twice, build a `Path` and `addPath` before each draw.
 4. **Clipping only shrinks.** There is no call to widen it again. Wrap it in
    `save()` / `defer restore()`.
-5. **`?T` is an answer, an error is a failure.** Null that means *absent* comes back as an
-   optional; null that means *failed* becomes `error.Failed`. The `CGError` codes are named
+5. **`?T` is an answer, an error is a failure.** Null that means _absent_ comes back as an
+   optional; null that means _failed_ becomes `error.Failed`. The `CGError` codes are named
    separately in the same set -- `error.CgFailure` is `kCGErrorFailure`, not the null case.
 6. **A PDF context needs `closePdf`.** Releasing it without that leaves a truncated file.
 7. **`bitmapData()` rows are padded.** The slice is `bytesPerRow * height`, and
@@ -366,7 +366,7 @@ array.msgSend(void, "enumerateObjectsUsingBlock:", .{&block});   // pass a point
 The signature is a Zig function type; the body takes `*const Captures` (or `*Captures`) first,
 then the signature's parameters. Generated methods take `objc.BlockRef(fn (...) R)`: pass
 `block.ref()` — a block of any other signature does not compile. A stack block lives as long as
-its variable; APIs that keep a block copy it themselves. A block handed *to* your method is an
+its variable; APIs that keep a block copy it themselves. A block handed _to_ your method is an
 `objc.BlockRef(fn (...) R)` parameter; call it with `.call(.{...})`.
 
 Defining a class — use `objc.Subclass`:
@@ -591,17 +591,17 @@ appkit.app.run(.{}, &app, App);                      // menu bar, delegate, even
 
 ## Build options
 
-| Option              | Default | Effect                                              |
-| ------------------- | ------- | --------------------------------------------------- |
-| `-Dimageio=false`   | on      | Drops `mac.cg.imageio`                              |
-| `-Dcoretext=false`  | on      | Drops `mac.cg.text`                                 |
-| `-Diokit=false`     | on      | Drops `mac.iokit`                                   |
-| `-Dobjc=false`      | on      | Drops `mac.objc`, `mac.foundation` and their links  |
-| `-Dappkit=false`    | on      | Drops `mac.appkit` and AppKit; needs `-Dobjc`       |
-| `-Dmetal=false`     | on      | Drops `mac.metal`, `appkit.MetalView`; needs `-Dobjc` |
-| `-Diosurface=false` | on      | Drops `mac.iosurface`; `-Dmetal`, `-Dcorevideo` need it |
-| `-Dcorevideo=false` | on      | Drops `mac.corevideo`, `mac.coremedia`              |
-| `-Dscreencapturekit=false` | on | Drops `mac.screencapturekit`; needs `-Dobjc`, `-Dcorevideo` |
+| Option                     | Default | Effect                                                      |
+| -------------------------- | ------- | ----------------------------------------------------------- |
+| `-Dimageio=false`          | on      | Drops `mac.cg.imageio`                                      |
+| `-Dcoretext=false`         | on      | Drops `mac.cg.text`                                         |
+| `-Diokit=false`            | on      | Drops `mac.iokit`                                           |
+| `-Dobjc=false`             | on      | Drops `mac.objc`, `mac.foundation` and their links          |
+| `-Dappkit=false`           | on      | Drops `mac.appkit` and AppKit; needs `-Dobjc`               |
+| `-Dmetal=false`            | on      | Drops `mac.metal`, `appkit.MetalView`; needs `-Dobjc`       |
+| `-Diosurface=false`        | on      | Drops `mac.iosurface`; `-Dmetal`, `-Dcorevideo` need it     |
+| `-Dcorevideo=false`        | on      | Drops `mac.corevideo`, `mac.coremedia`                      |
+| `-Dscreencapturekit=false` | on      | Drops `mac.screencapturekit`; needs `-Dobjc`, `-Dcorevideo` |
 
 Every namespace exists either way, holding `enabled = false` when off. Check
 `mac.features.imageio` / `mac.features.coretext` / `mac.features.objc` rather than assuming.
@@ -609,7 +609,9 @@ Every namespace exists either way, holding `enabled = false` when off. Check
 ## Validate a change
 
 ```sh
-zig build test                      # inline tests plus integration tests
+zig build test                      # every test in Debug and ReleaseSafe, and the formatting
+zig build unit                      # Debug only: the fast loop
+zig build fmt                       # format the sources
 zig build test -Dimageio=false      # the gated namespaces still compile out
 zig build test -Dcoretext=false
 zig build test -Dobjc=false
@@ -620,6 +622,9 @@ zig build                           # every example still builds
 zig build bindings                  # inspect the translated C API
 zig build generate                  # after changing tools/objc_gen; commit the result
 ```
+
+The code follows the Power of Ten rules. A break needs a `P<n> exception:` comment on it and a row in
+[docs/exceptions.md](docs/exceptions.md).
 
 Drawing tests assert on real pixels — make a small bitmap context, draw, and read
 `bitmapData()` indexed by `bitmapBytesPerRow()`. Do not write tests that post events: they
@@ -677,7 +682,7 @@ These bit during development and are easy to hit again:
 - Zig rejects a parameter that shadows a declaration, which bites constantly when a getter
   is named `size`, `width`, `name`, `value` or `components`.
 - `@Fn(param_types, param_attrs, Return, .{ .@"callconv" = .c })` builds a function type, and
-  `@Tuple(&types)` a tuple type. `@Type` is gone. A function *body* of computed arity is still
+  `@Tuple(&types)` a tuple type. `@Type` is gone. A function _body_ of computed arity is still
   impossible, which is why `objc/abi.zig` spells out one trampoline per arity.
 - A plain function call is a runtime value even when every argument is comptime, so
   `if (isObject(T))` analyses both branches. Make such type predicates `inline fn`.

@@ -5,6 +5,9 @@
 //!     zig build run-metal -- --snapshot metal.png   # one frame, offscreen, to a PNG
 //!     zig build run-metal -- --quit-after 2         # quit on a timer, report the frame rate
 
+// P3 exception (this file): this example MAY allocate as it runs, because it does one thing and exits.
+// It MUST free what it allocates, as a longer-lived program would have to.
+
 const std = @import("std");
 const mac = @import("mac");
 const objc = mac.objc;
@@ -94,6 +97,7 @@ const Renderer = struct {
     }
 
     pub fn resized(self: *Renderer, pixels: cg.Size) void {
+        if (pixels.height < 1) return; // nothing is drawn at that size
         self.aspect = @floatCast(pixels.width / pixels.height);
     }
 };

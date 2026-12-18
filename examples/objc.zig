@@ -40,13 +40,18 @@ pub fn main() !void {
     const pool = objc.AutoreleasePool.init();
     defer pool.deinit();
 
-    // -- Foundation -----------------------------------------------------
-
     const words = foundation.Array(String).init(&.{
         .literal("message"), .literal("zig"), .literal("objective"), .literal("send"),
     });
     defer words.deinit();
 
+    useFoundation(words);
+    useOwnClass(words);
+    catchException(words);
+    if (mac.features.appkit) printScreens();
+}
+
+fn useFoundation(words: foundation.Array(String)) void {
     const by_length = words.sorted(struct {
         fn order(a: String, b: String) std.math.Order {
             return std.math.order(a.length(), b.length());
@@ -65,9 +70,9 @@ pub fn main() !void {
         defer details.deinit();
         print("reading a missing file: {f}\n", .{details});
     }
+}
 
-    // -- a class of our own ---------------------------------------------
-
+fn useOwnClass(words: foundation.Array(String)) void {
     const tally = Tally.new();
     defer tally.release();
 
@@ -79,18 +84,18 @@ pub fn main() !void {
     const boxed = foundation.Array(Tally).init(&.{tally});
     defer boxed.deinit();
     print("in an array it reads {f}\n", .{boxed.object.msgSend(String, "description", .{})});
+}
 
-    // -- an exception, caught -------------------------------------------
-
+fn catchException(words: foundation.Array(String)) void {
     var caught: objc.Exception = undefined;
+    // There is no item 99, so what it would return does not matter.
     _ = words.object.tryMsgSend(objc.Object, "objectAtIndex:", .{@as(objc.UInteger, 99)}, &caught) catch {
         defer caught.deinit();
         print("\nindexing past the end: {f}\n", .{caught});
     };
+}
 
-    // -- AppKit ---------------------------------------------------------
-
-    if (!mac.features.appkit) return;
+fn printScreens() void {
     print("\nscreens:\n", .{});
     var screens = appkit.Screen.screens().iterator();
     while (screens.next()) |screen| {
