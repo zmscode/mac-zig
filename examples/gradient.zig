@@ -1,9 +1,12 @@
 //! Gradients, transforms and layers -- a poster, written to a PNG.
 //!
 //!     zig build run-gradient
-
-// P3 exception (this file): this example MAY allocate as it runs, because it does one thing and exits.
-// It MUST free what it allocates, as a longer-lived program would have to.
+//!
+//! R3 exception: this example MAY allocate as it runs, because it does one thing and exits.
+//! It MUST free what it allocates, as a longer-lived program would have to.
+//!
+//! R5 exception: an example MAY have no assertion, because it only shows the calls, and what
+//! they return is outside data. It MUST stop with an error when one fails.
 
 const std = @import("std");
 const mac = @import("mac");
@@ -26,7 +29,9 @@ pub fn main() !void {
     try drawRings(ctx);
     try drawWheel(ctx, allocator);
 
-    if (!mac.features.imageio) return std.debug.print("built without -Dimageio: not writing {s}\n", .{"gradient.png"});
+    if (!mac.features.imageio) {
+        return std.debug.print("built without -Dimageio: not writing {s}\n", .{"gradient.png"});
+    }
     try cg.imageio.writeContext(ctx, "gradient.png", .png, .{});
     std.debug.print("wrote gradient.png ({d}x{d})\n", .{ width, height });
 }

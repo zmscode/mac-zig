@@ -1,18 +1,31 @@
 //! The fixed text of a generated file, as format strings for `main.zig`.
 
 /// What every file starts with. The framework's name, the manifest's, the
-/// numbers of the two rules the file is an exception to (8 and 9, left out
-/// here so that this file is not taken for one), and the framework's again.
+/// numbers of the four rules the file is an exception to (8, 9, 5 and 11,
+/// left out here so that this file is not taken for one), and the framework's
+/// again.
 pub const file =
     \\//! {s} wrappers generated from the macOS SDK by `zig build generate`,
     \\//! from the manifest in `tools/objc_gen/{s}.zig`. Do not edit: add to the
     \\//! manifest and regenerate, or write a hand-made wrapper beside this file.
     \\
-    \\// P{d} exception (this file): this file MAY be generated, because the SDK declares more methods than can be
-    \\// kept right by hand. It MUST be changed only by changing the generator or its manifest.
-    \\
-    \\// P{d} exception (this file): a parameter MAY be a many-item pointer, because that is what the C function
-    \\// takes. A caller MUST pass one with at least as many items as the count beside it.
+    \\//!
+    \\//! R{d} exception: this file MAY be generated, because the SDK declares more methods than
+    \\//! can be kept right by hand. It MUST be changed only by changing the generator or its
+    \\//! manifest.
+    \\//!
+    \\//! R{d} exception: a parameter MAY be a many-item pointer or a C function pointer, and a C
+    \\//! function MAY be reached through the pointer `@extern` gives, because that is what the C
+    \\//! API takes. A caller MUST pass an array with at least as many items as the count beside
+    \\//! it.
+    \\//!
+    \\//! R{d} exception: a function MAY have no assertion, because each one only converts its
+    \\//! arguments and hands them to the Objective-C runtime or a C function. What it could check
+    \\//! comes from foreign code, which errors, not assertions, deal with.
+    \\//!
+    \\//! R{d} exception: a line MAY be longer than 100 columns, because some selectors and the
+    \\//! method names made from them are longer than that, and neither can be broken. The
+    \\//! generator MUST break every other line that is too long.
     \\
     \\const objc = @import("../objc/objc.zig");
     \\const foundation = @import("../foundation/foundation.zig");
@@ -54,8 +67,9 @@ pub const file =
 /// The start of a protocol's wrapper.
 pub const protocol =
     \\
-    \\/// An object conforming to `{s}`{s}{s}{s}. As an `objc.Subclass`
-    \\/// protocol, each method the class implements is checked against it.
+    \\/// An object conforming to `{s}`{s}{s}{s}.
+    \\/// As an `objc.Subclass` protocol, each method the class implements is
+    \\/// checked against it.
     \\pub const {s} = extern struct {{
     \\    object: objc.Object,
     \\
@@ -70,7 +84,9 @@ pub const protocol =
     \\
     \\    /// This object as a parent protocol's wrapper, or `objc.Object`.
     \\    pub fn into(self: Self, comptime T: type) T {{
-    \\        if (!comptime inherits(Self, T)) @compileError(protocol_name ++ " does not inherit from " ++ @typeName(T));
+    \\        if (!comptime inherits(Self, T)) {{
+    \\            @compileError(protocol_name ++ " does not inherit from " ++ @typeName(T));
+    \\        }}
     \\        return objc.abi.wrap(T, self.object);
     \\    }}
     \\
@@ -113,14 +129,17 @@ pub const class =
     \\        return class().msgSend(Self, "new", .{{}});
     \\    }}
     \\
-    \\    /// An object that came from elsewhere, taken to be a `{s}`.
+    \\    /// An object that came from elsewhere, taken to be a
+    \\    /// `{s}`.
     \\    pub fn from(object: objc.Object) Self {{
     \\        return .{{ .object = object }};
     \\    }}
     \\
     \\    /// This object as a superclass's wrapper, or `objc.Object`.
     \\    pub fn into(self: Self, comptime T: type) T {{
-    \\        if (!comptime inherits(Self, T)) @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+    \\        if (!comptime inherits(Self, T)) {{
+    \\            @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+    \\        }}
     \\        return objc.abi.wrap(T, self.object);
     \\    }}
     \\

@@ -1,4 +1,8 @@
 //! `NSURL`.
+//!
+//! R5 exception: a function MAY have no assertion, because most of them only convert their
+//! arguments and call Apple's API. What comes back is outside data, so it MUST be handled as
+//! an error or a null, not asserted. A function with a contract of its own MUST assert it.
 
 const std = @import("std");
 const objc = @import("../objc/objc.zig");
@@ -22,14 +26,22 @@ pub const Url = extern struct {
     pub fn initFilePath(file_path: []const u8) Error!Url {
         const path_string = try String.init(file_path);
         defer path_string.deinit();
-        return class().msgSend(Object, "alloc", .{}).msgSend(Url, "initFileURLWithPath:", .{path_string});
+        return class().msgSend(Object, "alloc", .{}).msgSend(
+            Url,
+            "initFileURLWithPath:",
+            .{path_string},
+        );
     }
 
     /// A URL parsed from `text`; `error.Failed` when it is not one. Yours.
     pub fn init(text: []const u8) Error!Url {
         const string = try String.init(text);
         defer string.deinit();
-        return class().msgSend(Object, "alloc", .{}).msgSend(?Url, "initWithString:", .{string}) orelse Error.Failed;
+        return class().msgSend(Object, "alloc", .{}).msgSend(
+            ?Url,
+            "initWithString:",
+            .{string},
+        ) orelse Error.Failed;
     }
 
     /// Every method `NSURL` has -- this is the everyday part -- as the
@@ -80,7 +92,7 @@ pub const Url = extern struct {
     }
 
     pub fn asCf(self: Url) cf.Url {
-        // P9 exception: this MAY cast an NSURL to a CFURL, because Apple documents the two as
+        // R9 exception: this MAY cast an NSURL to a CFURL, because Apple documents the two as
         // toll-free bridged. `object` MUST be an NSURL, which this type says.
         return .{ .handle = @ptrCast(self.object.value) };
     }
@@ -100,5 +112,7 @@ test "urls" {
     const file = try Url.initFilePath("/tmp");
     defer file.deinit();
     try std.testing.expect(file.isFile());
-    try std.testing.expect(file.appendingPathComponent(.literal("x.txt")).path().?.eql(.literal("/tmp/x.txt")));
+    try std.testing.expect(
+        file.appendingPathComponent(.literal("x.txt")).path().?.eql(.literal("/tmp/x.txt")),
+    );
 }

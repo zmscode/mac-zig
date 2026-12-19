@@ -48,10 +48,9 @@
 //! The class is registered with the runtime the first time `class()` is
 //! called -- by `new`, or by anything else that needs it -- and once only,
 //! even with several threads racing to be first.
-
-// P8 exception (this file): this module MAY reflect on types, because a class is built from a struct's
-// declarations.
-// It MUST run at compile time, and reject a method that does not match the SDK's.
+//!
+//! R8 exception: this module MAY reflect on types, because a class is built from a struct's
+//! declarations. It MUST run at compile time, and reject a method that does not match the SDK's.
 
 const std = @import("std");
 const raw = @import("mac_raw");
@@ -89,6 +88,7 @@ pub const Options = struct {
     protocols: []const type,
 
     fn read(comptime options: anytype) Options {
+        std.debug.assert(options.name.len > 0);
         const O = @TypeOf(options);
         var result: Options = .{
             .name = options.name,
@@ -106,7 +106,10 @@ pub const Options = struct {
             }
         }
         if (@hasField(O, "protocols")) {
-            const list = if (@typeInfo(@TypeOf(options.protocols)) == .pointer) options.protocols.* else options.protocols;
+            const list = if (@typeInfo(@TypeOf(options.protocols)) == .pointer)
+                options.protocols.*
+            else
+                options.protocols;
             var names: []const [:0]const u8 = &.{};
             var types: []const type = &.{};
             for (list) |entry| {
@@ -119,6 +122,7 @@ pub const Options = struct {
             }
             result.protocol_names = names;
             result.protocols = types;
+            std.debug.assert(types.len <= names.len); // One given by name has no type.
         }
         return result;
     }
@@ -134,7 +138,7 @@ const adopt_tries_max = 10_000_000;
 
 /// An Objective-C class whose instance state is `State_`. See the top of
 /// this file, and `Options` for what `options` holds.
-// P4 exception: this function MAY be over 60 lines, because it returns a type and each of that
+// R4 exception: this function MAY be over 60 lines, because it returns a type and each of that
 // type's methods counts towards it. Every function inside it MUST be 60 lines or fewer.
 pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
     const options = comptime Options.read(options_);
@@ -166,11 +170,12 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
         };
 
         // Set once, by `register`, before `registered` is published.
-        // P6 exception: this MAY be a mutable global, because a class is registered with the runtime
-        // once for the process. It MUST be read and written only with atomics.
+        // R6 exception: this MAY be a mutable global, because a class is registered with the
+        // runtime once for the process. It MUST be read and written only with atomics.
         var registered: ?*raw.struct_objc_class = null;
-        // P6 exception: this MAY be a mutable global, because the runtime chooses it when the class is
-        // registered. It MUST be written only before `registered`, with the same value every time.
+        // R6 exception: this MAY be a mutable global, because the runtime chooses it when the class
+        // is registered. It MUST be written only before `registered`, with the same value every
+        // time.
         var state_offset: usize = undefined;
 
         /// The class, registered with the runtime on first use.
@@ -196,16 +201,19 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
 
         /// The instance's Zig state, inside the object.
         pub fn state(self: Self) *State {
-            // P9 exception: this MAY do arithmetic on the address, because the runtime gives a
+            // R9 exception: this MAY do arithmetic on the address, because the runtime gives a
             // variable's place only as an offset. `object` MUST be an instance of this class.
             return @ptrFromInt(@intFromPtr(self.object.value) + state_offset);
         }
 
         /// The instance whose state this is.
         pub fn fromState(state_pointer: *const State) Self {
-            // P9 exception: this MAY do arithmetic on the address, because it undoes `state`.
-            // `state_pointer` MUST have come from `state`, not from a `State` of the caller's own.
-            return .{ .object = .{ .value = @ptrFromInt(@intFromPtr(state_pointer) - state_offset) } };
+            return .{
+                // R9 exception: this MAY do arithmetic on the address, because it undoes `state`.
+                // `state_pointer` MUST have come from `state`, not from a `State` of the caller's
+                // own.
+                .object = .{ .value = @ptrFromInt(@intFromPtr(state_pointer) - state_offset) },
+            };
         }
 
         /// This object as `T`: its superclass or an ancestor of it, a
@@ -217,14 +225,16 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
         /// window.setContentView(canvas.into(appkit.View));
         /// ```
         pub fn into(self: Self, comptime T: type) T {
-            if (!comptime isA(T)) @compileError(options.name ++ " is not declared to be a " ++ @typeName(T) ++
+            if (!comptime isA(T)) @compileError(options.name ++ " is not declared to be a " ++
+                @typeName(T) ++
                 ": give it as .superclass or in .protocols, as a type");
             return abi.wrap(T, self.object);
         }
 
         fn isA(comptime T: type) bool {
             if (T == Object or T == Self) return true;
-            const roots = (if (options.superclass) |S| &[_]type{S} else &[_]type{}) ++ options.protocols;
+            const roots = (if (options.superclass) |S| &[_]type{S} else &[_]type{}) ++
+                options.protocols;
             for (roots) |root| {
                 var current: type = root;
                 for (0..supers_max) |_| {
@@ -236,7 +246,12 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
             return false;
         }
 
-        pub inline fn msgSend(self: Self, comptime Return: type, selector: anytype, args: anytype) Return {
+        pub inline fn msgSend(
+            self: Self,
+            comptime Return: type,
+            selector: anytype,
+            args: anytype,
+        ) Return {
             return self.object.msgSend(Return, selector, args);
         }
 
@@ -275,18 +290,28 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
             }
 
             cls.metaclass().addMethod("allocWithZone:", allocWithZone) catch
-                std.debug.panic("{s}: defines allocWithZone: itself, which Subclass needs", .{options.name});
+                std.debug.panic(
+                    "{s}: defines allocWithZone: itself, which Subclass needs",
+                    .{options.name},
+                );
             cls.addMethod("dealloc", dealloc) catch
-                std.debug.panic("{s}: defines dealloc; put cleanup in deinit instead", .{options.name});
+                std.debug.panic(
+                    "{s}: defines dealloc; put cleanup in deinit instead",
+                    .{options.name},
+                );
 
             inline for (options.protocol_names) |protocol_name| {
-                const adopted = protocol.getProtocol(protocol_name) orelse defineProtocol(protocol_name) orelse std.debug.panic(
+                const adopted = protocol.getProtocol(
+                    protocol_name,
+                ) orelse defineProtocol(protocol_name) orelse std.debug.panic(
                     "{s}: protocol {s} is not loaded -- is its framework linked?",
                     .{ options.name, protocol_name },
                 );
                 // Fails only when the class already adopts it, through a
                 // protocol listed before it, which is just as good.
-                cls.addProtocol(adopted) catch {};
+                cls.addProtocol(adopted) catch |err| {
+                    std.debug.assert(err == error.Failed); // addProtocol has no other.
+                };
             }
 
             class_.registerClassPair(cls);
@@ -307,8 +332,11 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
                 if (comptime !std.mem.eql(u8, P.protocol_name, protocol_name)) continue;
                 const created = raw.objc_allocateProtocol(protocol_name) orelse
                     return protocol.getProtocol(protocol_name); // registered meanwhile
-                if (protocol.getProtocol("NSObject")) |base| raw.protocol_addProtocol(created, base.toRaw());
+                if (protocol.getProtocol("NSObject")) |base| {
+                    raw.protocol_addProtocol(created, base.toRaw());
+                }
                 inline for (@typeInfo(P.signatures).@"struct".decl_names) |key| {
+                    comptime std.debug.assert(key[0] == '-' or key[0] == '+');
                     const info = @typeInfo(@field(P.signatures, key)).@"fn";
                     const types = comptime blk: {
                         var args: [info.param_types.len]type = undefined;
@@ -341,13 +369,19 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
             const existing = for (0..adopt_tries_max) |_| {
                 if (class_.getClass(options.name)) |found| break found;
                 // A thread that cannot give way asks again at once.
-                std.Thread.yield() catch {};
+                std.Thread.yield() catch |err| switch (err) {
+                    // Nothing is lost: the loop tries again, up to its bound.
+                    error.SystemCannotYield => {},
+                };
             } else std.debug.panic("{s}: the runtime would not make the class", .{options.name});
 
             if (raw.class_getInstanceVariable(existing.value, ivar_name) == null or
                 existing.instanceSize() < @sizeOf(State))
             {
-                std.debug.panic("a class named {s} already exists and is not this one", .{options.name});
+                std.debug.panic(
+                    "a class named {s} already exists and is not this one",
+                    .{options.name},
+                );
             }
             publish(existing);
             return existing;
@@ -377,25 +411,38 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
         const Found = struct { owner: []const u8, Signature: type };
 
         fn findSignature(comptime key: []const u8) ?Found {
+            std.debug.assert(key.len > 1); // `-` or `+`, then the selector.
             if (options.superclass) |first| {
                 var current: type = first;
                 for (0..supers_max) |_| {
                     if (@hasDecl(current, "signatures") and @hasDecl(current.signatures, key)) {
-                        return .{ .owner = current.class_name, .Signature = @field(current.signatures, key) };
+                        return .{
+                            .owner = current.class_name,
+                            .Signature = @field(current.signatures, key),
+                        };
                     }
                     if (!@hasDecl(current, "Super") or current.Super == Object) break;
                     current = current.Super;
                 } else @compileError(@typeName(first) ++ " has more ancestors than supers_max");
             }
             for (options.protocols) |P| {
-                if (@hasDecl(P.signatures, key)) return .{ .owner = P.protocol_name, .Signature = @field(P.signatures, key) };
+                if (@hasDecl(P.signatures, key)) return .{
+                    .owner = P.protocol_name,
+                    .Signature = @field(P.signatures, key),
+                };
             }
             return null;
         }
 
-        fn checkSignature(comptime decl: []const u8, comptime owner: []const u8, comptime Expected: type, comptime Actual: type) void {
+        fn checkSignature(
+            comptime decl: []const u8,
+            comptime owner: []const u8,
+            comptime Expected: type,
+            comptime Actual: type,
+        ) void {
             const expected = @typeInfo(Expected).@"fn";
             const actual = @typeInfo(Actual).@"fn";
+            std.debug.assert(actual.param_types.len == expected.param_types.len + 1);
             const where = options.name ++ "." ++ decl ++ " overrides " ++ owner ++ "'s " ++ decl;
             // The receiver is not in the SDK's signature.
             for (expected.param_types, actual.param_types[1..], 1..) |E, A, i| {
@@ -404,9 +451,11 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
                     .{ where, i, @typeName(E.?), @typeName(A.?) },
                 ));
             }
-            if (!sameShape(expected.return_type.?, actual.return_type.?)) @compileError(std.fmt.comptimePrint(
+            const E = expected.return_type.?;
+            const A = actual.return_type.?;
+            if (!sameShape(E, A)) @compileError(std.fmt.comptimePrint(
                 "{s}, which returns {s}; this returns {s}",
-                .{ where, @typeName(expected.return_type.?), @typeName(actual.return_type.?) },
+                .{ where, @typeName(E), @typeName(A) },
             ));
         }
 
@@ -421,7 +470,8 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
             };
             if (info.param_types.len == 0) return void;
             const P = info.param_types[0] orelse return void;
-            if (P == *State or P == *const State or P == Self or P == Object or P == Class) return P;
+            if (P == *State or P == *const State or P == Self or P == Object or P == Class)
+                return P;
             return void;
         }
 
@@ -461,7 +511,7 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
                     var args: std.meta.ArgsTuple(F) = undefined;
                     const object: Object = .{ .value = c_args[0].? };
                     args[0] = if (Receiver == Class)
-                        // P9 exception: this MAY cast the receiver to a class, because the runtime
+                        // R9 exception: this MAY cast the receiver to a class, because the runtime
                         // passes both as `id`. The method MUST have been added to the metaclass.
                         Class{ .value = @ptrCast(object.value) }
                     else if (Receiver == Object)
@@ -474,8 +524,8 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
                     return abi.toAbi(R, @call(.auto, f, args));
                 }
             };
-            // P9 exception: this MAY cast the function to `IMP`, because the runtime stores every method
-            // as one type. `methodEncoding` MUST be given the same function's type.
+            // R9 exception: this MAY cast the function to `IMP`, because the runtime stores every
+            // method as one type. `methodEncoding` MUST be given the same function's type.
             return @ptrCast(abi.cFunction(c_params, abi.Abi(R), Body.call));
         }
 
@@ -485,6 +535,7 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
 
         fn methodEncoding(comptime F: type) [:0]const u8 {
             const params = @typeInfo(F).@"fn".param_types;
+            comptime std.debug.assert(params.len >= 1); // The receiver.
             var args: [params.len - 1]type = undefined;
             for (params[1..], &args) |P, *slot| slot.* = P.?;
             const final = args;
@@ -495,7 +546,13 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
             // Our superclass, not `cls`'s: when `cls` is a subclass of this
             // one, its superclass is us, and asking it would recurse.
             const superclass = class().superclass().?.metaclass();
-            const object = message.sendSuper(cls.value, superclass, ?Object, "allocWithZone:", .{zone}) orelse
+            const object = message.sendSuper(
+                cls.value,
+                superclass,
+                ?Object,
+                "allocWithZone:",
+                .{zone},
+            ) orelse
                 return null;
             // A subclass of this class runs this too, through `super`, and
             // its own state lives at its own offset -- so this is always
@@ -518,8 +575,9 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
 /// its layout. Two types of the same shape are interchangeable in a
 /// method's signature -- `appkit.View` for `objc.Object`, say -- and two of
 /// different shapes are a bug that would read garbage.
-// P1 exception: this MAY call itself once, because an enum and a packed struct have the shape of the
-// integer they are stored in. It is at compile time, and MUST call itself only with that integer.
+// R1 exception: this MAY call itself once, because an enum and a packed struct have the shape of
+// the integer they are stored in. It is at compile time, and MUST call itself only with that
+// integer.
 fn shape(comptime T: type) []const u8 {
     const A = abi.Abi(T);
     return comptime switch (@typeInfo(A)) {
@@ -530,7 +588,10 @@ fn shape(comptime T: type) []const u8 {
         .@"enum" => |e| shape(e.tag_type),
         .pointer => "pointer",
         .optional => |o| if (@typeInfo(o.child) == .pointer) "pointer" else @typeName(A),
-        .@"struct" => |s| if (s.layout == .@"packed") shape(s.backing_integer.?) else layout(encoding.encode(A)),
+        .@"struct" => |s| if (s.layout == .@"packed")
+            shape(s.backing_integer.?)
+        else
+            layout(encoding.encode(A)),
         else => @typeName(A),
     };
 }
@@ -539,6 +600,7 @@ fn shape(comptime T: type) []const u8 {
 /// `{CGRect={CGPoint=dd}{CGSize=dd}}`, and four doubles, `{?=dddd}`, are
 /// both `struct dddd` -- the same in memory, and so the same to the ABI.
 fn layout(comptime encoded: []const u8) []const u8 {
+    comptime std.debug.assert(encoded.len > 0);
     return comptime blk: {
         var out: []const u8 = "struct ";
         var i: usize = 0;
@@ -557,7 +619,10 @@ test "shapes: what an override may and may not change" {
     const cg = @import("../cg/cg.zig");
     try std.testing.expectEqualStrings(shape(Object), shape(struct { object: Object }));
     try std.testing.expectEqualStrings(shape(?Object), shape(*u8));
-    try std.testing.expectEqualStrings(shape(cg.Rect), shape(extern struct { a: f64, b: f64, c: f64, d: f64 }));
+    try std.testing.expectEqualStrings(
+        shape(cg.Rect),
+        shape(extern struct { a: f64, b: f64, c: f64, d: f64 }),
+    );
     try std.testing.expect(!std.mem.eql(u8, shape(cg.Rect), shape(cg.Point)));
     try std.testing.expect(!std.mem.eql(u8, shape(f32), shape(f64)));
     try std.testing.expect(!std.mem.eql(u8, shape(bool), shape(c_long)));

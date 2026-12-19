@@ -29,10 +29,9 @@
 //! `NSInvocation`; it does not use them to call a method. A struct spelled
 //! `{?=dd}` instead of `{CGPoint=dd}` still works, it just describes itself
 //! less well.
-
-// P8 exception (this file): this module MAY reflect on types, because an encoding is a description of a
-// type.
-// It MUST run at compile time, and answer `?` for a type that has no encoding.
+//!
+//! R8 exception: this module MAY reflect on types, because an encoding is a description of a
+//! type. It MUST run at compile time, and answer `?` for a type that has no encoding.
 
 const std = @import("std");
 const raw = @import("mac_raw");
@@ -58,6 +57,7 @@ pub fn encode(comptime T: type) [:0]const u8 {
 pub fn method(comptime F: type) [:0]const u8 {
     return comptime blk: {
         const info = @typeInfo(F).@"fn";
+        std.debug.assert(info.param_types.len >= 2); // The receiver and the selector.
         var out: []const u8 = inner(info.return_type.?, 0) ++ "@:";
         for (info.param_types[2..]) |P| out = out ++ inner(P.?, 0);
         break :blk out ++ "";
@@ -93,9 +93,11 @@ inline fn isBlock(comptime T: type) bool {
     };
 }
 
-// P1 exception: `inner` and `pointerEncoding` MAY call themselves, because a type is made of types and an
-// encoding follows them. It is at compile time, and `type_depth_max` MUST bound how deep they go.
+// R1 exception: `inner` and `pointerEncoding` MAY call themselves, because a type is made of types
+// and an encoding follows them. It is at compile time, and `type_depth_max` MUST bound how deep
+// they go.
 fn inner(comptime T: type, comptime depth: usize) []const u8 {
+    std.debug.assert(depth <= type_depth_max);
     if (depth == type_depth_max) return "?";
     if (T == void) return "v";
     if (T == bool) return if (raw.BOOL == bool) "B" else "c";
@@ -117,14 +119,7 @@ fn inner(comptime T: type, comptime depth: usize) []const u8 {
     }
 
     return switch (@typeInfo(T)) {
-        .int => |int| switch (int.bits) {
-            8 => if (int.signedness == .signed) "c" else "C",
-            16 => if (int.signedness == .signed) "s" else "S",
-            32 => if (int.signedness == .signed) "i" else "I",
-            64 => if (int.signedness == .signed) "q" else "Q",
-            128 => if (int.signedness == .signed) "t" else "T",
-            else => "?",
-        },
+        .int => |int| intEncoding(int),
         .float => |float| switch (float.bits) {
             32 => "f",
             64 => "d",
@@ -148,12 +143,30 @@ fn inner(comptime T: type, comptime depth: usize) []const u8 {
             for (u.field_types) |F| out = out ++ inner(F, depth + 1);
             break :blk out ++ ")";
         } else "?",
-        .array => |array| std.fmt.comptimePrint("[{d}{s}]", .{ array.len, inner(array.child, depth + 1) }),
+        .array => |array| std.fmt.comptimePrint(
+            "[{d}{s}]",
+            .{ array.len, inner(array.child, depth + 1) },
+        ),
         else => "?",
     };
 }
 
+fn intEncoding(comptime int: std.lang.Type.Int) []const u8 {
+    const signed = int.signedness == .signed;
+    return switch (int.bits) {
+        8 => if (signed) "c" else "C",
+        16 => if (signed) "s" else "S",
+        32 => if (signed) "i" else "I",
+        64 => if (signed) "q" else "Q",
+        128 => if (signed) "t" else "T",
+        else => "?",
+    };
+}
+
+// R1 exception: this MAY call `inner`, which calls it, because a pointer's encoding includes its
+// pointee's. `type_depth_max` MUST bound how deep they go.
 fn pointerEncoding(comptime pointer: std.lang.Type.Pointer, comptime depth: usize) []const u8 {
+    std.debug.assert(depth < type_depth_max); // `inner` stops at the limit itself.
     const C = pointer.child;
     if (isBlock(C)) return "@?";
     if (C == u8 and pointer.size != .one and pointer.sentinel() == 0) return "*";

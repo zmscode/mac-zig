@@ -20,12 +20,15 @@ const generated = @import("generated.zig");
 
 const Object = objc.Object;
 
-// P8 exception: this MAY reflect on `T`, because a collection's memory layout depends on it. It
-// MUST run at compile time, and reject anything that is not laid out as one object pointer.
 fn checkElement(comptime T: type) void {
-    const ok = T == Object or (objc.abi.isObject(T) and @typeInfo(T).@"struct".layout == .@"extern");
+    const ok = T == Object or (objc.abi.isObject(T) and
+        // R8 exception: this MAY reflect on `T`, because a collection's memory layout depends on
+        // it. It MUST run at compile time, and reject anything that is not laid out as one object
+        // pointer.
+        @typeInfo(T).@"struct".layout == .@"extern");
     if (!ok) @compileError(@typeName(T) ++ " cannot be a collection element: use objc.Object, " ++
         "or an `extern struct` whose only field is an objc.Object");
+    std.debug.assert(@sizeOf(T) == @sizeOf(Object)); // A slice of them is a C array of objects.
 }
 
 fn raw(comptime T: type, item: T) Object {
@@ -33,7 +36,7 @@ fn raw(comptime T: type, item: T) Object {
 }
 
 /// An immutable, ordered collection of `T`.
-// P4 exception: this function MAY be over 60 lines, because it returns a type and each of that
+// R4 exception: this function MAY be over 60 lines, because it returns a type and each of that
 // type's methods counts towards it. Every function inside it MUST be 60 lines or fewer.
 pub fn Array(comptime T: type) type {
     checkElement(T);
@@ -110,8 +113,8 @@ pub fn Array(comptime T: type) type {
 
         /// The elements, copied into memory the caller owns. The objects
         /// themselves are not retained.
-        // P3 exception: this MAY allocate outside setup, because the length is known only once the value
-        // exists. It MUST use only the allocator it is given, and free on every failure.
+        // R3 exception: this MAY allocate outside setup, because the length is known only once the
+        // value exists. It MUST use only the allocator it is given, and free on every failure.
         pub fn toOwnedSlice(self: Self, allocator: std.mem.Allocator) std.mem.Allocator.Error![]T {
             const items = try allocator.alloc(T, self.count());
             self.object.msgSend(void, "getObjects:range:", .{
@@ -146,16 +149,21 @@ pub fn Array(comptime T: type) type {
             end: usize,
 
             pub fn next(it: *Iterator) ?T {
+                std.debug.assert(it.index <= it.end);
                 if (it.index >= it.end) return null;
                 defer it.index += 1;
-                return it.array.object.msgSend(T, "objectAtIndex:", .{@as(objc.UInteger, it.index)});
+                return it.array.object.msgSend(
+                    T,
+                    "objectAtIndex:",
+                    .{@as(objc.UInteger, it.index)},
+                );
             }
         };
     };
 }
 
 /// A growable, ordered collection of `T`.
-// P4 exception: this function MAY be over 60 lines, because it returns a type and each of that
+// R4 exception: this function MAY be over 60 lines, because it returns a type and each of that
 // type's methods counts towards it. Every function inside it MUST be 60 lines or fewer.
 pub fn MutableArray(comptime T: type) type {
     checkElement(T);
@@ -218,7 +226,11 @@ pub fn MutableArray(comptime T: type) type {
         /// Adds `item` at `index`, which is at most `count()`.
         pub fn insert(self: Self, index: usize, item: T) void {
             std.debug.assert(index <= self.count());
-            self.object.msgSend(void, "insertObject:atIndex:", .{ raw(T, item), @as(objc.UInteger, index) });
+            self.object.msgSend(
+                void,
+                "insertObject:atIndex:",
+                .{ raw(T, item), @as(objc.UInteger, index) },
+            );
         }
 
         /// Removes the element at `index`, which is less than `count()`.
@@ -235,7 +247,7 @@ pub fn MutableArray(comptime T: type) type {
 
 /// An immutable map from `K` to `V`. Keys are copied in, so they must
 /// adopt `NSCopying`: strings and numbers do.
-// P4 exception: this function MAY be over 60 lines, because it returns a type and each of that
+// R4 exception: this function MAY be over 60 lines, because it returns a type and each of that
 // type's methods counts towards it. Every function inside it MUST be 60 lines or fewer.
 pub fn Dictionary(comptime K: type, comptime V: type) type {
     checkElement(K);
@@ -259,7 +271,11 @@ pub fn Dictionary(comptime K: type, comptime V: type) type {
         /// must be the same length. Yours.
         pub fn init(key_items: []const K, value_items: []const V) Self {
             std.debug.assert(key_items.len == value_items.len);
-            return class().msgSend(Object, "alloc", .{}).msgSend(Self, "initWithObjects:forKeys:count:", .{
+            return class().msgSend(
+                Object,
+                "alloc",
+                .{},
+            ).msgSend(Self, "initWithObjects:forKeys:count:", .{
                 value_items.ptr,
                 key_items.ptr,
                 @as(objc.UInteger, key_items.len),
@@ -443,7 +459,10 @@ test "dictionaries" {
     const two = Number.initInt(2);
     defer two.deinit();
 
-    const fixed = Dictionary(String, Number).init(&.{ .literal("one"), .literal("two") }, &.{ one, two });
+    const fixed = Dictionary(String, Number).init(
+        &.{ .literal("one"), .literal("two") },
+        &.{ one, two },
+    );
     defer fixed.deinit();
     try std.testing.expectEqual(@as(i64, 2), fixed.get(.literal("two")).?.toInt());
     try std.testing.expect(fixed.get(.literal("three")) == null);

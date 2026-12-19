@@ -44,7 +44,7 @@
 //! - `dispatch` -- Grand Central Dispatch: queues and the main thread.
 //! - `cf` -- just enough CoreFoundation to work the rest.
 
-// P8 exception: the feature flags MAY choose what is compiled, because a dependent links only
+// R8 exception: the feature flags MAY choose what is compiled, because a dependent links only
 // the frameworks it asks for. Each flag MUST also be listed in README's "Build options".
 const build_options = @import("mac_build_options");
 
@@ -119,9 +119,12 @@ pub const metal = if (build_options.metal) @import("metal/metal.zig") else struc
 /// ScreenCaptureKit, from wrappers generated out of the SDK: capturing
 /// displays, windows and apps as a stream of frames. Under
 /// `-Dscreencapturekit` (on by default with `-Dobjc` and `-Dcorevideo`).
-pub const screencapturekit = if (build_options.screencapturekit) @import("screencapturekit/screencapturekit.zig") else struct {
-    pub const enabled = false;
-};
+pub const screencapturekit = if (build_options.screencapturekit)
+    @import("screencapturekit/screencapturekit.zig")
+else
+    struct {
+        pub const enabled = false;
+    };
 
 /// Grand Central Dispatch: queues, semaphores, and the main thread.
 /// Part of libSystem, so always here.

@@ -2,6 +2,10 @@
 //! on the platform -- a camera frame, a decoded video frame, a screen
 //! capture. Those made here, and nearly all the ones handed out, sit on an
 //! IOSurface, so the GPU sees the same memory without a copy.
+//!
+//! R5 exception: a function MAY have no assertion, because most of them only convert their
+//! arguments and call Apple's API. What comes back is outside data, so it MUST be handled as
+//! an error or a null, not asserted. A function with a contract of its own MUST assert it.
 
 const std = @import("std");
 const raw = @import("mac_raw");
@@ -49,11 +53,19 @@ pub const PixelBuffer = struct {
         // An IOSurface-properties entry, even an empty one, is what asks for
         // the IOSurface.
         const attributes = if (options.metal_compatible) try cf.Dictionary.initFixed(.{
-            cf.Dictionary.Pair{ .key = key(raw.kCVPixelBufferIOSurfacePropertiesKey), .value = no_properties.asType() },
-            cf.Dictionary.Pair{ .key = key(raw.kCVPixelBufferMetalCompatibilityKey), .value = cf.Boolean.of(true).asType() },
-            cf.Dictionary.Pair{ .key = key(raw.kCVPixelBufferCGBitmapContextCompatibilityKey), .value = cf.Boolean.of(true).asType() },
+            cf.Dictionary.Pair{ .key = key(
+                raw.kCVPixelBufferIOSurfacePropertiesKey,
+            ), .value = no_properties.asType() },
+            cf.Dictionary.Pair{ .key = key(
+                raw.kCVPixelBufferMetalCompatibilityKey,
+            ), .value = cf.Boolean.of(true).asType() },
+            cf.Dictionary.Pair{ .key = key(
+                raw.kCVPixelBufferCGBitmapContextCompatibilityKey,
+            ), .value = cf.Boolean.of(true).asType() },
         }) else try cf.Dictionary.initFixed(.{
-            cf.Dictionary.Pair{ .key = key(raw.kCVPixelBufferCGBitmapContextCompatibilityKey), .value = cf.Boolean.of(true).asType() },
+            cf.Dictionary.Pair{ .key = key(
+                raw.kCVPixelBufferCGBitmapContextCompatibilityKey,
+            ), .value = cf.Boolean.of(true).asType() },
         });
         defer attributes.deinit();
 
@@ -192,7 +204,8 @@ pub const Locked = struct {
     /// `.bgra` buffers locked for writing. Yours to `deinit`, before
     /// `unlock`.
     pub fn initContext(self: Locked) Error!cg.Context {
-        if (self.buffer.pixelFormat() != .bgra or self.options.read_only) return Error.IllegalArgument;
+        if (self.buffer.pixelFormat() != .bgra or self.options.read_only)
+            return Error.IllegalArgument;
         return cg.Context.initBitmap(.{
             .width = self.buffer.width(),
             .height = self.buffer.height(),
@@ -260,7 +273,9 @@ test "a pixel buffer over a surface shares its memory" {
 }
 
 test "a planar buffer is reached by plane" {
-    const buffer = try PixelBuffer.init(.{ .width = 16, .height = 8, .pixel_format = .ycbcr420_video });
+    const buffer = try PixelBuffer.init(
+        .{ .width = 16, .height = 8, .pixel_format = .ycbcr420_video },
+    );
     defer buffer.deinit();
     try std.testing.expect(buffer.isPlanar());
     try std.testing.expectEqual(@as(usize, 2), buffer.planeCount());

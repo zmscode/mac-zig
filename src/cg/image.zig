@@ -28,6 +28,10 @@
 //! `none_skip_last` -- notably **not** `.last` or `.first`, the
 //! non-premultiplied forms. `BitmapInfo.bgra8888` and `.rgba8888` are both
 //! supported; `.bgra8888` is the native order and the faster of the two.
+//!
+//! R5 exception: a function MAY have no assertion, because most of them only convert their
+//! arguments and call Apple's API. What comes back is outside data, so it MUST be handled as
+//! an error or a null, not asserted. A function with a contract of its own MUST assert it.
 
 const std = @import("std");
 const raw = @import("mac_raw");

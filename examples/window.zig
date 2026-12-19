@@ -5,9 +5,12 @@
 //!     zig build run-window
 //!     zig build run-window -- --snapshot window.png   # draw once, save, quit
 //!     zig build run-window -- --quit-after 2          # quit on a timer
-
-// P3 exception (this file): the view MAY allocate on its first draw, because the gradient it makes
-// belongs to the context it is drawn in. It MUST make it once and keep it.
+//!
+//! R3 exception: the view MAY allocate on its first draw, because the gradient it makes
+//! belongs to the context it is drawn in. It MUST make it once and keep it.
+//!
+//! R5 exception: an example MAY have no assertion, because it only shows the calls, and what
+//! they return is outside data. It MUST stop with an error when one fails.
 
 const std = @import("std");
 const mac = @import("mac");
@@ -43,7 +46,10 @@ const Canvas = objc.Subclass(.{ .name = "MacZigExampleCanvas", .superclass = app
         }
 
         for (self.dots[0..self.count], 0..) |dot, i| {
-            const t: cg.Float = @as(cg.Float, @floatFromInt(i + 1)) / @as(cg.Float, @floatFromInt(self.count));
+            const t: cg.Float = @as(cg.Float, @floatFromInt(i + 1)) / @as(
+                cg.Float,
+                @floatFromInt(self.count),
+            );
             ctx.setFillColor(cg.Rgba.hex(0x2ECC71).withAlpha(0.25 + 0.75 * t));
             ctx.fillEllipseInRect(.init(dot.x - 12, dot.y - 12, 24, 24));
         }
@@ -57,9 +63,12 @@ const Canvas = objc.Subclass(.{ .name = "MacZigExampleCanvas", .superclass = app
         const font = try cg.text.Font.initSystem(15);
         defer font.deinit();
         var buffer: [96]u8 = undefined;
-        const caption = try std.fmt.bufPrint(&buffer, "click anywhere  ·  esc closes  ·  {d} click{s}", .{
-            self.clicks, if (self.clicks == 1) "" else "s",
-        });
+        const plural = if (self.clicks == 1) "" else "s";
+        const caption = try std.fmt.bufPrint(
+            &buffer,
+            "click anywhere  ·  esc closes  ·  {d} click{s}",
+            .{ self.clicks, plural },
+        );
         ctx.setFillColor(.hex(0xECF0F1));
         try cg.text.draw(ctx, caption, font, .init(16, 16), null);
     }
@@ -127,7 +136,11 @@ const App = struct {
         window.setTitle(.literal("mac-zig"));
         window.setReleasedWhenClosed(false); // `self` releases it, after `run`
 
-        const canvas = Canvas.alloc().msgSend(Canvas, "initWithFrame:", .{cg.Rect.init(0, 0, 560, 360)});
+        const canvas = Canvas.alloc().msgSend(
+            Canvas,
+            "initWithFrame:",
+            .{cg.Rect.init(0, 0, 560, 360)},
+        );
         window.setContentView(viewOf(canvas));
         // False only if another view will not give it up, and there is none.
         _ = window.makeFirstResponder(viewOf(canvas).into(appkit.Responder));
@@ -180,7 +193,9 @@ fn saveSnapshot(view: appkit.View, path: []const u8) !void {
     const rep = view.bitmapImageRepForCachingDisplayInRect(bounds) orelse return error.Failed;
     view.cacheDisplayInRectToBitmapImageRep(bounds, rep);
     const image = rep.cgImage() orelse return error.Failed; // borrowed from the rep
-    if (!mac.features.imageio) return std.debug.print("built without -Dimageio: not writing {s}\n", .{path});
+    if (!mac.features.imageio) {
+        return std.debug.print("built without -Dimageio: not writing {s}\n", .{path});
+    }
     try cg.imageio.writeImage(image, path, .png, .{});
     print("wrote {s} ({d}x{d})\n", .{ path, image.width(), image.height() });
 }

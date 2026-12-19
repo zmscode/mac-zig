@@ -1,6 +1,9 @@
 //! Paths, strokes, clipping and shadows, written to a PNG.
 //!
 //!     zig build run-shapes
+//!
+//! R5 exception: an example MAY have no assertion, because it only shows the calls, and what
+//! they return is outside data. It MUST stop with an error when one fails.
 
 const std = @import("std");
 const mac = @import("mac");
@@ -23,7 +26,9 @@ pub fn main() !void {
     try drawBittenSquare(ctx);
     drawOverlap(ctx);
 
-    if (!mac.features.imageio) return std.debug.print("built without -Dimageio: not writing {s}\n", .{"shapes.png"});
+    if (!mac.features.imageio) {
+        return std.debug.print("built without -Dimageio: not writing {s}\n", .{"shapes.png"});
+    }
     try cg.imageio.writeContext(ctx, "shapes.png", .png, .{});
     std.debug.print("wrote shapes.png ({d}x{d})\n", .{ width, height });
 }

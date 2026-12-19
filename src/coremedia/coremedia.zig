@@ -14,6 +14,10 @@
 //!     ...
 //! }
 //! ```
+//!
+//! R5 exception: a function MAY have no assertion, because most of them only convert their
+//! arguments and call Apple's API. What comes back is outside data, so it MUST be handled as
+//! an error or a null, not asserted. A function with a contract of its own MUST assert it.
 
 const std = @import("std");
 const raw = @import("mac_raw");
@@ -35,7 +39,12 @@ pub const Time = extern struct {
     epoch: i64,
 
     pub const invalid: Time = .{ .value = 0, .timescale = 0, .flags = 0, .epoch = 0 };
-    pub const zero: Time = .{ .value = 0, .timescale = 1, .flags = raw.kCMTimeFlags_Valid, .epoch = 0 };
+    pub const zero: Time = .{
+        .value = 0,
+        .timescale = 1,
+        .flags = raw.kCMTimeFlags_Valid,
+        .epoch = 0,
+    };
 
     /// `value / timescale` seconds, exactly.
     pub fn init(value: i64, timescale: i32) Time {
@@ -48,11 +57,21 @@ pub const Time = extern struct {
     }
 
     pub fn fromRaw(value: raw.CMTime) Time {
-        return .{ .value = value.value, .timescale = value.timescale, .flags = value.flags, .epoch = value.epoch };
+        return .{
+            .value = value.value,
+            .timescale = value.timescale,
+            .flags = value.flags,
+            .epoch = value.epoch,
+        };
     }
 
     pub fn toRaw(self: Time) raw.CMTime {
-        return .{ .value = self.value, .timescale = self.timescale, .flags = self.flags, .epoch = self.epoch };
+        return .{
+            .value = self.value,
+            .timescale = self.timescale,
+            .flags = self.flags,
+            .epoch = self.epoch,
+        };
     }
 
     /// False for `invalid`, which is what a sample without that time
@@ -79,9 +98,15 @@ pub const SampleBuffer = struct {
     /// A sample holding one video frame, shown at `presentation` for
     /// `length`: what a capture source produces, for feeding to an
     /// encoder or a test. Yours.
-    pub fn initWithImageBuffer(buffer: corevideo.PixelBuffer, presentation: Time, length: Time) Error!SampleBuffer {
+    pub fn initWithImageBuffer(
+        buffer: corevideo.PixelBuffer,
+        presentation: Time,
+        length: Time,
+    ) Error!SampleBuffer {
         var format: raw.CMVideoFormatDescriptionRef = null;
-        if (raw.CMVideoFormatDescriptionCreateForImageBuffer(null, buffer.handle, &format) != 0) return Error.Failed;
+        if (raw.CMVideoFormatDescriptionCreateForImageBuffer(null, buffer.handle, &format) != 0) {
+            return Error.Failed;
+        }
         defer raw.CFRelease(format);
         const timing: raw.CMSampleTimingInfo = .{
             .duration = length.toRaw(),
@@ -89,7 +114,14 @@ pub const SampleBuffer = struct {
             .decodeTimeStamp = Time.invalid.toRaw(),
         };
         var out: raw.CMSampleBufferRef = null;
-        if (raw.CMSampleBufferCreateReadyWithImageBuffer(null, buffer.handle, format, &timing, &out) != 0) return Error.Failed;
+        const status = raw.CMSampleBufferCreateReadyWithImageBuffer(
+            null,
+            buffer.handle,
+            format,
+            &timing,
+            &out,
+        );
+        if (status != 0) return Error.Failed;
         return .{ .handle = out orelse return Error.Failed };
     }
 
@@ -145,7 +177,10 @@ pub const SampleBuffer = struct {
     /// Borrowed. This is where ScreenCaptureKit puts a frame's status,
     /// dirty rectangles and scale -- the `SCStreamFrameInfo` keys.
     pub fn sampleAttachment(self: SampleBuffer, key: raw.CFStringRef) ?cf.Type {
-        const array = raw.CMSampleBufferGetSampleAttachmentsArray(self.handle, 0) orelse return null;
+        const array = raw.CMSampleBufferGetSampleAttachmentsArray(
+            self.handle,
+            0,
+        ) orelse return null;
         if (raw.CFArrayGetCount(array) == 0) return null;
         const first = cf.Type.fromRaw(raw.CFArrayGetValueAtIndex(array, 0)) orelse return null;
         const attachments = first.as(cf.Dictionary) orelse return null;
@@ -171,5 +206,7 @@ test "a sample buffer around a pixel buffer" {
 
     const kept = sample.retain();
     kept.deinit();
-    try std.testing.expect(sample.sampleAttachment(raw.kCMSampleAttachmentKey_DisplayImmediately) == null);
+    try std.testing.expect(
+        sample.sampleAttachment(raw.kCMSampleAttachmentKey_DisplayImmediately) == null,
+    );
 }

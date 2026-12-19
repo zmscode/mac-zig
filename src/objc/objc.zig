@@ -1,4 +1,5 @@
-//! The [Objective-C runtime](https://developer.apple.com/documentation/objectivec/objective-c-runtime),
+//! The [Objective-C
+//! runtime](https://developer.apple.com/documentation/objectivec/objective-c-runtime),
 //! which is what reaches every Objective-C framework -- Foundation,
 //! AppKit, Metal, AVFoundation -- from Zig. Reached as `mac.objc`, under
 //! `-Dobjc`.
@@ -98,10 +99,13 @@ pub const disposeClassPair = class.disposeClassPair;
 /// which `?T` is not, so a slice of these is the C array itself.
 ///
 /// ```zig
-/// encoder.setFragmentTexturesWithRange(&.{ .of(albedo), .none, .of(normals) }, .{ .location = 0, .length = 3 });
+/// const textures = [_]objc.Nullable(metal.Texture){ .of(albedo), .none, .of(normals) };
+/// encoder.setFragmentTexturesWithRange(&textures, .{ .location = 0, .length = 3 });
 /// ```
 pub fn Nullable(comptime T: type) type {
-    if (!abi.isObject(T)) @compileError("objc.Nullable holds an object wrapper; found " ++ @typeName(T));
+    if (!abi.isObject(T)) {
+        @compileError("objc.Nullable holds an object wrapper; found " ++ @typeName(T));
+    }
     return extern struct {
         value: ?*anyopaque,
 

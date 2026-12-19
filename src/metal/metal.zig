@@ -29,6 +29,10 @@
 //!
 //! `appkit.MetalView` is a view backed by a `MetalLayer`, with a render
 //! loop at the display's refresh rate. See `examples/metal.zig`.
+//!
+//! R5 exception: a function MAY have no assertion, because most of them only convert their
+//! arguments and call Apple's API. What comes back is outside data, so it MUST be handled as
+//! an error or a null, not asserted. A function with a contract of its own MUST assert it.
 
 const std = @import("std");
 const objc = @import("../objc/objc.zig");
@@ -118,7 +122,11 @@ pub const copyAllDevices = generated.copyAllDevices;
 /// Compiles Metal Shading Language source. A compile error comes back as
 /// `error.Failed`, with the compiler's messages in `details` when given.
 /// Yours to `release`.
-pub fn newLibrary(device: Device, source: []const u8, details: ?*foundation.ErrorObject) Error!Library {
+pub fn newLibrary(
+    device: Device,
+    source: []const u8,
+    details: ?*foundation.ErrorObject,
+) Error!Library {
     const text = try foundation.String.init(source);
     defer text.deinit();
     var slot: error_object.Slot = .{};
@@ -140,7 +148,11 @@ pub fn newRenderPipelineState(
 }
 
 /// A compute pipeline for `kernel`. Yours to `release`.
-pub fn newComputePipelineState(device: Device, kernel: Function, details: ?*foundation.ErrorObject) Error!ComputePipelineState {
+pub fn newComputePipelineState(
+    device: Device,
+    kernel: Function,
+    details: ?*foundation.ErrorObject,
+) Error!ComputePipelineState {
     var slot: error_object.Slot = .{};
     const state = device.newComputePipelineStateWithFunctionError(kernel, &slot.id);
     try slot.finish(state != null, details);

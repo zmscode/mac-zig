@@ -3,6 +3,9 @@
 //! through the generated wrappers.
 //!
 //!     zig build run-objc
+//!
+//! R5 exception: an example MAY have no assertion, because it only shows the calls, and what
+//! they return is outside data. It MUST stop with an error when one fails.
 
 const std = @import("std");
 const mac = @import("mac");
@@ -26,7 +29,12 @@ const Tally = objc.Subclass(.{ .name = "MacZigExampleTally" }, struct {
 
     /// An override that calls `super`, and that Foundation calls.
     pub fn description(self: Tally) String {
-        const inherited = self.object.msgSendSuper(objc.getClass("NSObject").?, String, "description", .{});
+        const inherited = self.object.msgSendSuper(
+            objc.getClass("NSObject").?,
+            String,
+            "description",
+            .{},
+        );
         return inherited.appending(.literal(" (counted in Zig)"));
     }
 });
@@ -78,7 +86,10 @@ fn useOwnClass(words: foundation.Array(String)) void {
 
     var words_it = words.iterator();
     while (words_it.next()) |word| tally.msgSend(void, "count:", .{word});
-    print("\ntally saw {d} words, {d} characters\n", .{ tally.state().words, tally.state().characters });
+    print(
+        "\ntally saw {d} words, {d} characters\n",
+        .{ tally.state().words, tally.state().characters },
+    );
 
     // An array describes itself by asking each element -- our override.
     const boxed = foundation.Array(Tally).init(&.{tally});
@@ -89,7 +100,12 @@ fn useOwnClass(words: foundation.Array(String)) void {
 fn catchException(words: foundation.Array(String)) void {
     var caught: objc.Exception = undefined;
     // There is no item 99, so what it would return does not matter.
-    _ = words.object.tryMsgSend(objc.Object, "objectAtIndex:", .{@as(objc.UInteger, 99)}, &caught) catch {
+    _ = words.object.tryMsgSend(
+        objc.Object,
+        "objectAtIndex:",
+        .{@as(objc.UInteger, 99)},
+        &caught,
+    ) catch {
         defer caught.deinit();
         print("\nindexing past the end: {f}\n", .{caught});
     };
@@ -99,6 +115,9 @@ fn printScreens() void {
     print("\nscreens:\n", .{});
     var screens = appkit.Screen.screens().iterator();
     while (screens.next()) |screen| {
-        print("  {f}  {f} at {d}x\n", .{ screen.localizedName(), screen.frame(), screen.backingScaleFactor() });
+        print(
+            "  {f}  {f} at {d}x\n",
+            .{ screen.localizedName(), screen.frame(), screen.backingScaleFactor() },
+        );
     }
 }

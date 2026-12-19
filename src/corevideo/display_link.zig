@@ -7,6 +7,10 @@
 //! which `appkit.MetalView` uses). It still works, and it is the one that
 //! needs no view -- a headless renderer, an encoder pacing itself to a
 //! display, or macOS 13, where AppKit has none.
+//!
+//! R5 exception: a function MAY have no assertion, because most of them only convert their
+//! arguments and call Apple's API. What comes back is outside data, so it MUST be handled as
+//! an error or a null, not asserted. A function with a contract of its own MUST assert it.
 
 const std = @import("std");
 const raw = @import("mac_raw");
@@ -36,7 +40,10 @@ pub const TimeStamp = struct {
     /// not say.
     pub fn refreshPeriod(self: TimeStamp) ?f64 {
         if (self.raw.videoTimeScale == 0) return null;
-        return @as(f64, @floatFromInt(self.raw.videoRefreshPeriod)) / @as(f64, @floatFromInt(self.raw.videoTimeScale));
+        return @as(
+            f64,
+            @floatFromInt(self.raw.videoRefreshPeriod),
+        ) / @as(f64, @floatFromInt(self.raw.videoTimeScale));
     }
 };
 
@@ -88,7 +95,7 @@ pub const DisplayLink = struct {
     /// It runs on CoreVideo's thread, not the main thread: hand anything
     /// for AppKit to `dispatch.Queue.main()`. `context` is a pointer that
     /// must stay valid until the link is stopped.
-    // P8 exception: `context` MAY be `anytype`, because the caller's state can be any type.
+    // R8 exception: `context` MAY be `anytype`, because the caller's state can be any type.
     // It MUST be a pointer to one item, which `cast.checkPointer` checks.
     pub fn setCallback(
         self: DisplayLink,
@@ -112,7 +119,9 @@ pub const DisplayLink = struct {
                 return raw.kCVReturnSuccess;
             }
         };
-        try corevideo.check(raw.CVDisplayLinkSetOutputCallback(self.handle, Trampoline.call, cast.erase(context)));
+        try corevideo.check(
+            raw.CVDisplayLinkSetOutputCallback(self.handle, Trampoline.call, cast.erase(context)),
+        );
     }
 
     pub fn start(self: DisplayLink) Error!void {
@@ -133,7 +142,10 @@ pub const DisplayLink = struct {
     pub fn nominalRefreshPeriod(self: DisplayLink) ?f64 {
         const period = raw.CVDisplayLinkGetNominalOutputVideoRefreshPeriod(self.handle);
         if (period.flags & raw.kCVTimeIsIndefinite != 0 or period.timeScale == 0) return null;
-        return @as(f64, @floatFromInt(period.timeValue)) / @as(f64, @floatFromInt(period.timeScale));
+        return @as(
+            f64,
+            @floatFromInt(period.timeValue),
+        ) / @as(f64, @floatFromInt(period.timeScale));
     }
 
     /// Seconds per refresh, as measured while running; 0 until then.

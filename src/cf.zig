@@ -19,6 +19,10 @@
 //! and anything returned without one is borrowed. Where a borrowed value
 //! needs to outlive its owner, `retain` makes it yours and pairs with
 //! `deinit`.
+//!
+//! R5 exception: a function MAY have no assertion, because most of them only convert their
+//! arguments and call Apple's API. What comes back is outside data, so it MUST be handled as
+//! an error or a null, not asserted. A function with a contract of its own MUST assert it.
 
 const std = @import("std");
 const raw = @import("mac_raw");
@@ -77,7 +81,7 @@ pub const Type = extern struct {
     /// array gets narrowed, since those hold `CFTypeRef`.
     pub fn as(self: Type, comptime T: type) ?T {
         if (self.typeId() != T.typeId()) return null;
-        // P9 exception: this MAY cast the handle, because `CFTypeRef` has no static type. The
+        // R9 exception: this MAY cast the handle, because `CFTypeRef` has no static type. The
         // type ID MUST have been checked first, and `T.typeId` MUST be the ID of `T.handle`.
         return .{ .handle = @ptrCast(self.handle) };
     }
@@ -135,7 +139,7 @@ pub const String = struct {
     /// bytes and sometimes refuse, depending on how the string was made, so
     /// this always copies rather than exposing a borrowed slice that is
     /// only sometimes available.
-    // P3 exception: this MAY allocate outside setup, because the length is known only once the
+    // R3 exception: this MAY allocate outside setup, because the length is known only once the
     // string exists. It MUST use only the allocator it is given, and free on every failure.
     pub fn toOwnedSlice(self: String, allocator: std.mem.Allocator) CopyError![]u8 {
         const utf16_len = raw.CFStringGetLength(self.handle);
@@ -210,7 +214,7 @@ pub const MutableData = struct {
     handle: *raw.struct___CFData,
 
     /// `capacity` of 0 means unbounded.
-    // P2 exception: a `capacity` of 0 MAY grow without a limit, because an encoder's output size
+    // R2 exception: a `capacity` of 0 MAY grow without a limit, because an encoder's output size
     // is not known beforehand. Whoever passes 0 MUST write an amount they bounded themselves.
     pub fn init(capacity: usize) Error!MutableData {
         const created = raw.CFDataCreateMutable(default_allocator, @intCast(capacity));
@@ -341,7 +345,7 @@ pub const Array = struct {
     pub fn init(values: []const Type) Error!Array {
         const created = raw.CFArrayCreate(
             default_allocator,
-            // P9 exception: this MAY pass a slice of `Type` as C's array of `void *`, because
+            // R9 exception: this MAY pass a slice of `Type` as C's array of `void *`, because
             // the call takes no other type. `Type` MUST stay an `extern struct` of one pointer.
             @ptrCast(@constCast(values.ptr)),
             @intCast(values.len),
@@ -447,9 +451,9 @@ pub const Dictionary = struct {
     ///     .{ .key = quality_key, .value = quality.asType() },
     /// });
     /// ```
-    // P8 exception: this MAY reflect on `pairs`, because the arrays are on the stack and need a
-    // length known at compile time. It MUST read nothing but the number of fields.
     pub fn initFixed(pairs: anytype) Error!Dictionary {
+        // R8 exception: this MAY reflect on `pairs`, because the arrays are on the stack and need a
+        // length known at compile time. It MUST read nothing but the number of fields.
         const n = @typeInfo(@TypeOf(pairs)).@"struct".field_names.len;
         var keys: [n]?*const anyopaque = undefined;
         var values: [n]?*const anyopaque = undefined;
@@ -543,7 +547,7 @@ pub const Dictionary = struct {
     }
 
     /// A UTF-8 copy of a string entry found by a plain Zig string key.
-    // P3 exception: this MAY allocate outside setup, because the length is known only once the
+    // R3 exception: this MAY allocate outside setup, because the length is known only once the
     // string exists. It MUST use only the allocator it is given, and free on every failure.
     pub fn lookupString(
         self: Dictionary,
@@ -569,7 +573,7 @@ pub const Dictionary = struct {
     }
 
     /// A UTF-8 copy of a string entry, in memory the caller owns.
-    // P3 exception: this MAY allocate outside setup, because the length is known only once the
+    // R3 exception: this MAY allocate outside setup, because the length is known only once the
     // string exists. It MUST use only the allocator it is given, and free on every failure.
     pub fn getString(
         self: Dictionary,
@@ -629,14 +633,14 @@ test "a string survives a round trip through CoreFoundation" {
     try std.testing.expectEqual(@as(usize, 14), text.length());
 }
 
-fn copyTau(allocator: std.mem.Allocator) !void {
+fn testCopyTau(allocator: std.mem.Allocator) !void {
     const text = try String.init("τ, copied");
     defer text.deinit();
     allocator.free(try text.toOwnedSlice(allocator));
 }
 
 test "copying a string out leaks nothing when any allocation fails" {
-    try std.testing.checkAllAllocationFailures(std.testing.allocator, copyTau, .{});
+    try std.testing.checkAllAllocationFailures(std.testing.allocator, testCopyTau, .{});
 }
 
 test "an empty string copies to an empty slice" {

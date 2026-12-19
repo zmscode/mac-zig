@@ -53,6 +53,10 @@
 //! consume, not read: after any of them the current path is empty. Drawing
 //! the same shape twice means either building it twice or building a
 //! `Path` once and calling `addPath` before each draw.
+//!
+//! R5 exception: a function MAY have no assertion, because most of them only convert their
+//! arguments and call Apple's API. What comes back is outside data, so it MUST be handled as
+//! an error or a null, not asserted. A function with a contract of its own MUST assert it.
 
 const std = @import("std");
 const raw = @import("mac_raw");
@@ -282,6 +286,9 @@ pub const Context = struct {
         return .{ .handle = try errors.checkPtr(created) };
     }
 
+    // R3 exception: this MAY take an allocator outside setup, because it is part of `initPdfFile`
+    // and `initPdfData`, which copies out a result whose length only the system knows. It MUST free
+    // on every failure.
     fn pdfInfoDictionary(
         allocator: std.mem.Allocator,
         options: PdfOptions,
@@ -479,6 +486,7 @@ pub const Context = struct {
             raw.CGContextSetLineDash(self.handle, 0, null, 0);
             return;
         }
+        for (lengths) |length| std.debug.assert(length >= 0);
         raw.CGContextSetLineDash(self.handle, phase, lengths.ptr, lengths.len);
     }
 
@@ -493,6 +501,7 @@ pub const Context = struct {
     // -- shadows ---------------------------------------------------------
 
     pub fn setShadow(self: Context, shadow: Shadow) void {
+        std.debug.assert(shadow.blur >= 0);
         if (shadow.color) |c| {
             raw.CGContextSetShadowWithColor(
                 self.handle,
@@ -571,6 +580,7 @@ pub const Context = struct {
         end_angle: Float,
         clockwise: bool,
     ) void {
+        std.debug.assert(radius >= 0);
         raw.CGContextAddArc(
             self.handle,
             center.x,
@@ -669,7 +679,11 @@ pub const Context = struct {
     /// must have an even length. For a connected run, use `addLines`.
     pub fn strokeLineSegments(self: Context, points: []const Point) void {
         std.debug.assert(points.len % 2 == 0);
-        raw.CGContextStrokeLineSegments(self.handle, cast.cArray(raw.CGPoint, Point, points), points.len);
+        raw.CGContextStrokeLineSegments(
+            self.handle,
+            cast.cArray(raw.CGPoint, Point, points),
+            points.len,
+        );
     }
 
     /// Erases `area` to transparent, ignoring the fill colour and the blend
@@ -794,6 +808,8 @@ pub const Context = struct {
         end_radius: Float,
         options: GradientDrawingOptions,
     ) void {
+        std.debug.assert(start_radius >= 0);
+        std.debug.assert(end_radius >= 0);
         raw.CGContextDrawRadialGradient(
             self.handle,
             gradient.toRaw(),
@@ -1340,7 +1356,9 @@ test "clipToPath replaces the current path" {
 
 test "a supplied buffer has to hold every row, even when the size overflows" {
     var pixels: [64]u8 = undefined;
-    const ctx = try Context.initBitmap(.{ .width = 4, .height = 4, .bytes_per_row = 16, .pixels = &pixels });
+    const ctx = try Context.initBitmap(
+        .{ .width = 4, .height = 4, .bytes_per_row = 16, .pixels = &pixels },
+    );
     ctx.deinit();
     try std.testing.expectError(Error.RangeCheck, Context.initBitmap(
         .{ .width = 4, .height = 4, .bytes_per_row = 16, .pixels = pixels[0..63] },
@@ -1350,14 +1368,18 @@ test "a supplied buffer has to hold every row, even when the size overflows" {
     ));
 }
 
-fn writeTitledPdf(allocator: std.mem.Allocator) !void {
+fn testWriteTitledPdf(allocator: std.mem.Allocator) !void {
     const data = try cf.MutableData.init(0);
     defer data.deinit();
-    const ctx = try Context.initPdfData(allocator, data, .{ .title = "t", .author = "a", .creator = "c" });
+    const ctx = try Context.initPdfData(
+        allocator,
+        data,
+        .{ .title = "t", .author = "a", .creator = "c" },
+    );
     ctx.closePdf();
     ctx.deinit();
 }
 
 test "a PDF with metadata leaks nothing when any allocation fails" {
-    try std.testing.checkAllAllocationFailures(std.testing.allocator, writeTitledPdf, .{});
+    try std.testing.checkAllAllocationFailures(std.testing.allocator, testWriteTitledPdf, .{});
 }

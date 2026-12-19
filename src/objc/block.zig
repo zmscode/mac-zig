@@ -16,10 +16,9 @@
 //! `Block` makes one; `BlockRef` calls one that Objective-C handed over.
 //!
 //! [abi]: https://clang.llvm.org/docs/Block-ABI-Apple.html
-
-// P8 exception (this file): this module MAY reflect on types, because a block's layout is built from its
-// signature.
-// It MUST run at compile time, and reject a signature that has no C form.
+//!
+//! R8 exception: this module MAY reflect on types, because a block's layout is built from its
+//! signature. It MUST run at compile time, and reject a signature that has no C form.
 
 const std = @import("std");
 const builtin = @import("builtin");
@@ -57,7 +56,8 @@ const block_has_signature: c_int = 1 << 30;
 /// exact signature fits:
 ///
 /// ```zig
-/// commands.addCompletedHandler(done.ref());   // done: objc.Block(..., fn (metal.CommandBuffer) void)
+/// // done: objc.Block(..., fn (metal.CommandBuffer) void)
+/// commands.addCompletedHandler(done.ref());
 /// ```
 ///
 /// `init` makes a *stack* block: it lives exactly as long as the Zig
@@ -72,7 +72,7 @@ const block_has_signature: c_int = 1 << 30;
 /// the copy and released when the copy is freed -- as a C compiler does.
 /// A pointer captured to Zig memory is just a pointer: it had better
 /// outlive every copy of the block.
-// P4 exception: this function MAY be over 60 lines, because it returns a type and each of that
+// R4 exception: this function MAY be over 60 lines, because it returns a type and each of that
 // type's methods counts towards it. Every function inside it MUST be 60 lines or fewer.
 pub fn Block(comptime Captures_: type, comptime Signature_: type) type {
     const Args = paramsOf(Signature_);
@@ -97,12 +97,14 @@ pub fn Block(comptime Captures_: type, comptime Signature_: type) type {
 
         const Invoke = abi.CFn(invokeParams(*Self, Args), abi.Abi(Return));
 
-        // P9 exception: these MAY be stored function pointers, because the Block ABI fixes the
+        // R9 exception: these MAY be stored function pointers, because the Block ABI fixes the
         // layout and the runtime calls them. They MUST stay as the ABI declares them.
         const Descriptor = extern struct {
             reserved: c_ulong = 0,
             size: c_ulong,
+            // R9 exception: see above; the Block ABI puts the copy helper here.
             copy_helper: *const fn (dst: *Self, src: *const Self) callconv(.c) void,
+            // R9 exception: see above; the Block ABI puts the dispose helper here.
             dispose_helper: *const fn (block: *const Self) callconv(.c) void,
             signature: [*:0]const u8,
         };
@@ -126,9 +128,17 @@ pub fn Block(comptime Captures_: type, comptime Signature_: type) type {
         ///
         /// `*Captures` works as well, if the body changes them.
         pub fn init(captures_value: Captures, comptime body: anytype) Self {
+            // Where the Block ABI puts them on every 64-bit target.
+            comptime {
+                std.debug.assert(@offsetOf(Self, "isa") == 0);
+                std.debug.assert(@offsetOf(Self, "flags") == 8);
+                std.debug.assert(@offsetOf(Self, "invoke") == 16);
+                std.debug.assert(@offsetOf(Self, "descriptor") == 24);
+            }
             var self: Self = .{
-                // P9 exception: this MAY cast the class symbol's address, because the Block ABI calls
-                // that address the `isa`. It MUST stay `_NSConcreteStackBlock` until a copy is made.
+                // R9 exception: this MAY cast the class symbol's address, because the Block ABI
+                // calls that address the `isa`. It MUST stay `_NSConcreteStackBlock` until a copy
+                // is made.
                 .isa = @ptrCast(&raw._NSConcreteStackBlock),
                 .flags = block_flags,
                 .invoke = invokeFor(body),
@@ -143,10 +153,14 @@ pub fn Block(comptime Captures_: type, comptime Signature_: type) type {
         /// `fn (captures: *const Captures, args: Arguments) Return` -- which
         /// is what generic code can write when it does not know how many
         /// there are.
-        pub fn initTuple(captures_value: Captures, comptime body: fn (*const Captures, Arguments) Return) Self {
+        pub fn initTuple(
+            captures_value: Captures,
+            comptime body: fn (*const Captures, Arguments) Return,
+        ) Self {
             var self: Self = .{
-                // P9 exception: this MAY cast the class symbol's address, because the Block ABI calls
-                // that address the `isa`. It MUST stay `_NSConcreteStackBlock` until a copy is made.
+                // R9 exception: this MAY cast the class symbol's address, because the Block ABI
+                // calls that address the `isa`. It MUST stay `_NSConcreteStackBlock` until a copy
+                // is made.
                 .isa = @ptrCast(&raw._NSConcreteStackBlock),
                 .flags = block_flags,
                 .invoke = invokeTupleFor(body),
@@ -174,14 +188,14 @@ pub fn Block(comptime Captures_: type, comptime Signature_: type) type {
         /// This block, for a method that takes a `BlockRef` of its
         /// signature. A stack block is copied by the method if it keeps it.
         pub fn ref(self: *const Self) Ref {
-            // P9 exception: this MAY cast a block to `id`, because a block is an object. `isa` MUST
+            // R9 exception: this MAY cast a block to `id`, because a block is an object. `isa` MUST
             // be the first field of `Self`, as the Block ABI has it.
             return .{ .object = .{ .value = @ptrCast(@constCast(self)) } };
         }
 
         pub fn captures(self: *Self) *Captures {
-            // P9 exception: this MAY read the bytes as `Captures`, because an `extern struct` cannot
-            // hold an ordinary Zig one. `captured` MUST have its size and alignment.
+            // R9 exception: this MAY read the bytes as `Captures`, because an `extern struct`
+            // cannot hold an ordinary Zig one. `captured` MUST have its size and alignment.
             return @ptrCast(&self.captured);
         }
 
@@ -193,8 +207,8 @@ pub fn Block(comptime Captures_: type, comptime Signature_: type) type {
         /// A heap copy, which is yours to `release`. Copying a heap block
         /// only retains it.
         pub fn copy(self: *const Self) Error!*Self {
-            // P9 exception: this MAY cast what _Block_copy returns, because C has it as `void *`. The
-            // argument MUST be a `Self`, so that the copy is one too.
+            // R9 exception: this MAY cast what _Block_copy returns, because C has it as `void *`.
+            // The argument MUST be a `Self`, so that the copy is one too.
             return @ptrCast(@alignCast(raw._Block_copy(self) orelse return Error.Failed));
         }
 
@@ -233,6 +247,8 @@ pub fn Block(comptime Captures_: type, comptime Signature_: type) type {
         }
 
         fn disposeHelper(block: *const Self) callconv(.c) void {
+            // R9 exception: this MAY drop the const, because the runtime passes a block it is about
+            // to free, and nothing else reads it. Only the captures' counts MUST change.
             forEachObject(@constCast(block).captures(), Object.release);
         }
     };
@@ -266,7 +282,7 @@ pub fn BlockRef(comptime Signature_: type) type {
 
         const Invoke = abi.CFn(invokeParams(*anyopaque, Args), abi.Abi(Return));
 
-        // P9 exception: this MAY hold a function pointer, because the Block ABI puts the block's
+        // R9 exception: this MAY hold a function pointer, because the Block ABI puts the block's
         // code there. It MUST be called only through `callBlock`, with the block first.
         const Header = extern struct {
             isa: ?*anyopaque,
@@ -277,8 +293,10 @@ pub fn BlockRef(comptime Signature_: type) type {
 
         /// Calls the block.
         pub fn call(self: Self, args: @Tuple(Args)) Return {
-            // P9 exception: this MAY read an object as a block's header, because the Block ABI fixes
-            // how every block begins. `object` MUST be a block of this signature.
+            // Where the Block ABI puts it.
+            comptime std.debug.assert(@offsetOf(Header, "invoke") == 16);
+            // R9 exception: this MAY read an object as a block's header, because the Block ABI
+            // fixes how every block begins. `object` MUST be a block of this signature.
             const header: *const Header = @ptrCast(@alignCast(self.object.value));
             return callBlock(*anyopaque, self.object.value, header.invoke, Args, Return, args);
         }
@@ -299,10 +317,17 @@ pub fn BlockRef(comptime Signature_: type) type {
 fn paramsOf(comptime Signature: type) []const type {
     const info = switch (@typeInfo(Signature)) {
         .@"fn" => |f| f,
-        else => @compileError("a block's signature is a function type, like fn (objc.Object) void; found " ++ @typeName(Signature)),
+        else => @compileError(
+            "a block's signature is a function type, like fn (objc.Object) void; found " ++
+                @typeName(
+                    Signature,
+                ),
+        ),
     };
     var params: [info.param_types.len]type = undefined;
-    for (info.param_types, &params) |P, *slot| slot.* = P orelse @compileError("a block cannot take anytype");
+    for (info.param_types, &params) |P, *slot| slot.* = P orelse @compileError(
+        "a block cannot take anytype",
+    );
     const final = params;
     return &final;
 }

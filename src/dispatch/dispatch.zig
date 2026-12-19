@@ -17,18 +17,28 @@
 //! translator cannot read, so the handful of calls here are declared by
 //! hand -- every one of them the `_f` variant that takes a function pointer
 //! and a context pointer, which is what a Zig function is.
+//!
+//! R8 exception: the functions that send work MAY take `anytype`, because the caller's
+//! state can be any type. A context MUST be a pointer to one item, which `cast.checkPointer`
+//! checks.
+//!
+//! R5 exception: a function MAY have no assertion, because most of them only convert their
+//! arguments and call Apple's API. What comes back is outside data, so it MUST be handled as
+//! an error or a null, not asserted. A function with a contract of its own MUST assert it.
 
 const std = @import("std");
 const cast = @import("../cast.zig");
 
 // -- the C API --------------------------------------------------------------
 
+// R9 exception: this MAY be a function pointer, because libdispatch's `_f` calls take the work as
+// one. It MUST be passed only to them.
 const Work = *const fn (context: ?*anyopaque) callconv(.c) void;
 
-// P6 exception: this MAY be a mutable global, because libdispatch exports it; the main queue's
+// R6 exception: this MAY be a mutable global, because libdispatch exports it; the main queue's
 // handle is the address. This package MUST NOT read or write through it.
 extern var _dispatch_main_q: u8;
-// P6 exception: this MAY be a mutable global, because libdispatch exports it; the attribute's
+// R6 exception: this MAY be a mutable global, because libdispatch exports it; the attribute's
 // handle is the address. This package MUST NOT read or write through it.
 extern var _dispatch_queue_attr_concurrent: u8;
 extern fn dispatch_get_global_queue(identifier: isize, flags: usize) ?*anyopaque;
@@ -71,9 +81,6 @@ pub const Qos = enum(isize) {
     background = 0x09,
 };
 
-// P8 exception (this file): the functions that send work MAY take `anytype`, because the caller's
-// state can be any type. A context MUST be a pointer to one item, which `cast.checkPointer` checks.
-
 /// A queue of work, run in order (serial) or in parallel (concurrent) on
 /// threads the system manages.
 pub const Queue = struct {
@@ -100,7 +107,10 @@ pub const Queue = struct {
 
     /// A new queue that runs work in parallel. Yours to `deinit`.
     pub fn initConcurrent(label: [:0]const u8) Queue {
-        return .{ .handle = dispatch_queue_create(label.ptr, &_dispatch_queue_attr_concurrent).?, .owned = true };
+        return .{
+            .handle = dispatch_queue_create(label.ptr, &_dispatch_queue_attr_concurrent).?,
+            .owned = true,
+        };
     }
 
     pub fn deinit(self: Queue) void {
@@ -123,15 +133,25 @@ pub const Queue = struct {
     }
 
     /// Runs `f(context)` on this queue once `seconds` have passed.
-    pub fn after(self: Queue, seconds: f64, context: anytype, comptime f: fn (@TypeOf(context)) void) void {
-        dispatch_after_f(dispatch_time(time_now, nanoseconds(seconds)), self.handle, cast.erase(context), Trampoline(@TypeOf(context), f).run);
+    pub fn after(
+        self: Queue,
+        seconds: f64,
+        context: anytype,
+        comptime f: fn (@TypeOf(context)) void,
+    ) void {
+        dispatch_after_f(
+            dispatch_time(time_now, nanoseconds(seconds)),
+            self.handle,
+            cast.erase(context),
+            Trampoline(@TypeOf(context), f).run,
+        );
     }
 
     /// `async`, for work that outlives the caller: `value` is copied to
     /// memory from `allocator`, `f` gets a pointer to the copy, and the
     /// copy is freed after `f` returns. `allocator` must be usable from
     /// the queue's thread.
-    // P3 exception: this MAY allocate outside setup, because the work outlives its caller's stack.
+    // R3 exception: this MAY allocate outside setup, because the work outlives its caller's stack.
     // The copy MUST be freed by `Box.run`, once, on the queue.
     pub fn asyncOwned(
         self: Queue,
@@ -258,7 +278,11 @@ test "owned work frees its copy" {
     // on another thread, so a serial queue that is waited on stands in.
     const queue = Queue.initSerial("mac-zig.owned");
     defer queue.deinit();
-    try queue.asyncOwned(std.testing.allocator, Message{ .value = 42, .out = &out, .done = done }, Message.run);
+    try queue.asyncOwned(
+        std.testing.allocator,
+        Message{ .value = 42, .out = &out, .done = done },
+        Message.run,
+    );
     try std.testing.expect(done.wait(5));
     queue.sync(&out, struct {
         fn drain(_: *std.atomic.Value(u64)) void {}

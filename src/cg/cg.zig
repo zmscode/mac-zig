@@ -46,7 +46,7 @@
 //! visible: anything with a `deinit` is yours, and anything returned
 //! without one is borrowed from something that is.
 
-// P8 exception: the feature flags MAY choose what is compiled, because a dependent links only
+// R8 exception: the feature flags MAY choose what is compiled, because a dependent links only
 // the frameworks it asks for. Each flag MUST also be listed in README's "Build options".
 const build_options = @import("mac_build_options");
 

@@ -19,6 +19,10 @@
 //! `hasScreenCaptureAccess` answers the question directly, and
 //! `requestScreenCaptureAccess` prompts -- once, and once only, for the
 //! life of a process that has been refused.
+//!
+//! R5 exception: a function MAY have no assertion, because most of them only convert their
+//! arguments and call Apple's API. What comes back is outside data, so it MUST be handled as
+//! an error or a null, not asserted. A function with a contract of its own MUST assert it.
 
 const std = @import("std");
 const raw = @import("mac_raw");
@@ -142,7 +146,7 @@ pub fn requestScreenCaptureAccess() bool {
 ///
 /// `relative_to` is the window the above/below options are measured
 /// against, and is ignored otherwise -- pass 0.
-// P3 exception: this MAY allocate outside setup, because only the window server knows how many
+// R3 exception: this MAY allocate outside setup, because only the window server knows how many
 // windows there are. It MUST use only the allocator it is given, and free on every failure.
 pub fn list(
     allocator: std.mem.Allocator,
@@ -168,6 +172,8 @@ pub fn list(
     return .{ .windows = try windows.toOwnedSlice(allocator) };
 }
 
+// R3 exception: this MAY take an allocator outside setup, because it frees what `list` allocated,
+// with the allocator `list` was given. It MUST free nothing else.
 fn freeStrings(allocator: std.mem.Allocator, window: Window) void {
     if (window.owner_name) |name| allocator.free(name);
     if (window.title) |name| allocator.free(name);
@@ -186,6 +192,8 @@ fn intOrZero(comptime T: type, dictionary: cf.Dictionary, key: raw.CFStringRef) 
     return std.math.cast(T, value) orelse 0;
 }
 
+// R3 exception: this MAY take an allocator outside setup, because it is part of `list`, which
+// copies out a result whose length only the system knows. It MUST free on every failure.
 fn parse(allocator: std.mem.Allocator, dictionary: cf.Dictionary) CopyError!Window {
     var window: Window = .{
         .id = intOrZero(u32, dictionary, raw.kCGWindowNumber),
@@ -291,14 +299,18 @@ fn testWindow(id: i64) !cf.Dictionary {
     });
 }
 
-fn parseAndFree(allocator: std.mem.Allocator, dictionary: cf.Dictionary) !void {
+fn testParseAndFree(allocator: std.mem.Allocator, dictionary: cf.Dictionary) !void {
     freeStrings(allocator, try parse(allocator, dictionary));
 }
 
 test "parsing a window leaks nothing when any allocation fails" {
     const dictionary = try testWindow(7);
     defer dictionary.deinit();
-    try std.testing.checkAllAllocationFailures(std.testing.allocator, parseAndFree, .{dictionary});
+    try std.testing.checkAllAllocationFailures(
+        std.testing.allocator,
+        testParseAndFree,
+        .{dictionary},
+    );
 }
 
 test "a number that does not fit its field reads as 0 rather than crashing" {

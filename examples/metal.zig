@@ -4,15 +4,19 @@
 //!     zig build run-metal
 //!     zig build run-metal -- --snapshot metal.png   # one frame, offscreen, to a PNG
 //!     zig build run-metal -- --quit-after 2         # quit on a timer, report the frame rate
-
-// P3 exception (this file): this example MAY allocate as it runs, because it does one thing and exits.
-// It MUST free what it allocates, as a longer-lived program would have to.
+//!
+//! R3 exception: this example MAY allocate as it runs, because it does one thing and exits.
+//! It MUST free what it allocates, as a longer-lived program would have to.
+//!
+//! R5 exception: an example MAY have no assertion, because it only shows the calls, and what
+//! they return is outside data. It MUST stop with an error when one fails.
 
 const std = @import("std");
 const mac = @import("mac");
 const objc = mac.objc;
 const appkit = mac.appkit;
 const metal = mac.metal;
+const TextureDescriptor = metal.TextureDescriptor;
 const cg = mac.cg;
 
 const print = std.debug.print;
@@ -26,9 +30,12 @@ const shader =
     \\
     \\vertex Varyings vertex_main(uint id [[vertex_id]], constant Uniforms &u [[buffer(0)]]) {
     \\    const float2 corners[3] = { float2(0, 0.8), float2(-0.7, -0.5), float2(0.7, -0.5) };
-    \\    const float3 colors[3] = { float3(1, 0.3, 0.35), float3(0.2, 0.8, 0.45), float3(0.3, 0.55, 1) };
+    \\    const float3 colors[3] = {
+    \\        float3(1, 0.3, 0.35), float3(0.2, 0.8, 0.45), float3(0.3, 0.55, 1)
+    \\    };
     \\    float c = cos(u.angle), s = sin(u.angle);
-    \\    float2 p = float2(c * corners[id].x - s * corners[id].y, s * corners[id].x + c * corners[id].y);
+    \\    float2 p = float2(c * corners[id].x - s * corners[id].y,
+    \\                      s * corners[id].x + c * corners[id].y);
     \\    p.x /= u.aspect;
     \\    return { float4(p, 0, 1), float4(colors[id], 1) };
     \\}
@@ -91,7 +98,10 @@ const Renderer = struct {
 
     pub fn draw(self: *Renderer, frame: appkit.MetalView.Frame) void {
         const commands = frame.queue.commandBuffer().?;
-        self.encode(commands.renderCommandEncoderWithDescriptor(frame.renderPass(background)).?, frame.time);
+        self.encode(
+            commands.renderCommandEncoderWithDescriptor(frame.renderPass(background)).?,
+            frame.time,
+        );
         frame.present(commands);
         self.frames += 1;
     }
@@ -111,7 +121,11 @@ const App = struct {
 
     pub fn launched(self: *App) void {
         const rect: cg.Rect = .init(0, 0, 640, 480);
-        const view = appkit.MetalView.init(.{ .frame = rect, .pixel_format = pixel_format }, self.renderer, Renderer) catch {
+        const view = appkit.MetalView.init(
+            .{ .frame = rect, .pixel_format = pixel_format },
+            self.renderer,
+            Renderer,
+        ) catch {
             print("no Metal device\n", .{});
             appkit.app.stop();
             return;
@@ -147,17 +161,23 @@ const App = struct {
     }
 };
 
-/// One frame into an offscreen texture, read back, written as a PNG.
-fn snapshot(renderer: *Renderer, device: metal.Device, path: []const u8) !void {
-    const width = 640;
-    const height = 480;
-    renderer.aspect = @as(f32, width) / height;
-
-    const descriptor = metal.TextureDescriptor.texture2DDescriptorWithPixelFormatWidthHeightMipmapped(pixel_format, width, height, false);
+/// Draws one frame into a new texture, of `width` by `height`, and waits for it.
+/// Yours: `release` it.
+fn renderOffscreen(
+    renderer: *Renderer,
+    device: metal.Device,
+    width: usize,
+    height: usize,
+) metal.Texture {
+    const descriptor = TextureDescriptor.texture2DDescriptorWithPixelFormatWidthHeightMipmapped(
+        pixel_format,
+        width,
+        height,
+        false,
+    );
     descriptor.setUsage(.{ .render_target = true });
     descriptor.setStorageMode(.managed);
     const target = device.newTextureWithDescriptor(descriptor).?;
-    defer target.release();
 
     const pass = metal.RenderPassDescriptor.renderPassDescriptor();
     const color = pass.colorAttachments().objectAtIndexedSubscript(0);
@@ -175,6 +195,16 @@ fn snapshot(renderer: *Renderer, device: metal.Device, path: []const u8) !void {
     blit.endEncoding();
     commands.commit();
     commands.waitUntilCompleted();
+    return target;
+}
+
+/// One frame into an offscreen texture, read back, written as a PNG.
+fn snapshot(renderer: *Renderer, device: metal.Device, path: []const u8) !void {
+    const width = 640;
+    const height = 480;
+    renderer.aspect = @as(f32, width) / height;
+    const target = renderOffscreen(renderer, device, width, height);
+    defer target.release();
 
     const pixels = try std.heap.page_allocator.alloc(u8, width * height * 4);
     defer std.heap.page_allocator.free(pixels);
@@ -196,7 +226,9 @@ fn snapshot(renderer: *Renderer, device: metal.Device, path: []const u8) !void {
         .provider = provider,
     });
     defer image.deinit();
-    if (!mac.features.imageio) return std.debug.print("built without -Dimageio: not writing {s}\n", .{path});
+    if (!mac.features.imageio) {
+        return std.debug.print("built without -Dimageio: not writing {s}\n", .{path});
+    }
     try cg.imageio.writeImage(image, path, .png, .{});
     print("wrote {s} ({d}x{d}) on {f}\n", .{ path, width, height, device.name() });
 }

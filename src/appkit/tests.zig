@@ -1,8 +1,8 @@
 //! The generated AppKit wrappers, and the hand-written parts built on them:
 //! that all of it compiles, and that a sample does what AppKit documents.
-
-// P8 exception (this file): the tests of generated code MAY reflect on it, because naming each of its
-// thousands of declarations is not practical. That MUST NOT be used outside a test.
+//!
+//! R8 exception: the tests of generated code MAY reflect on it, because naming each of its
+//! thousands of declarations is not practical. That MUST NOT be used outside a test.
 
 const std = @import("std");
 const objc = @import("../objc/objc.zig");
@@ -19,7 +19,9 @@ test "every generated method compiles" {
     @setEvalBranchQuota(1_000_000);
     inline for (@typeInfo(generated).@"struct".decl_names) |name| {
         const T = @field(generated, name);
-        if (@TypeOf(T) == type and @typeInfo(T) == .@"struct" and (@hasDecl(T, "class_name") or @hasDecl(T, "protocol_name"))) {
+        if (@TypeOf(T) == type and @typeInfo(T) == .@"struct" and
+            (@hasDecl(T, "class_name") or @hasDecl(T, "protocol_name")))
+        {
             inline for (@typeInfo(T).@"struct".decl_names) |decl| {
                 const member = @field(T, decl);
                 const info = @typeInfo(@TypeOf(member));
@@ -40,9 +42,15 @@ test "option sets match the SDK's constants" {
     const mask: appkit.WindowStyleMask = .{ .titled = true, .closable = true, .resizable = true };
     // NSWindowStyleMaskTitled | Closable | Resizable
     try std.testing.expectEqual(@as(u64, 1 | 2 | 8), @backingInt(mask));
-    try std.testing.expectEqual(@as(u64, 1 << 15), @backingInt(appkit.WindowStyleMask{ .full_size_content_view = true }));
+    try std.testing.expectEqual(
+        @as(u64, 1 << 15),
+        @backingInt(appkit.WindowStyleMask{ .full_size_content_view = true }),
+    );
     try std.testing.expectEqual(@as(u64, 0), @backingInt(appkit.WindowStyleMask.borderless));
-    try std.testing.expectEqual(@as(objc.UInteger, 2), @backingInt(appkit.BackingStoreType.buffered));
+    try std.testing.expectEqual(
+        @as(objc.UInteger, 2),
+        @backingInt(appkit.BackingStoreType.buffered),
+    );
 }
 
 test "inherited methods need no conversion, and structs and cg types come through" {
@@ -76,7 +84,7 @@ test "inherited methods need no conversion, and structs and cg types come throug
 }
 
 test "inheritance is checked at compile time" {
-    // P9 exception: this test MAY make up a pointer, because it only compares it. It MUST NOT be
+    // R9 exception: this test MAY make up a pointer, because it only compares it. It MUST NOT be
     // sent a message.
     const window = appkit.Window.from(.{ .value = @ptrFromInt(0x1000) });
     try std.testing.expect(window.into(appkit.Responder).object.value == window.object.value);
@@ -261,6 +269,8 @@ test "mouse and key events reach a view through the window" {
 
     // Built by hand and handed to the window: no real input is involved,
     // so the user's own mouse and keyboard are left alone.
+    // R11 exception: this line MAY be longer than 100 columns, because the generated method's name
+    // is, and a name cannot be broken.
     const click = appkit.Event.mouseEventWithTypeLocationModifierFlagsTimestampWindowNumberContextEventNumberClickCountPressure(
         .left_mouse_down,
         .init(30, 40),
@@ -275,6 +285,8 @@ test "mouse and key events reach a view through the window" {
     window.sendEvent(click);
     try std.testing.expectEqual(cg.Point.init(30, 40), pad.state().last_click.?);
 
+    // R11 exception: this line MAY be longer than 100 columns, because the generated method's name
+    // is, and a name cannot be broken.
     const key = appkit.Event.keyEventWithTypeLocationModifierFlagsTimestampWindowNumberContextCharactersCharactersIgnoringModifiersIsARepeatKeyCode(
         .key_down,
         .zero,
@@ -293,14 +305,17 @@ test "mouse and key events reach a view through the window" {
 
 // -- Metal on screen -----------------------------------------------------
 
-// P8 exception: the feature flags MAY choose what is compiled, because a dependent links only
+// R8 exception: the feature flags MAY choose what is compiled, because a dependent links only
 // the frameworks it asks for. Each flag MUST also be listed in README's "Build options".
 const build_options = @import("mac_build_options");
 const raw = @import("mac_raw");
 
 /// `MetalView.Timing`, or its names alone in a build without Metal, whose
 /// tests are skipped.
-const Timing = if (build_options.metal) appkit.MetalView.Timing else enum { automatic, core_video, timer };
+const Timing = if (build_options.metal)
+    appkit.MetalView.Timing
+else
+    enum { automatic, core_video, timer };
 
 test "a MetalView draws frames from its display link" {
     try drawsFrames(.automatic);
@@ -328,8 +343,17 @@ test "a MetalView freed with a CoreVideo tick still on its way is left alone by 
     };
     var nothing: Nothing = .{};
     for (0..5) |_| {
-        const view = try appkit.MetalView.init(.{ .frame = .init(0, 0, 16, 16), .timing = .core_video }, &nothing, Nothing);
-        const window = appkit.Window.alloc().initWithContentRectStyleMaskBackingDefer(.init(0, 0, 16, 16), .borderless, .buffered, false);
+        const view = try appkit.MetalView.init(
+            .{ .frame = .init(0, 0, 16, 16), .timing = .core_video },
+            &nothing,
+            Nothing,
+        );
+        const window = appkit.Window.alloc().initWithContentRectStyleMaskBackingDefer(
+            .init(0, 0, 16, 16),
+            .borderless,
+            .buffered,
+            false,
+        );
         window.setReleasedWhenClosed(false);
         window.setContentView(view.asView());
         window.setAlphaValue(0);
@@ -347,6 +371,32 @@ test "a MetalView freed with a CoreVideo tick still on its way is left alone by 
     _ = raw.CFRunLoopRunInMode(raw.kCFRunLoopDefaultMode, 0.1, 0);
 }
 
+/// What `drawsFrames` saw: the frames drawn, their size, and whether time went forward.
+const FrameCounter = struct {
+    frames: u32 = 0,
+    last_size: cg.Size = .zero,
+    resizes: u32 = 0,
+    increasing_time: bool = true,
+    last_time: f64 = -1,
+
+    pub fn draw(self: *@This(), frame: appkit.MetalView.Frame) void {
+        self.frames += 1;
+        self.last_size = frame.size;
+        if (frame.time < self.last_time) self.increasing_time = false;
+        self.last_time = frame.time;
+        const commands = frame.queue.commandBuffer().?;
+        const encoder = commands.renderCommandEncoderWithDescriptor(
+            frame.renderPass(@import("../metal/metal.zig").clearColor(0, 1, 0, 1)),
+        ).?;
+        encoder.endEncoding();
+        frame.present(commands);
+    }
+
+    pub fn resized(self: *@This(), _: cg.Size) void {
+        self.resizes += 1;
+    }
+};
+
 fn drawsFrames(timing: Timing) !void {
     if (!build_options.metal) return error.SkipZigTest;
     const metal = @import("../metal/metal.zig");
@@ -356,35 +406,22 @@ fn drawsFrames(timing: Timing) !void {
     _ = appkit.Application.sharedApplication();
     if (metal.createSystemDefaultDevice()) |device| device.release() else return error.SkipZigTest;
 
-    const Counter = struct {
-        frames: u32 = 0,
-        last_size: cg.Size = .zero,
-        resizes: u32 = 0,
-        increasing_time: bool = true,
-        last_time: f64 = -1,
+    var counter: FrameCounter = .{};
 
-        pub fn draw(self: *@This(), frame: appkit.MetalView.Frame) void {
-            self.frames += 1;
-            self.last_size = frame.size;
-            if (frame.time < self.last_time) self.increasing_time = false;
-            self.last_time = frame.time;
-            const commands = frame.queue.commandBuffer().?;
-            const encoder = commands.renderCommandEncoderWithDescriptor(frame.renderPass(metal.clearColor(0, 1, 0, 1))).?;
-            encoder.endEncoding();
-            frame.present(commands);
-        }
-
-        pub fn resized(self: *@This(), _: cg.Size) void {
-            self.resizes += 1;
-        }
-    };
-    var counter: Counter = .{};
-
-    const view = try appkit.MetalView.init(.{ .frame = .init(0, 0, 64, 32), .timing = timing }, &counter, Counter);
+    const view = try appkit.MetalView.init(
+        .{ .frame = .init(0, 0, 64, 32), .timing = timing },
+        &counter,
+        FrameCounter,
+    );
     defer view.deinit();
     try std.testing.expect(counter.resizes >= 1);
 
-    const window = appkit.Window.alloc().initWithContentRectStyleMaskBackingDefer(.init(0, 0, 64, 32), .borderless, .buffered, false);
+    const window = appkit.Window.alloc().initWithContentRectStyleMaskBackingDefer(
+        .init(0, 0, 64, 32),
+        .borderless,
+        .buffered,
+        false,
+    );
     window.setReleasedWhenClosed(false);
     defer window.release();
     window.setContentView(view.asView());
@@ -406,16 +443,23 @@ fn drawsFrames(timing: Timing) !void {
 
 test "every generated constant and function compiles" {
     @setEvalBranchQuota(1_000_000);
+    var compiled: usize = 0;
     inline for (@typeInfo(generated).@"struct".decl_names) |name| {
         const member = @field(generated, name);
         const info = @typeInfo(@TypeOf(member));
-        if (info == .@"fn" and !info.@"fn".is_generic) std.mem.doNotOptimizeAway(&member);
+        if (info == .@"fn" and !info.@"fn".is_generic) {
+            std.mem.doNotOptimizeAway(&member);
+            compiled += 1;
+        }
     }
+    try std.testing.expect(compiled > 0);
 }
 
 test "AppKit's constants and functions, called" {
     const pool = objc.AutoreleasePool.init();
     defer pool.deinit();
     try std.testing.expect(appkit.all.appKitVersionNumber() > 2000);
-    try std.testing.expect(appkit.all.windowWillCloseNotification().eql(.literal("NSWindowWillCloseNotification")));
+    try std.testing.expect(
+        appkit.all.windowWillCloseNotification().eql(.literal("NSWindowWillCloseNotification")),
+    );
 }

@@ -36,6 +36,10 @@
 //! back empty or with an error, and a stream fails to start.
 //!
 //! Everything in the framework is in `all`, generated from the SDK.
+//!
+//! R5 exception: a function MAY have no assertion, because most of them only convert their
+//! arguments and call Apple's API. What comes back is outside data, so it MUST be handled as
+//! an error or a null, not asserted. A function with a contract of its own MUST assert it.
 
 const std = @import("std");
 const Io = std.Io;
@@ -101,7 +105,7 @@ pub const ContentOptions = struct {
 ///
 /// `allocator` holds the wait, and must be thread-safe; see
 /// `objc.Completion`.
-// P3 exception: this MAY allocate outside setup, because it waits for a completion handler whose
+// R3 exception: this MAY allocate outside setup, because it waits for a completion handler whose
 // state MUST outlive this call if the wait is canceled. `objc.Completion` MUST free it.
 pub fn shareableContent(
     allocator: std.mem.Allocator,
@@ -122,7 +126,7 @@ pub fn shareableContent(
 
 /// One still image of what `filter` selects, at the size and in the format
 /// `configuration` asks for. Yours to `deinit`. macOS 14 and later.
-// P3 exception: this MAY allocate outside setup, because it waits for a completion handler whose
+// R3 exception: this MAY allocate outside setup, because it waits for a completion handler whose
 // state MUST outlive this call if the wait is canceled. `objc.Completion` MUST free it.
 pub fn screenshot(
     allocator: std.mem.Allocator,
@@ -133,7 +137,11 @@ pub fn screenshot(
 ) AsyncError!cg.Image {
     var done = try objc.Completion(fn (?cg.Image, ?ErrorObject) void).init(allocator, io);
     defer done.deinit();
-    ScreenshotManager.captureImageWithFilterConfigurationCompletionHandler(filter, configuration, done.handler());
+    ScreenshotManager.captureImageWithFilterConfigurationCompletionHandler(
+        filter,
+        configuration,
+        done.handler(),
+    );
     const image = try foundation.valueOrError(try done.wait(), details);
     return image.retain();
 }
@@ -180,7 +188,7 @@ pub const Frame = struct {
     }
 
     fn cfKey(key: foundation.String) raw.CFStringRef {
-        // P9 exception: this MAY cast an NSString to a CFString, because Apple documents the two as
+        // R9 exception: this MAY cast an NSString to a CFString, because Apple documents the two as
         // toll-free bridged. `key` MUST be an NSString, which its type says.
         return @ptrCast(key.object.value);
     }
@@ -214,7 +222,7 @@ pub const Stream = struct {
     ///
     /// Handlers run on a serial queue of the stream's own, one at a time.
     /// Nothing is captured until `start`.
-    // P8 exception: `context` MAY be `anytype`, because the caller's state can be any type.
+    // R8 exception: `context` MAY be `anytype`, because the caller's state can be any type.
     // It MUST be a pointer to one item, which `cast.checkPointer` checks.
     pub fn init(
         filter: ContentFilter,
@@ -225,7 +233,9 @@ pub const Stream = struct {
     ) Error!Stream {
         const C = @TypeOf(context);
         comptime cast.checkPointer(C);
-        if (!@hasDecl(Handlers, "frame")) @compileError(@typeName(Handlers) ++ " needs a frame(context, Frame) function");
+        if (!@hasDecl(Handlers, "frame")) {
+            @compileError(@typeName(Handlers) ++ " needs a frame(context, Frame) function");
+        }
 
         const Erased = struct {
             fn frame(pointer: ?*anyopaque, f: Frame) void {
@@ -235,7 +245,9 @@ pub const Stream = struct {
                 if (@hasDecl(Handlers, "audio")) Handlers.audio(cast.restore(C, pointer), sample);
             }
             fn stopped(pointer: ?*anyopaque, failure: ErrorObject) void {
-                if (@hasDecl(Handlers, "stopped")) Handlers.stopped(cast.restore(C, pointer), failure);
+                if (@hasDecl(Handlers, "stopped")) {
+                    Handlers.stopped(cast.restore(C, pointer), failure);
+                }
             }
         };
 
@@ -257,21 +269,38 @@ pub const Stream = struct {
         );
         errdefer stream.release();
 
+        try addOutput(stream, receiver, queue, .screen, details);
+        if (@hasDecl(Handlers, "audio")) try addOutput(stream, receiver, queue, .audio, details);
+        return .{ .stream = stream, .receiver = receiver, .queue = queue };
+    }
+
+    /// Has `receiver` take the stream's samples of `kind`, on `queue`.
+    fn addOutput(
+        stream: generated.Stream,
+        receiver: Receiver,
+        queue: dispatch.Queue,
+        kind: generated.StreamOutputType,
+        details: ?*ErrorObject,
+    ) Error!void {
         const output = receiver.into(generated.StreamOutput);
         const queue_object: objc.Object = .{ .value = queue.handle };
         var slot: foundation.ErrorSlot = .{};
-        try slot.finish(stream.addStreamOutputTypeSampleHandlerQueueError(output, .screen, queue_object, &slot.id), details);
-        if (@hasDecl(Handlers, "audio")) {
-            try slot.finish(stream.addStreamOutputTypeSampleHandlerQueueError(output, .audio, queue_object, &slot.id), details);
-        }
-        return .{ .stream = stream, .receiver = receiver, .queue = queue };
+        try slot.finish(
+            stream.addStreamOutputTypeSampleHandlerQueueError(output, kind, queue_object, &slot.id),
+            details,
+        );
     }
 
     /// Starts capturing, and waits until capture has started. Fails --
     /// with the reason in `details` -- without Screen Recording permission.
-    // P3 exception: this MAY allocate outside setup, because it waits for a completion handler whose
-    // state MUST outlive this call if the wait is canceled. `objc.Completion` MUST free it.
-    pub fn start(self: Stream, allocator: std.mem.Allocator, io: Io, details: ?*ErrorObject) AsyncError!void {
+    // R3 exception: this MAY allocate outside setup, because it waits for a completion handler
+    // whose state MUST outlive this call if the wait is canceled. `objc.Completion` MUST free it.
+    pub fn start(
+        self: Stream,
+        allocator: std.mem.Allocator,
+        io: Io,
+        details: ?*ErrorObject,
+    ) AsyncError!void {
         var done = try objc.Completion(fn (?ErrorObject) void).init(allocator, io);
         defer done.deinit();
         self.stream.startCaptureWithCompletionHandler(done.handler());
@@ -279,9 +308,14 @@ pub const Stream = struct {
     }
 
     /// Stops capturing, and waits until it has stopped.
-    // P3 exception: this MAY allocate outside setup, because it waits for a completion handler whose
-    // state MUST outlive this call if the wait is canceled. `objc.Completion` MUST free it.
-    pub fn stop(self: Stream, allocator: std.mem.Allocator, io: Io, details: ?*ErrorObject) AsyncError!void {
+    // R3 exception: this MAY allocate outside setup, because it waits for a completion handler
+    // whose state MUST outlive this call if the wait is canceled. `objc.Completion` MUST free it.
+    pub fn stop(
+        self: Stream,
+        allocator: std.mem.Allocator,
+        io: Io,
+        details: ?*ErrorObject,
+    ) AsyncError!void {
         var done = try objc.Completion(fn (?ErrorObject) void).init(allocator, io);
         defer done.deinit();
         self.stream.stopCaptureWithCompletionHandler(done.handler());
@@ -289,9 +323,15 @@ pub const Stream = struct {
     }
 
     /// Captures `filter`'s content from now on, without stopping.
-    // P3 exception: this MAY allocate outside setup, because it waits for a completion handler whose
-    // state MUST outlive this call if the wait is canceled. `objc.Completion` MUST free it.
-    pub fn updateFilter(self: Stream, allocator: std.mem.Allocator, io: Io, filter: ContentFilter, details: ?*ErrorObject) AsyncError!void {
+    // R3 exception: this MAY allocate outside setup, because it waits for a completion handler
+    // whose state MUST outlive this call if the wait is canceled. `objc.Completion` MUST free it.
+    pub fn updateFilter(
+        self: Stream,
+        allocator: std.mem.Allocator,
+        io: Io,
+        filter: ContentFilter,
+        details: ?*ErrorObject,
+    ) AsyncError!void {
         var done = try objc.Completion(fn (?ErrorObject) void).init(allocator, io);
         defer done.deinit();
         self.stream.updateContentFilterCompletionHandler(filter, done.handler());
@@ -299,9 +339,15 @@ pub const Stream = struct {
     }
 
     /// Captures as `configuration` says from now on, without stopping.
-    // P3 exception: this MAY allocate outside setup, because it waits for a completion handler whose
-    // state MUST outlive this call if the wait is canceled. `objc.Completion` MUST free it.
-    pub fn updateConfiguration(self: Stream, allocator: std.mem.Allocator, io: Io, configuration: StreamConfiguration, details: ?*ErrorObject) AsyncError!void {
+    // R3 exception: this MAY allocate outside setup, because it waits for a completion handler
+    // whose state MUST outlive this call if the wait is canceled. `objc.Completion` MUST free it.
+    pub fn updateConfiguration(
+        self: Stream,
+        allocator: std.mem.Allocator,
+        io: Io,
+        configuration: StreamConfiguration,
+        details: ?*ErrorObject,
+    ) AsyncError!void {
         var done = try objc.Completion(fn (?ErrorObject) void).init(allocator, io);
         defer done.deinit();
         self.stream.updateConfigurationCompletionHandler(configuration, done.handler());
@@ -335,14 +381,17 @@ const Receiver = objc.Subclass(.{
     .protocols = .{ generated.StreamOutput, generated.StreamDelegate },
 }, struct {
     context: ?*anyopaque = null,
-    // P9 exception: this MAY be a stored function pointer, because it is the handler of one event,
-    // set once and called at one place. It MUST NOT grow into a table that code is dispatched through.
+    // R9 exception: this MAY be a stored function pointer, because it is the handler of one event,
+    // set once and called at one place. It MUST NOT grow into a table that code is dispatched
+    // through.
     frame: *const fn (?*anyopaque, Frame) void = noFrame,
-    // P9 exception: this MAY be a stored function pointer, because it is the handler of one event,
-    // set once and called at one place. It MUST NOT grow into a table that code is dispatched through.
+    // R9 exception: this MAY be a stored function pointer, because it is the handler of one event,
+    // set once and called at one place. It MUST NOT grow into a table that code is dispatched
+    // through.
     audio: *const fn (?*anyopaque, coremedia.SampleBuffer) void = noAudio,
-    // P9 exception: this MAY be a stored function pointer, because it is the handler of one event,
-    // set once and called at one place. It MUST NOT grow into a table that code is dispatched through.
+    // R9 exception: this MAY be a stored function pointer, because it is the handler of one event,
+    // set once and called at one place. It MUST NOT grow into a table that code is dispatched
+    // through.
     stopped: *const fn (?*anyopaque, ErrorObject) void = noStop,
     /// Set by `Stream.deinit`: SCStream may deliver a last sample after
     /// the Zig side has gone.
@@ -374,7 +423,11 @@ const Receiver = objc.Subclass(.{
         }
     }
 
-    pub fn @"stream:didStopWithError:"(self: *@This(), _: generated.Stream, failure: ErrorObject) void {
+    pub fn @"stream:didStopWithError:"(
+        self: *@This(),
+        _: generated.Stream,
+        failure: ErrorObject,
+    ) void {
         // SCStream does not say which thread this is. The handler is called on
         // the stream's queue, so that it is alone and `Stream.deinit` waits for it.
         const queue = self.queue orelse return;
@@ -389,7 +442,9 @@ const Receiver = objc.Subclass(.{
 
     fn reportStopped(self: *@This()) void {
         defer Receiver.fromState(self).release();
-        const failure: ErrorObject = .{ .object = .{ .value = self.failure.swap(null, .acq_rel).? } };
+        const failure: ErrorObject = .{
+            .object = .{ .value = self.failure.swap(null, .acq_rel).? },
+        };
         defer failure.object.release();
         if (!self.detached.load(.acquire)) self.stopped(self.context, failure);
     }
@@ -403,8 +458,20 @@ test "the generated wrappers and the receiver class compile and register" {
     std.testing.refAllDecls(generated);
     const receiver = Receiver.new();
     defer receiver.release();
-    try std.testing.expect(receiver.object.msgSend(bool, "respondsToSelector:", .{objc.sel("stream:didOutputSampleBuffer:ofType:")}));
-    try std.testing.expect(receiver.object.msgSend(bool, "conformsToProtocol:", .{objc.getProtocol("SCStreamOutput").?}));
+    try std.testing.expect(
+        receiver.object.msgSend(
+            bool,
+            "respondsToSelector:",
+            .{objc.sel("stream:didOutputSampleBuffer:ofType:")},
+        ),
+    );
+    try std.testing.expect(
+        receiver.object.msgSend(
+            bool,
+            "conformsToProtocol:",
+            .{objc.getProtocol("SCStreamOutput").?},
+        ),
+    );
 }
 
 test "a stop is reported on the stream's queue, and not once it is detached" {
@@ -425,7 +492,9 @@ test "a stop is reported on the stream's queue, and not once it is detached" {
     receiver.state().stopped = Count.stopped;
     receiver.state().queue = queue;
 
-    const failure = objc.getClass("NSError").?.msgSend(ErrorObject, "errorWithDomain:code:userInfo:", .{
+    const failure = objc.getClass(
+        "NSError",
+    ).?.msgSend(ErrorObject, "errorWithDomain:code:userInfo:", .{
         foundation.String.literal("test"), @as(objc.Integer, 1), @as(?objc.Object, null),
     });
     // Only passed along, so any object does for the stream.
@@ -457,8 +526,9 @@ test "listing content and capturing a frame, given permission" {
     const pool = objc.AutoreleasePool.init();
     defer pool.deinit();
     // Thread-safe, as a completion's allocator has to be.
-    // P3 exception: this test MAY use a global allocator, because the handler may free the state on its own
-    // thread, which `std.testing.allocator` does not allow. The test MUST free what it allocates.
+    // R3 exception: this test MAY use a global allocator, because the handler may free the state on
+    // its own thread, which `std.testing.allocator` does not allow. The test MUST free what it
+    // allocates.
     const gpa = std.heap.smp_allocator;
     const io = std.testing.io;
 
@@ -491,7 +561,10 @@ test "listing content and capturing a frame, given permission" {
     const stream = try Stream.init(filter, config, &recorder, Recorder, null);
     defer stream.deinit();
     try stream.start(gpa, io, null);
-    try recorder.got_one.waitTimeout(io, .{ .duration = .{ .raw = .fromSeconds(5), .clock = .awake } });
+    try recorder.got_one.waitTimeout(
+        io,
+        .{ .duration = .{ .raw = .fromSeconds(5), .clock = .awake } },
+    );
     try stream.stop(gpa, io, null);
 
     try std.testing.expect(recorder.frames.load(.acquire) >= 1);

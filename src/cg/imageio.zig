@@ -15,6 +15,10 @@
 //! The formats are named rather than spelled as the uniform type
 //! identifier strings ImageIO actually takes, so a typo is a compile error
 //! instead of a null destination.
+//!
+//! R5 exception: a function MAY have no assertion, because most of them only convert their
+//! arguments and call Apple's API. What comes back is outside data, so it MUST be handled as
+//! an error or a null, not asserted. A function with a contract of its own MUST assert it.
 
 const std = @import("std");
 const raw = @import("mac_raw");

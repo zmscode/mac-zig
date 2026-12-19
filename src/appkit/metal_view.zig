@@ -45,7 +45,7 @@ const metal = @import("../metal/metal.zig");
 const errors = @import("../errors.zig");
 const generated = @import("generated.zig");
 const dispatch = @import("../dispatch/dispatch.zig");
-// P8 exception: the feature flags MAY choose what is compiled, because a dependent links only
+// R8 exception: the feature flags MAY choose what is compiled, because a dependent links only
 // the frameworks it asks for. Each flag MUST also be listed in README's "Build options".
 const has_corevideo = @import("mac_build_options").corevideo;
 const corevideo = if (has_corevideo) @import("../corevideo/corevideo.zig") else struct {};
@@ -122,24 +122,30 @@ pub const MetalView = struct {
     /// `Handlers.resized(context, pixels)` -- if there is one -- when its
     /// drawable changes size. `context` is a pointer that must outlive the
     /// view. Yours to `deinit`.
-    // P8 exception: `context` MAY be `anytype`, because the caller's state can be any type.
+    // R8 exception: `context` MAY be `anytype`, because the caller's state can be any type.
     // It MUST be a pointer to one item, which `cast.checkPointer` checks.
     pub fn init(options: Options, context: anytype, comptime Handlers: type) Error!MetalView {
         const C = @TypeOf(context);
         comptime cast.checkPointer(C);
-        if (!@hasDecl(Handlers, "draw")) @compileError(@typeName(Handlers) ++ " needs a draw(context, Frame) function");
+        if (!@hasDecl(Handlers, "draw")) {
+            @compileError(@typeName(Handlers) ++ " needs a draw(context, Frame) function");
+        }
 
         const Erased = struct {
             fn draw(pointer: ?*anyopaque, frame: Frame) void {
                 Handlers.draw(cast.restore(C, pointer), frame);
             }
             fn resized(pointer: ?*anyopaque, pixels: cg.Size) void {
-                if (@hasDecl(Handlers, "resized")) Handlers.resized(cast.restore(C, pointer), pixels);
+                if (@hasDecl(Handlers, "resized")) {
+                    Handlers.resized(cast.restore(C, pointer), pixels);
+                }
             }
         };
 
-        const gpu = if (options.device) |given| given.retain() else metal.createSystemDefaultDevice() orelse
-            return Error.Failed;
+        const gpu = if (options.device) |given|
+            given.retain()
+        else
+            metal.createSystemDefaultDevice() orelse return Error.Failed;
         errdefer gpu.release();
         const queue = gpu.newCommandQueue() orelse return Error.Failed;
         errdefer queue.release();
@@ -194,13 +200,18 @@ pub const MetalView = struct {
     }
 };
 
-const Instance = objc.Subclass(.{ .name = "MacZigMetalView", .superclass = generated.View }, struct {
+const Instance = objc.Subclass(.{
+    .name = "MacZigMetalView",
+    .superclass = generated.View,
+}, struct {
     context: ?*anyopaque = null,
-    // P9 exception: this MAY be a stored function pointer, because it is the handler of one event,
-    // set once and called at one place. It MUST NOT grow into a table that code is dispatched through.
+    // R9 exception: this MAY be a stored function pointer, because it is the handler of one event,
+    // set once and called at one place. It MUST NOT grow into a table that code is dispatched
+    // through.
     draw: *const fn (?*anyopaque, MetalView.Frame) void = noDraw,
-    // P9 exception: this MAY be a stored function pointer, because it is the handler of one event,
-    // set once and called at one place. It MUST NOT grow into a table that code is dispatched through.
+    // R9 exception: this MAY be a stored function pointer, because it is the handler of one event,
+    // set once and called at one place. It MUST NOT grow into a table that code is dispatched
+    // through.
     resized: *const fn (?*anyopaque, cg.Size) void = noResize,
     device: ?metal.Device = null,
     queue: ?metal.CommandQueue = null,
@@ -276,7 +287,9 @@ const Instance = objc.Subclass(.{ .name = "MacZigMetalView", .superclass = gener
         const modes = foundation.all.runLoopCommonModes();
 
         const has_view_link = instance.object.respondsTo("displayLinkWithTarget:selector:");
-        if (has_corevideo and (self.timing == .core_video or (self.timing == .automatic and !has_view_link))) {
+        if (has_corevideo and (self.timing == .core_video or (self.timing == .automatic and
+            !has_view_link)))
+        {
             if (Forwarder.start(instance)) |forwarder| {
                 self.forwarder = forwarder;
                 return;
@@ -286,12 +299,21 @@ const Instance = objc.Subclass(.{ .name = "MacZigMetalView", .superclass = gener
         if (self.timing == .automatic and has_view_link) {
             // macOS 14: timed to whichever display the view is on.
             const view = instance.into(generated.View);
-            const link = metal.DisplayLink.from(view.displayLinkWithTargetSelector(instance.object, objc.Sel.cached("step:")));
+            const link = metal.DisplayLink.from(
+                view.displayLinkWithTargetSelector(instance.object, objc.Sel.cached("step:")),
+            );
             link.addToRunLoopForMode(main_loop, modes);
             self.ticker = link.object.retain();
         } else {
-            const timer = objc.getClass("NSTimer").?.msgSend(objc.Object, "timerWithTimeInterval:target:selector:userInfo:repeats:", .{
-                @as(f64, 1.0 / 60.0), instance.object, objc.Sel.cached("step:"), @as(?objc.Object, null), true,
+            const timer = objc.getClass(
+                "NSTimer",
+            ).?.msgSend(objc.Object, "timerWithTimeInterval:target:selector:userInfo:repeats:", .{
+                @as(f64, 1.0 / 60.0), instance.object, objc.Sel.cached("step:"),
+                @as(
+                    ?objc.Object,
+                    null,
+                ),
+                true,
             });
             main_loop.msgSend(void, "addTimer:forMode:", .{ timer, modes });
             self.ticker = timer.retain();
@@ -335,9 +357,9 @@ const Instance = objc.Subclass(.{ .name = "MacZigMetalView", .superclass = gener
         /// A tick is on its way to the main thread; further ones are dropped.
         pending: std.atomic.Value(bool) = .init(false),
 
-        // P3 exception: this MAY use a global allocator after setup, because AppKit decides when the
-        // view enters a window and has none to pass. Each `start` MUST be freed once, by `stop` or
-        // by `deliver`.
+        // R3 exception: this MAY use a global allocator after setup, because AppKit decides when
+        // the view enters a window and has none to pass. Each `start` MUST be freed once, by `stop`
+        // or by `deliver`.
         const allocator = std.heap.smp_allocator;
 
         fn start(instance: Instance) ?*Forwarder {

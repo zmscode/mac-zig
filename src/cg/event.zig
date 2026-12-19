@@ -22,6 +22,10 @@
 //! Event locations are in the global display space: origin at the main
 //! display's top left, y **downwards**. This is the display coordinate
 //! system from `cg.display`, not a context's.
+//!
+//! R5 exception: a function MAY have no assertion, because most of them only convert their
+//! arguments and call Apple's API. What comes back is outside data, so it MUST be handled as
+//! an error or a null, not asserted. A function with a contract of its own MUST assert it.
 
 const std = @import("std");
 const raw = @import("mac_raw");
@@ -458,7 +462,7 @@ pub const Tap = struct {
     ///
     /// Returns `error.Failed` when the permission is missing, which is the
     /// one part of this module that does report a failure.
-    // P8 exception: `context` MAY be `anytype`, because the caller's state can be any type.
+    // R8 exception: `context` MAY be `anytype`, because the caller's state can be any type.
     // It MUST be a pointer to one item, which `cast.checkPointer` checks.
     pub fn init(
         options: Options,

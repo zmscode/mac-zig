@@ -33,10 +33,9 @@
 //!
 //! The handler must be one that is called once. Most completion handlers
 //! are; a progress or enumeration block is not.
-
-// P8 exception (this file): this module MAY reflect on types, because a handler's arguments depend on its
-// signature.
-// It MUST run at compile time, and reject a signature that returns something.
+//!
+//! R8 exception: this module MAY reflect on types, because a handler's arguments depend on its
+//! signature. It MUST run at compile time, and reject a signature that returns something.
 
 const std = @import("std");
 const raw = @import("mac_raw");
@@ -48,11 +47,13 @@ const Object = @import("object.zig").Object;
 
 /// A completion handler of the signature `Signature`, and the wait for it.
 /// See the top of this file.
-// P4 exception: this function MAY be over 60 lines, because it returns a type and each of that
+// R4 exception: this function MAY be over 60 lines, because it returns a type and each of that
 // type's methods counts towards it. Every function inside it MUST be 60 lines or fewer.
 pub fn Completion(comptime Signature_: type) type {
     const info = @typeInfo(Signature_).@"fn";
-    if (info.return_type.? != void) @compileError("a completion handler returns void; found " ++ @typeName(Signature_));
+    if (info.return_type.? != void) {
+        @compileError("a completion handler returns void; found " ++ @typeName(Signature_));
+    }
     const Args = blk: {
         var list: [info.param_types.len]type = undefined;
         for (info.param_types, &list) |P, *slot| slot.* = P.?;
@@ -174,12 +175,12 @@ pub fn Completion(comptime Signature_: type) type {
 ///
 /// Calls itself at most once, for an optional's child, which is checked not
 /// to be optional; the depth is settled at compile time.
-// P1 exception: this MAY call itself once, because an optional handle is retained as the handle is. The
-// child MUST be an object or a handle, which is checked, and neither is an optional.
+// R1 exception: this MAY call itself once, because an optional handle is retained as the handle is.
+// The child MUST be an object or a handle, which is checked, and neither is an optional.
 fn retainedPointer(comptime T: type, value: T) ?*const anyopaque {
     if (comptime abi.isObject(T)) return abi.unwrap(value).value;
     if (comptime abi.handleField(T)) |field| {
-        // P9 exception: this MAY forget the handle's type, because CFRetain takes any. `field` MUST
+        // R9 exception: this MAY forget the handle's type, because CFRetain takes any. `field` MUST
         // come from `handleField`, and the handle MUST be a CoreFoundation type.
         return @ptrCast(@field(value, field));
     }
@@ -210,8 +211,9 @@ test "a completion waited on, with the handler run from another thread" {
     const dispatch = @import("../dispatch/dispatch.zig");
     const io = std.testing.io;
 
-    // P3 exception: this test MAY use a global allocator, because the handler may free the state on its own
-    // thread, which `std.testing.allocator` does not allow. The test MUST free what it allocates.
+    // R3 exception: this test MAY use a global allocator, because the handler may free the state on
+    // its own thread, which `std.testing.allocator` does not allow. The test MUST free what it
+    // allocates.
     var done = try Completion(fn (i64, bool) void).init(std.heap.smp_allocator, io);
     defer done.deinit();
 
@@ -239,16 +241,22 @@ test "giving up before the handler runs leaves it safe to run later" {
     defer finished.deinit();
 
     {
-        // P3 exception: this test MAY use a global allocator, because the handler may free the state on its own
-        // thread, which `std.testing.allocator` does not allow. The test MUST free what it allocates.
+        // R3 exception: this test MAY use a global allocator, because the handler may free the
+        // state on its own thread, which `std.testing.allocator` does not allow. The test MUST free
+        // what it allocates.
         var done = try Completion(fn () void).init(std.heap.smp_allocator, io);
         defer done.deinit(); // before the handler runs: the handler frees the state
 
         const Late = struct { handler: *anyopaque, finished: *dispatch.Semaphore };
-        var late: Late = .{ .handler = (try done.handler().copy()).object.value, .finished = &finished };
+        var late: Late = .{
+            .handler = (try done.handler().copy()).object.value,
+            .finished = &finished,
+        };
         dispatch.Queue.global(.default).after(0.1, &late, struct {
             fn later(context: *Late) void {
-                const kept: block.BlockRef(fn () void) = .{ .object = .{ .value = context.handler } };
+                const kept: block.BlockRef(fn () void) = .{
+                    .object = .{ .value = context.handler },
+                };
                 kept.call(.{});
                 kept.release();
                 context.finished.signal();
@@ -265,8 +273,9 @@ test "giving up before the handler runs leaves it safe to run later" {
 }
 
 test "a completion never handed out frees on deinit" {
-    // P3 exception: this test MAY use a global allocator, because the handler may free the state on its own
-    // thread, which `std.testing.allocator` does not allow. The test MUST free what it allocates.
+    // R3 exception: this test MAY use a global allocator, because the handler may free the state on
+    // its own thread, which `std.testing.allocator` does not allow. The test MUST free what it
+    // allocates.
     var done = try Completion(fn (Object) void).init(std.heap.smp_allocator, std.testing.io);
     done.deinit();
 }

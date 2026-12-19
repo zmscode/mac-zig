@@ -11,6 +11,10 @@
 //! display's top left is the origin and y grows **downwards** -- the
 //! opposite of a drawing context. A second monitor placed to the left has a
 //! negative x.
+//!
+//! R5 exception: a function MAY have no assertion, because most of them only convert their
+//! arguments and call Apple's API. What comes back is outside data, so it MUST be handled as
+//! an error or a null, not asserted. A function with a contract of its own MUST assert it.
 
 const std = @import("std");
 const raw = @import("mac_raw");
@@ -347,7 +351,7 @@ pub const ModeList = struct {
     pub fn at(self: ModeList, index: usize) ?Mode {
         if (index >= self.count()) return null;
         const value = raw.CFArrayGetValueAtIndex(self.handle, @intCast(index)) orelse return null;
-        // P9 exception: this MAY cast an array's item, because a CFArray has no static type.
+        // R9 exception: this MAY cast an array's item, because a CFArray has no static type.
         // `handle` MUST come from CGDisplayCopyAllDisplayModes, whose items are CGDisplayMode.
         return .{ .handle = @ptrCast(@constCast(value)) };
     }

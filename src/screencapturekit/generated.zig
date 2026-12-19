@@ -1,12 +1,23 @@
 //! ScreenCaptureKit wrappers generated from the macOS SDK by `zig build generate`,
 //! from the manifest in `tools/objc_gen/screencapturekit.zig`. Do not edit: add to the
 //! manifest and regenerate, or write a hand-made wrapper beside this file.
-
-// P8 exception (this file): this file MAY be generated, because the SDK declares more methods than can be
-// kept right by hand. It MUST be changed only by changing the generator or its manifest.
-
-// P9 exception (this file): a parameter MAY be a many-item pointer, because that is what the C function
-// takes. A caller MUST pass one with at least as many items as the count beside it.
+//!
+//! R8 exception: this file MAY be generated, because the SDK declares more methods than
+//! can be kept right by hand. It MUST be changed only by changing the generator or its
+//! manifest.
+//!
+//! R9 exception: a parameter MAY be a many-item pointer or a C function pointer, and a C
+//! function MAY be reached through the pointer `@extern` gives, because that is what the C
+//! API takes. A caller MUST pass an array with at least as many items as the count beside
+//! it.
+//!
+//! R5 exception: a function MAY have no assertion, because each one only converts its
+//! arguments and hands them to the Objective-C runtime or a C function. What it could check
+//! comes from foreign code, which errors, not assertions, deal with.
+//!
+//! R11 exception: a line MAY be longer than 100 columns, because some selectors and the
+//! method names made from them are longer than that, and neither can be broken. The
+//! generator MUST break every other line that is too long.
 
 const objc = @import("../objc/objc.zig");
 const foundation = @import("../foundation/foundation.zig");
@@ -188,14 +199,17 @@ pub const ShareableContent = extern struct {
         return class().msgSend(Self, "new", .{});
     }
 
-    /// An object that came from elsewhere, taken to be a `SCShareableContent`.
+    /// An object that came from elsewhere, taken to be a
+    /// `SCShareableContent`.
     pub fn from(object: objc.Object) Self {
         return .{ .object = object };
     }
 
     /// This object as a superclass's wrapper, or `objc.Object`.
     pub fn into(self: Self, comptime T: type) T {
-        if (!comptime inherits(Self, T)) @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        if (!comptime inherits(Self, T)) {
+            @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        }
         return objc.abi.wrap(T, self.object);
     }
 
@@ -212,28 +226,67 @@ pub const ShareableContent = extern struct {
     }
 
     /// `+[SCShareableContent getShareableContentWithCompletionHandler:]`
-    pub fn getShareableContentWithCompletionHandler(completion_handler: objc.BlockRef(fn (?ShareableContent, ?foundation.ErrorObject) void)) void {
-        return class().msgSend(void, "getShareableContentWithCompletionHandler:", .{completion_handler});
+    pub fn getShareableContentWithCompletionHandler(
+        completion_handler: objc.BlockRef(fn (?ShareableContent, ?foundation.ErrorObject) void),
+    ) void {
+        return class().msgSend(
+            void,
+            "getShareableContentWithCompletionHandler:",
+            .{completion_handler},
+        );
     }
 
     /// `+[SCShareableContent getCurrentProcessShareableContentWithCompletionHandler:]`
-    pub fn getCurrentProcessShareableContentWithCompletionHandler(completion_handler: objc.BlockRef(fn (?ShareableContent, ?foundation.ErrorObject) void)) void {
-        return class().msgSend(void, "getCurrentProcessShareableContentWithCompletionHandler:", .{completion_handler});
+    pub fn getCurrentProcessShareableContentWithCompletionHandler(
+        completion_handler: objc.BlockRef(fn (?ShareableContent, ?foundation.ErrorObject) void),
+    ) void {
+        return class().msgSend(
+            void,
+            "getCurrentProcessShareableContentWithCompletionHandler:",
+            .{completion_handler},
+        );
     }
 
-    /// `+[SCShareableContent getShareableContentExcludingDesktopWindows:onScreenWindowsOnly:completionHandler:]`
-    pub fn getShareableContentExcludingDesktopWindowsOnScreenWindowsOnlyCompletionHandler(exclude_desktop_windows: bool, on_screen_windows_only: bool, completion_handler: objc.BlockRef(fn (?ShareableContent, ?foundation.ErrorObject) void)) void {
-        return class().msgSend(void, "getShareableContentExcludingDesktopWindows:onScreenWindowsOnly:completionHandler:", .{ exclude_desktop_windows, on_screen_windows_only, completion_handler });
+    /// +[SCShareableContent getShareableContentExcludingDesktopWindows:onScreenWindowsOnly:
+    /// completionHandler:]
+    pub fn getShareableContentExcludingDesktopWindowsOnScreenWindowsOnlyCompletionHandler(
+        exclude_desktop_windows: bool,
+        on_screen_windows_only: bool,
+        completion_handler: objc.BlockRef(fn (?ShareableContent, ?foundation.ErrorObject) void),
+    ) void {
+        return class().msgSend(
+            void,
+            "getShareableContentExcludingDesktopWindows:onScreenWindowsOnly:completionHandler:",
+            .{ exclude_desktop_windows, on_screen_windows_only, completion_handler },
+        );
     }
 
-    /// `+[SCShareableContent getShareableContentExcludingDesktopWindows:onScreenWindowsOnlyBelowWindow:completionHandler:]`
-    pub fn getShareableContentExcludingDesktopWindowsOnScreenWindowsOnlyBelowWindowCompletionHandler(exclude_desktop_windows: bool, window: Window, completion_handler: objc.BlockRef(fn (?ShareableContent, ?foundation.ErrorObject) void)) void {
-        return class().msgSend(void, "getShareableContentExcludingDesktopWindows:onScreenWindowsOnlyBelowWindow:completionHandler:", .{ exclude_desktop_windows, window, completion_handler });
+    /// +[SCShareableContent getShareableContentExcludingDesktopWindows:
+    /// onScreenWindowsOnlyBelowWindow:completionHandler:]
+    pub fn getShareableContentExcludingDesktopWindowsOnScreenWindowsOnlyBelowWindowCompletionHandler(
+        exclude_desktop_windows: bool,
+        window: Window,
+        completion_handler: objc.BlockRef(fn (?ShareableContent, ?foundation.ErrorObject) void),
+    ) void {
+        return class().msgSend(
+            void,
+            "getShareableContentExcludingDesktopWindows:onScreenWindowsOnlyBelowWindow:completionHandler:",
+            .{ exclude_desktop_windows, window, completion_handler },
+        );
     }
 
-    /// `+[SCShareableContent getShareableContentExcludingDesktopWindows:onScreenWindowsOnlyAboveWindow:completionHandler:]`
-    pub fn getShareableContentExcludingDesktopWindowsOnScreenWindowsOnlyAboveWindowCompletionHandler(exclude_desktop_windows: bool, window: Window, completion_handler: objc.BlockRef(fn (?ShareableContent, ?foundation.ErrorObject) void)) void {
-        return class().msgSend(void, "getShareableContentExcludingDesktopWindows:onScreenWindowsOnlyAboveWindow:completionHandler:", .{ exclude_desktop_windows, window, completion_handler });
+    /// +[SCShareableContent getShareableContentExcludingDesktopWindows:
+    /// onScreenWindowsOnlyAboveWindow:completionHandler:]
+    pub fn getShareableContentExcludingDesktopWindowsOnScreenWindowsOnlyAboveWindowCompletionHandler(
+        exclude_desktop_windows: bool,
+        window: Window,
+        completion_handler: objc.BlockRef(fn (?ShareableContent, ?foundation.ErrorObject) void),
+    ) void {
+        return class().msgSend(
+            void,
+            "getShareableContentExcludingDesktopWindows:onScreenWindowsOnlyAboveWindow:completionHandler:",
+            .{ exclude_desktop_windows, window, completion_handler },
+        );
     }
 
     /// `+[SCShareableContent infoForFilter:]`
@@ -258,11 +311,30 @@ pub const ShareableContent = extern struct {
 
     /// Each method's signature, for `objc.Subclass` to check overrides against.
     pub const signatures = struct {
-        pub const @"+getShareableContentWithCompletionHandler:" = fn (objc.BlockRef(fn (?ShareableContent, ?foundation.ErrorObject) void)) void;
-        pub const @"+getCurrentProcessShareableContentWithCompletionHandler:" = fn (objc.BlockRef(fn (?ShareableContent, ?foundation.ErrorObject) void)) void;
-        pub const @"+getShareableContentExcludingDesktopWindows:onScreenWindowsOnly:completionHandler:" = fn (bool, bool, objc.BlockRef(fn (?ShareableContent, ?foundation.ErrorObject) void)) void;
-        pub const @"+getShareableContentExcludingDesktopWindows:onScreenWindowsOnlyBelowWindow:completionHandler:" = fn (bool, Window, objc.BlockRef(fn (?ShareableContent, ?foundation.ErrorObject) void)) void;
-        pub const @"+getShareableContentExcludingDesktopWindows:onScreenWindowsOnlyAboveWindow:completionHandler:" = fn (bool, Window, objc.BlockRef(fn (?ShareableContent, ?foundation.ErrorObject) void)) void;
+        pub const @"+getShareableContentWithCompletionHandler:" = fn (
+            objc.BlockRef(fn (?ShareableContent, ?foundation.ErrorObject) void),
+        ) void;
+        pub const @"+getCurrentProcessShareableContentWithCompletionHandler:" = fn (
+            objc.BlockRef(fn (?ShareableContent, ?foundation.ErrorObject) void),
+        ) void;
+        pub const @"+getShareableContentExcludingDesktopWindows:onScreenWindowsOnly:completionHandler:" =
+            fn (
+                bool,
+                bool,
+                objc.BlockRef(fn (?ShareableContent, ?foundation.ErrorObject) void),
+            ) void;
+        pub const @"+getShareableContentExcludingDesktopWindows:onScreenWindowsOnlyBelowWindow:completionHandler:" =
+            fn (
+                bool,
+                Window,
+                objc.BlockRef(fn (?ShareableContent, ?foundation.ErrorObject) void),
+            ) void;
+        pub const @"+getShareableContentExcludingDesktopWindows:onScreenWindowsOnlyAboveWindow:completionHandler:" =
+            fn (
+                bool,
+                Window,
+                objc.BlockRef(fn (?ShareableContent, ?foundation.ErrorObject) void),
+            ) void;
         pub const @"+infoForFilter:" = fn (ContentFilter) ShareableContentInfo;
         pub const @"-windows" = fn () foundation.Array(Window);
         pub const @"-displays" = fn () foundation.Array(Display);
@@ -292,14 +364,17 @@ pub const ShareableContentInfo = extern struct {
         return class().msgSend(Self, "new", .{});
     }
 
-    /// An object that came from elsewhere, taken to be a `SCShareableContentInfo`.
+    /// An object that came from elsewhere, taken to be a
+    /// `SCShareableContentInfo`.
     pub fn from(object: objc.Object) Self {
         return .{ .object = object };
     }
 
     /// This object as a superclass's wrapper, or `objc.Object`.
     pub fn into(self: Self, comptime T: type) T {
-        if (!comptime inherits(Self, T)) @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        if (!comptime inherits(Self, T)) {
+            @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        }
         return objc.abi.wrap(T, self.object);
     }
 
@@ -360,14 +435,17 @@ pub const Display = extern struct {
         return class().msgSend(Self, "new", .{});
     }
 
-    /// An object that came from elsewhere, taken to be a `SCDisplay`.
+    /// An object that came from elsewhere, taken to be a
+    /// `SCDisplay`.
     pub fn from(object: objc.Object) Self {
         return .{ .object = object };
     }
 
     /// This object as a superclass's wrapper, or `objc.Object`.
     pub fn into(self: Self, comptime T: type) T {
-        if (!comptime inherits(Self, T)) @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        if (!comptime inherits(Self, T)) {
+            @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        }
         return objc.abi.wrap(T, self.object);
     }
 
@@ -434,14 +512,17 @@ pub const Window = extern struct {
         return class().msgSend(Self, "new", .{});
     }
 
-    /// An object that came from elsewhere, taken to be a `SCWindow`.
+    /// An object that came from elsewhere, taken to be a
+    /// `SCWindow`.
     pub fn from(object: objc.Object) Self {
         return .{ .object = object };
     }
 
     /// This object as a superclass's wrapper, or `objc.Object`.
     pub fn into(self: Self, comptime T: type) T {
-        if (!comptime inherits(Self, T)) @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        if (!comptime inherits(Self, T)) {
+            @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        }
         return objc.abi.wrap(T, self.object);
     }
 
@@ -526,14 +607,17 @@ pub const RunningApplication = extern struct {
         return class().msgSend(Self, "new", .{});
     }
 
-    /// An object that came from elsewhere, taken to be a `SCRunningApplication`.
+    /// An object that came from elsewhere, taken to be a
+    /// `SCRunningApplication`.
     pub fn from(object: objc.Object) Self {
         return .{ .object = object };
     }
 
     /// This object as a superclass's wrapper, or `objc.Object`.
     pub fn into(self: Self, comptime T: type) T {
-        if (!comptime inherits(Self, T)) @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        if (!comptime inherits(Self, T)) {
+            @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        }
         return objc.abi.wrap(T, self.object);
     }
 
@@ -594,14 +678,17 @@ pub const ContentFilter = extern struct {
         return class().msgSend(Self, "new", .{});
     }
 
-    /// An object that came from elsewhere, taken to be a `SCContentFilter`.
+    /// An object that came from elsewhere, taken to be a
+    /// `SCContentFilter`.
     pub fn from(object: objc.Object) Self {
         return .{ .object = object };
     }
 
     /// This object as a superclass's wrapper, or `objc.Object`.
     pub fn into(self: Self, comptime T: type) T {
-        if (!comptime inherits(Self, T)) @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        if (!comptime inherits(Self, T)) {
+            @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        }
         return objc.abi.wrap(T, self.object);
     }
 
@@ -623,23 +710,57 @@ pub const ContentFilter = extern struct {
     }
 
     /// `-[SCContentFilter initWithDisplay:excludingWindows:]`
-    pub fn initWithDisplayExcludingWindows(self: Self, display: Display, excluded: foundation.Array(Window)) ContentFilter {
-        return self.object.msgSend(ContentFilter, "initWithDisplay:excludingWindows:", .{ display, excluded });
+    pub fn initWithDisplayExcludingWindows(
+        self: Self,
+        display: Display,
+        excluded: foundation.Array(Window),
+    ) ContentFilter {
+        return self.object.msgSend(
+            ContentFilter,
+            "initWithDisplay:excludingWindows:",
+            .{ display, excluded },
+        );
     }
 
     /// `-[SCContentFilter initWithDisplay:includingWindows:]`
-    pub fn initWithDisplayIncludingWindows(self: Self, display: Display, included_windows: foundation.Array(Window)) ContentFilter {
-        return self.object.msgSend(ContentFilter, "initWithDisplay:includingWindows:", .{ display, included_windows });
+    pub fn initWithDisplayIncludingWindows(
+        self: Self,
+        display: Display,
+        included_windows: foundation.Array(Window),
+    ) ContentFilter {
+        return self.object.msgSend(
+            ContentFilter,
+            "initWithDisplay:includingWindows:",
+            .{ display, included_windows },
+        );
     }
 
     /// `-[SCContentFilter initWithDisplay:includingApplications:exceptingWindows:]`
-    pub fn initWithDisplayIncludingApplicationsExceptingWindows(self: Self, display: Display, applications: foundation.Array(RunningApplication), excepting_windows: foundation.Array(Window)) ContentFilter {
-        return self.object.msgSend(ContentFilter, "initWithDisplay:includingApplications:exceptingWindows:", .{ display, applications, excepting_windows });
+    pub fn initWithDisplayIncludingApplicationsExceptingWindows(
+        self: Self,
+        display: Display,
+        applications: foundation.Array(RunningApplication),
+        excepting_windows: foundation.Array(Window),
+    ) ContentFilter {
+        return self.object.msgSend(
+            ContentFilter,
+            "initWithDisplay:includingApplications:exceptingWindows:",
+            .{ display, applications, excepting_windows },
+        );
     }
 
     /// `-[SCContentFilter initWithDisplay:excludingApplications:exceptingWindows:]`
-    pub fn initWithDisplayExcludingApplicationsExceptingWindows(self: Self, display: Display, applications: foundation.Array(RunningApplication), excepting_windows: foundation.Array(Window)) ContentFilter {
-        return self.object.msgSend(ContentFilter, "initWithDisplay:excludingApplications:exceptingWindows:", .{ display, applications, excepting_windows });
+    pub fn initWithDisplayExcludingApplicationsExceptingWindows(
+        self: Self,
+        display: Display,
+        applications: foundation.Array(RunningApplication),
+        excepting_windows: foundation.Array(Window),
+    ) ContentFilter {
+        return self.object.msgSend(
+            ContentFilter,
+            "initWithDisplay:excludingApplications:exceptingWindows:",
+            .{ display, applications, excepting_windows },
+        );
     }
 
     /// `-[SCContentFilter streamType]`
@@ -679,7 +800,11 @@ pub const ContentFilter = extern struct {
 
     /// `-[SCContentFilter includedApplications]`
     pub fn includedApplications(self: Self) foundation.Array(RunningApplication) {
-        return self.object.msgSend(foundation.Array(RunningApplication), "includedApplications", .{});
+        return self.object.msgSend(
+            foundation.Array(RunningApplication),
+            "includedApplications",
+            .{},
+        );
     }
 
     /// `-[SCContentFilter includedWindows]`
@@ -700,10 +825,24 @@ pub const ContentFilter = extern struct {
     /// Each method's signature, for `objc.Subclass` to check overrides against.
     pub const signatures = struct {
         pub const @"-initWithDesktopIndependentWindow:" = fn (Window) ContentFilter;
-        pub const @"-initWithDisplay:excludingWindows:" = fn (Display, foundation.Array(Window)) ContentFilter;
-        pub const @"-initWithDisplay:includingWindows:" = fn (Display, foundation.Array(Window)) ContentFilter;
-        pub const @"-initWithDisplay:includingApplications:exceptingWindows:" = fn (Display, foundation.Array(RunningApplication), foundation.Array(Window)) ContentFilter;
-        pub const @"-initWithDisplay:excludingApplications:exceptingWindows:" = fn (Display, foundation.Array(RunningApplication), foundation.Array(Window)) ContentFilter;
+        pub const @"-initWithDisplay:excludingWindows:" = fn (
+            Display,
+            foundation.Array(Window),
+        ) ContentFilter;
+        pub const @"-initWithDisplay:includingWindows:" = fn (
+            Display,
+            foundation.Array(Window),
+        ) ContentFilter;
+        pub const @"-initWithDisplay:includingApplications:exceptingWindows:" = fn (
+            Display,
+            foundation.Array(RunningApplication),
+            foundation.Array(Window),
+        ) ContentFilter;
+        pub const @"-initWithDisplay:excludingApplications:exceptingWindows:" = fn (
+            Display,
+            foundation.Array(RunningApplication),
+            foundation.Array(Window),
+        ) ContentFilter;
         pub const @"-streamType" = fn () StreamType;
         pub const @"-style" = fn () ShareableContentStyle;
         pub const @"-pointPixelScale" = fn () f32;
@@ -740,14 +879,17 @@ pub const StreamConfiguration = extern struct {
         return class().msgSend(Self, "new", .{});
     }
 
-    /// An object that came from elsewhere, taken to be a `SCStreamConfiguration`.
+    /// An object that came from elsewhere, taken to be a
+    /// `SCStreamConfiguration`.
     pub fn from(object: objc.Object) Self {
         return .{ .object = object };
     }
 
     /// This object as a superclass's wrapper, or `objc.Object`.
     pub fn into(self: Self, comptime T: type) T {
-        if (!comptime inherits(Self, T)) @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        if (!comptime inherits(Self, T)) {
+            @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        }
         return objc.abi.wrap(T, self.object);
     }
 
@@ -955,7 +1097,11 @@ pub const StreamConfiguration = extern struct {
 
     /// `-[SCStreamConfiguration setExcludesCurrentProcessAudio:]`
     pub fn setExcludesCurrentProcessAudio(self: Self, excludes_current_process_audio: bool) void {
-        return self.object.msgSend(void, "setExcludesCurrentProcessAudio:", .{excludes_current_process_audio});
+        return self.object.msgSend(
+            void,
+            "setExcludesCurrentProcessAudio:",
+            .{excludes_current_process_audio},
+        );
     }
 
     /// `-[SCStreamConfiguration ignoreShadowsDisplay]`
@@ -975,7 +1121,11 @@ pub const StreamConfiguration = extern struct {
 
     /// `-[SCStreamConfiguration setIgnoreShadowsSingleWindow:]`
     pub fn setIgnoreShadowsSingleWindow(self: Self, ignore_shadows_single_window: bool) void {
-        return self.object.msgSend(void, "setIgnoreShadowsSingleWindow:", .{ignore_shadows_single_window});
+        return self.object.msgSend(
+            void,
+            "setIgnoreShadowsSingleWindow:",
+            .{ignore_shadows_single_window},
+        );
     }
 
     /// `-[SCStreamConfiguration captureResolution]`
@@ -1015,7 +1165,11 @@ pub const StreamConfiguration = extern struct {
 
     /// `-[SCStreamConfiguration setIgnoreGlobalClipDisplay:]`
     pub fn setIgnoreGlobalClipDisplay(self: Self, ignore_global_clip_display: bool) void {
-        return self.object.msgSend(void, "setIgnoreGlobalClipDisplay:", .{ignore_global_clip_display});
+        return self.object.msgSend(
+            void,
+            "setIgnoreGlobalClipDisplay:",
+            .{ignore_global_clip_display},
+        );
     }
 
     /// `-[SCStreamConfiguration ignoreGlobalClipSingleWindow]`
@@ -1024,18 +1178,36 @@ pub const StreamConfiguration = extern struct {
     }
 
     /// `-[SCStreamConfiguration setIgnoreGlobalClipSingleWindow:]`
-    pub fn setIgnoreGlobalClipSingleWindow(self: Self, ignore_global_clip_single_window: bool) void {
-        return self.object.msgSend(void, "setIgnoreGlobalClipSingleWindow:", .{ignore_global_clip_single_window});
+    pub fn setIgnoreGlobalClipSingleWindow(
+        self: Self,
+        ignore_global_clip_single_window: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setIgnoreGlobalClipSingleWindow:",
+            .{ignore_global_clip_single_window},
+        );
     }
 
     /// `-[SCStreamConfiguration presenterOverlayPrivacyAlertSetting]`
     pub fn presenterOverlayPrivacyAlertSetting(self: Self) PresenterOverlayAlertSetting {
-        return self.object.msgSend(PresenterOverlayAlertSetting, "presenterOverlayPrivacyAlertSetting", .{});
+        return self.object.msgSend(
+            PresenterOverlayAlertSetting,
+            "presenterOverlayPrivacyAlertSetting",
+            .{},
+        );
     }
 
     /// `-[SCStreamConfiguration setPresenterOverlayPrivacyAlertSetting:]`
-    pub fn setPresenterOverlayPrivacyAlertSetting(self: Self, presenter_overlay_privacy_alert_setting: PresenterOverlayAlertSetting) void {
-        return self.object.msgSend(void, "setPresenterOverlayPrivacyAlertSetting:", .{presenter_overlay_privacy_alert_setting});
+    pub fn setPresenterOverlayPrivacyAlertSetting(
+        self: Self,
+        presenter_overlay_privacy_alert_setting: PresenterOverlayAlertSetting,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setPresenterOverlayPrivacyAlertSetting:",
+            .{presenter_overlay_privacy_alert_setting},
+        );
     }
 
     /// `-[SCStreamConfiguration includeChildWindows]`
@@ -1064,8 +1236,15 @@ pub const StreamConfiguration = extern struct {
     }
 
     /// `-[SCStreamConfiguration setMicrophoneCaptureDeviceID:]`
-    pub fn setMicrophoneCaptureDeviceID(self: Self, microphone_capture_device_id: ?foundation.String) void {
-        return self.object.msgSend(void, "setMicrophoneCaptureDeviceID:", .{microphone_capture_device_id});
+    pub fn setMicrophoneCaptureDeviceID(
+        self: Self,
+        microphone_capture_device_id: ?foundation.String,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setMicrophoneCaptureDeviceID:",
+            .{microphone_capture_device_id},
+        );
     }
 
     /// `-[SCStreamConfiguration captureDynamicRange]`
@@ -1080,7 +1259,9 @@ pub const StreamConfiguration = extern struct {
 
     /// Each method's signature, for `objc.Subclass` to check overrides against.
     pub const signatures = struct {
-        pub const @"+streamConfigurationWithPreset:" = fn (StreamConfigurationPreset) StreamConfiguration;
+        pub const @"+streamConfigurationWithPreset:" = fn (
+            StreamConfigurationPreset,
+        ) StreamConfiguration;
         pub const @"-width" = fn () usize;
         pub const @"-setWidth:" = fn (usize) void;
         pub const @"-height" = fn () usize;
@@ -1134,7 +1315,9 @@ pub const StreamConfiguration = extern struct {
         pub const @"-ignoreGlobalClipSingleWindow" = fn () bool;
         pub const @"-setIgnoreGlobalClipSingleWindow:" = fn (bool) void;
         pub const @"-presenterOverlayPrivacyAlertSetting" = fn () PresenterOverlayAlertSetting;
-        pub const @"-setPresenterOverlayPrivacyAlertSetting:" = fn (PresenterOverlayAlertSetting) void;
+        pub const @"-setPresenterOverlayPrivacyAlertSetting:" = fn (
+            PresenterOverlayAlertSetting,
+        ) void;
         pub const @"-includeChildWindows" = fn () bool;
         pub const @"-setIncludeChildWindows:" = fn (bool) void;
         pub const @"-captureMicrophone" = fn () bool;
@@ -1168,14 +1351,17 @@ pub const Stream = extern struct {
         return class().msgSend(Self, "new", .{});
     }
 
-    /// An object that came from elsewhere, taken to be a `SCStream`.
+    /// An object that came from elsewhere, taken to be a
+    /// `SCStream`.
     pub fn from(object: objc.Object) Self {
         return .{ .object = object };
     }
 
     /// This object as a superclass's wrapper, or `objc.Object`.
     pub fn into(self: Self, comptime T: type) T {
-        if (!comptime inherits(Self, T)) @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        if (!comptime inherits(Self, T)) {
+            @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        }
         return objc.abi.wrap(T, self.object);
     }
 
@@ -1192,68 +1378,174 @@ pub const Stream = extern struct {
     }
 
     /// `-[SCStream initWithFilter:configuration:delegate:]`
-    pub fn initWithFilterConfigurationDelegate(self: Self, content_filter: ContentFilter, stream_config: StreamConfiguration, delegate: ?StreamDelegate) Stream {
-        return self.object.msgSend(Stream, "initWithFilter:configuration:delegate:", .{ content_filter, stream_config, delegate });
+    pub fn initWithFilterConfigurationDelegate(
+        self: Self,
+        content_filter: ContentFilter,
+        stream_config: StreamConfiguration,
+        delegate: ?StreamDelegate,
+    ) Stream {
+        return self.object.msgSend(
+            Stream,
+            "initWithFilter:configuration:delegate:",
+            .{ content_filter, stream_config, delegate },
+        );
     }
 
     /// `-[SCStream addStreamOutput:type:sampleHandlerQueue:error:]`
-    pub fn addStreamOutputTypeSampleHandlerQueueError(self: Self, output: StreamOutput, @"type": StreamOutputType, sample_handler_queue: ?objc.Object, @"error": ?*objc.abi.Id) bool {
-        return self.object.msgSend(bool, "addStreamOutput:type:sampleHandlerQueue:error:", .{ output, @"type", sample_handler_queue, @"error" });
+    pub fn addStreamOutputTypeSampleHandlerQueueError(
+        self: Self,
+        output: StreamOutput,
+        @"type": StreamOutputType,
+        sample_handler_queue: ?objc.Object,
+        @"error": ?*objc.abi.Id,
+    ) bool {
+        return self.object.msgSend(
+            bool,
+            "addStreamOutput:type:sampleHandlerQueue:error:",
+            .{ output, @"type", sample_handler_queue, @"error" },
+        );
     }
 
     /// `-[SCStream removeStreamOutput:type:error:]`
-    pub fn removeStreamOutputTypeError(self: Self, output: StreamOutput, @"type": StreamOutputType, @"error": ?*objc.abi.Id) bool {
-        return self.object.msgSend(bool, "removeStreamOutput:type:error:", .{ output, @"type", @"error" });
+    pub fn removeStreamOutputTypeError(
+        self: Self,
+        output: StreamOutput,
+        @"type": StreamOutputType,
+        @"error": ?*objc.abi.Id,
+    ) bool {
+        return self.object.msgSend(
+            bool,
+            "removeStreamOutput:type:error:",
+            .{ output, @"type", @"error" },
+        );
     }
 
     /// `-[SCStream updateContentFilter:completionHandler:]`
-    pub fn updateContentFilterCompletionHandler(self: Self, content_filter: ContentFilter, completion_handler: ?objc.BlockRef(fn (?foundation.ErrorObject) void)) void {
-        return self.object.msgSend(void, "updateContentFilter:completionHandler:", .{ content_filter, completion_handler });
+    pub fn updateContentFilterCompletionHandler(
+        self: Self,
+        content_filter: ContentFilter,
+        completion_handler: ?objc.BlockRef(fn (?foundation.ErrorObject) void),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "updateContentFilter:completionHandler:",
+            .{ content_filter, completion_handler },
+        );
     }
 
     /// `-[SCStream updateConfiguration:completionHandler:]`
-    pub fn updateConfigurationCompletionHandler(self: Self, stream_config: StreamConfiguration, completion_handler: ?objc.BlockRef(fn (?foundation.ErrorObject) void)) void {
-        return self.object.msgSend(void, "updateConfiguration:completionHandler:", .{ stream_config, completion_handler });
+    pub fn updateConfigurationCompletionHandler(
+        self: Self,
+        stream_config: StreamConfiguration,
+        completion_handler: ?objc.BlockRef(fn (?foundation.ErrorObject) void),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "updateConfiguration:completionHandler:",
+            .{ stream_config, completion_handler },
+        );
     }
 
     /// `-[SCStream startCaptureWithCompletionHandler:]`
-    pub fn startCaptureWithCompletionHandler(self: Self, completion_handler: ?objc.BlockRef(fn (?foundation.ErrorObject) void)) void {
-        return self.object.msgSend(void, "startCaptureWithCompletionHandler:", .{completion_handler});
+    pub fn startCaptureWithCompletionHandler(
+        self: Self,
+        completion_handler: ?objc.BlockRef(fn (?foundation.ErrorObject) void),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "startCaptureWithCompletionHandler:",
+            .{completion_handler},
+        );
     }
 
     /// `-[SCStream stopCaptureWithCompletionHandler:]`
-    pub fn stopCaptureWithCompletionHandler(self: Self, completion_handler: ?objc.BlockRef(fn (?foundation.ErrorObject) void)) void {
-        return self.object.msgSend(void, "stopCaptureWithCompletionHandler:", .{completion_handler});
+    pub fn stopCaptureWithCompletionHandler(
+        self: Self,
+        completion_handler: ?objc.BlockRef(fn (?foundation.ErrorObject) void),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "stopCaptureWithCompletionHandler:",
+            .{completion_handler},
+        );
     }
 
     /// `-[SCStream addRecordingOutput:error:]`
-    pub fn addRecordingOutputError(self: Self, recording_output: RecordingOutput, @"error": ?*objc.abi.Id) bool {
-        return self.object.msgSend(bool, "addRecordingOutput:error:", .{ recording_output, @"error" });
+    pub fn addRecordingOutputError(
+        self: Self,
+        recording_output: RecordingOutput,
+        @"error": ?*objc.abi.Id,
+    ) bool {
+        return self.object.msgSend(
+            bool,
+            "addRecordingOutput:error:",
+            .{ recording_output, @"error" },
+        );
     }
 
     /// `-[SCStream removeRecordingOutput:error:]`
-    pub fn removeRecordingOutputError(self: Self, recording_output: RecordingOutput, @"error": ?*objc.abi.Id) bool {
-        return self.object.msgSend(bool, "removeRecordingOutput:error:", .{ recording_output, @"error" });
+    pub fn removeRecordingOutputError(
+        self: Self,
+        recording_output: RecordingOutput,
+        @"error": ?*objc.abi.Id,
+    ) bool {
+        return self.object.msgSend(
+            bool,
+            "removeRecordingOutput:error:",
+            .{ recording_output, @"error" },
+        );
     }
 
     /// `-[SCStream addClipBufferingOutput:error:]`
-    pub fn addClipBufferingOutputError(self: Self, clip_buffering_output: objc.Object, @"error": ?*objc.abi.Id) bool {
-        return self.object.msgSend(bool, "addClipBufferingOutput:error:", .{ clip_buffering_output, @"error" });
+    pub fn addClipBufferingOutputError(
+        self: Self,
+        clip_buffering_output: objc.Object,
+        @"error": ?*objc.abi.Id,
+    ) bool {
+        return self.object.msgSend(
+            bool,
+            "addClipBufferingOutput:error:",
+            .{ clip_buffering_output, @"error" },
+        );
     }
 
     /// `-[SCStream removeClipBufferingOutput:error:]`
-    pub fn removeClipBufferingOutputError(self: Self, clip_buffering_output: objc.Object, @"error": ?*objc.abi.Id) bool {
-        return self.object.msgSend(bool, "removeClipBufferingOutput:error:", .{ clip_buffering_output, @"error" });
+    pub fn removeClipBufferingOutputError(
+        self: Self,
+        clip_buffering_output: objc.Object,
+        @"error": ?*objc.abi.Id,
+    ) bool {
+        return self.object.msgSend(
+            bool,
+            "removeClipBufferingOutput:error:",
+            .{ clip_buffering_output, @"error" },
+        );
     }
 
     /// `-[SCStream addVideoEffectOutput:error:]`
-    pub fn addVideoEffectOutputError(self: Self, video_effect_output: objc.Object, @"error": ?*objc.abi.Id) bool {
-        return self.object.msgSend(bool, "addVideoEffectOutput:error:", .{ video_effect_output, @"error" });
+    pub fn addVideoEffectOutputError(
+        self: Self,
+        video_effect_output: objc.Object,
+        @"error": ?*objc.abi.Id,
+    ) bool {
+        return self.object.msgSend(
+            bool,
+            "addVideoEffectOutput:error:",
+            .{ video_effect_output, @"error" },
+        );
     }
 
     /// `-[SCStream removeVideoEffectOutput:error:]`
-    pub fn removeVideoEffectOutputError(self: Self, video_effect_output: objc.Object, @"error": ?*objc.abi.Id) bool {
-        return self.object.msgSend(bool, "removeVideoEffectOutput:error:", .{ video_effect_output, @"error" });
+    pub fn removeVideoEffectOutputError(
+        self: Self,
+        video_effect_output: objc.Object,
+        @"error": ?*objc.abi.Id,
+    ) bool {
+        return self.object.msgSend(
+            bool,
+            "removeVideoEffectOutput:error:",
+            .{ video_effect_output, @"error" },
+        );
     }
 
     /// `-[SCStream synchronizationClock]`
@@ -1268,13 +1560,36 @@ pub const Stream = extern struct {
 
     /// Each method's signature, for `objc.Subclass` to check overrides against.
     pub const signatures = struct {
-        pub const @"-initWithFilter:configuration:delegate:" = fn (ContentFilter, StreamConfiguration, ?StreamDelegate) Stream;
-        pub const @"-addStreamOutput:type:sampleHandlerQueue:error:" = fn (StreamOutput, StreamOutputType, ?objc.Object, ?*objc.abi.Id) bool;
-        pub const @"-removeStreamOutput:type:error:" = fn (StreamOutput, StreamOutputType, ?*objc.abi.Id) bool;
-        pub const @"-updateContentFilter:completionHandler:" = fn (ContentFilter, ?objc.BlockRef(fn (?foundation.ErrorObject) void)) void;
-        pub const @"-updateConfiguration:completionHandler:" = fn (StreamConfiguration, ?objc.BlockRef(fn (?foundation.ErrorObject) void)) void;
-        pub const @"-startCaptureWithCompletionHandler:" = fn (?objc.BlockRef(fn (?foundation.ErrorObject) void)) void;
-        pub const @"-stopCaptureWithCompletionHandler:" = fn (?objc.BlockRef(fn (?foundation.ErrorObject) void)) void;
+        pub const @"-initWithFilter:configuration:delegate:" = fn (
+            ContentFilter,
+            StreamConfiguration,
+            ?StreamDelegate,
+        ) Stream;
+        pub const @"-addStreamOutput:type:sampleHandlerQueue:error:" = fn (
+            StreamOutput,
+            StreamOutputType,
+            ?objc.Object,
+            ?*objc.abi.Id,
+        ) bool;
+        pub const @"-removeStreamOutput:type:error:" = fn (
+            StreamOutput,
+            StreamOutputType,
+            ?*objc.abi.Id,
+        ) bool;
+        pub const @"-updateContentFilter:completionHandler:" = fn (
+            ContentFilter,
+            ?objc.BlockRef(fn (?foundation.ErrorObject) void),
+        ) void;
+        pub const @"-updateConfiguration:completionHandler:" = fn (
+            StreamConfiguration,
+            ?objc.BlockRef(fn (?foundation.ErrorObject) void),
+        ) void;
+        pub const @"-startCaptureWithCompletionHandler:" = fn (
+            ?objc.BlockRef(fn (?foundation.ErrorObject) void),
+        ) void;
+        pub const @"-stopCaptureWithCompletionHandler:" = fn (
+            ?objc.BlockRef(fn (?foundation.ErrorObject) void),
+        ) void;
         pub const @"-addRecordingOutput:error:" = fn (RecordingOutput, ?*objc.abi.Id) bool;
         pub const @"-removeRecordingOutput:error:" = fn (RecordingOutput, ?*objc.abi.Id) bool;
         pub const @"-addClipBufferingOutput:error:" = fn (objc.Object, ?*objc.abi.Id) bool;
@@ -1308,14 +1623,17 @@ pub const ScreenshotManager = extern struct {
         return class().msgSend(Self, "new", .{});
     }
 
-    /// An object that came from elsewhere, taken to be a `SCScreenshotManager`.
+    /// An object that came from elsewhere, taken to be a
+    /// `SCScreenshotManager`.
     pub fn from(object: objc.Object) Self {
         return .{ .object = object };
     }
 
     /// This object as a superclass's wrapper, or `objc.Object`.
     pub fn into(self: Self, comptime T: type) T {
-        if (!comptime inherits(Self, T)) @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        if (!comptime inherits(Self, T)) {
+            @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        }
         return objc.abi.wrap(T, self.object);
     }
 
@@ -1332,37 +1650,98 @@ pub const ScreenshotManager = extern struct {
     }
 
     /// `+[SCScreenshotManager captureSampleBufferWithFilter:configuration:completionHandler:]`
-    pub fn captureSampleBufferWithFilterConfigurationCompletionHandler(content_filter: ContentFilter, config: StreamConfiguration, completion_handler: ?objc.BlockRef(fn (?core_media.SampleBuffer, ?foundation.ErrorObject) void)) void {
-        return class().msgSend(void, "captureSampleBufferWithFilter:configuration:completionHandler:", .{ content_filter, config, completion_handler });
+    pub fn captureSampleBufferWithFilterConfigurationCompletionHandler(
+        content_filter: ContentFilter,
+        config: StreamConfiguration,
+        completion_handler: ?objc.BlockRef(fn (
+            ?core_media.SampleBuffer,
+            ?foundation.ErrorObject,
+        ) void),
+    ) void {
+        return class().msgSend(
+            void,
+            "captureSampleBufferWithFilter:configuration:completionHandler:",
+            .{ content_filter, config, completion_handler },
+        );
     }
 
     /// `+[SCScreenshotManager captureImageWithFilter:configuration:completionHandler:]`
-    pub fn captureImageWithFilterConfigurationCompletionHandler(content_filter: ContentFilter, config: StreamConfiguration, completion_handler: ?objc.BlockRef(fn (?cg.Image, ?foundation.ErrorObject) void)) void {
-        return class().msgSend(void, "captureImageWithFilter:configuration:completionHandler:", .{ content_filter, config, completion_handler });
+    pub fn captureImageWithFilterConfigurationCompletionHandler(
+        content_filter: ContentFilter,
+        config: StreamConfiguration,
+        completion_handler: ?objc.BlockRef(fn (?cg.Image, ?foundation.ErrorObject) void),
+    ) void {
+        return class().msgSend(
+            void,
+            "captureImageWithFilter:configuration:completionHandler:",
+            .{ content_filter, config, completion_handler },
+        );
     }
 
     /// `+[SCScreenshotManager captureImageInRect:completionHandler:]`
-    pub fn captureImageInRectCompletionHandler(rect: cg.Rect, completion_handler: ?objc.BlockRef(fn (?cg.Image, ?foundation.ErrorObject) void)) void {
-        return class().msgSend(void, "captureImageInRect:completionHandler:", .{ rect, completion_handler });
+    pub fn captureImageInRectCompletionHandler(
+        rect: cg.Rect,
+        completion_handler: ?objc.BlockRef(fn (?cg.Image, ?foundation.ErrorObject) void),
+    ) void {
+        return class().msgSend(
+            void,
+            "captureImageInRect:completionHandler:",
+            .{ rect, completion_handler },
+        );
     }
 
     /// `+[SCScreenshotManager captureScreenshotWithFilter:configuration:completionHandler:]`
-    pub fn captureScreenshotWithFilterConfigurationCompletionHandler(content_filter: ContentFilter, config: ScreenshotConfiguration, completion_handler: ?objc.BlockRef(fn (?ScreenshotOutput, ?foundation.ErrorObject) void)) void {
-        return class().msgSend(void, "captureScreenshotWithFilter:configuration:completionHandler:", .{ content_filter, config, completion_handler });
+    pub fn captureScreenshotWithFilterConfigurationCompletionHandler(
+        content_filter: ContentFilter,
+        config: ScreenshotConfiguration,
+        completion_handler: ?objc.BlockRef(fn (?ScreenshotOutput, ?foundation.ErrorObject) void),
+    ) void {
+        return class().msgSend(
+            void,
+            "captureScreenshotWithFilter:configuration:completionHandler:",
+            .{ content_filter, config, completion_handler },
+        );
     }
 
     /// `+[SCScreenshotManager captureScreenshotWithRect:configuration:completionHandler:]`
-    pub fn captureScreenshotWithRectConfigurationCompletionHandler(rect: cg.Rect, config: ScreenshotConfiguration, completion_handler: ?objc.BlockRef(fn (?ScreenshotOutput, ?foundation.ErrorObject) void)) void {
-        return class().msgSend(void, "captureScreenshotWithRect:configuration:completionHandler:", .{ rect, config, completion_handler });
+    pub fn captureScreenshotWithRectConfigurationCompletionHandler(
+        rect: cg.Rect,
+        config: ScreenshotConfiguration,
+        completion_handler: ?objc.BlockRef(fn (?ScreenshotOutput, ?foundation.ErrorObject) void),
+    ) void {
+        return class().msgSend(
+            void,
+            "captureScreenshotWithRect:configuration:completionHandler:",
+            .{ rect, config, completion_handler },
+        );
     }
 
     /// Each method's signature, for `objc.Subclass` to check overrides against.
     pub const signatures = struct {
-        pub const @"+captureSampleBufferWithFilter:configuration:completionHandler:" = fn (ContentFilter, StreamConfiguration, ?objc.BlockRef(fn (?core_media.SampleBuffer, ?foundation.ErrorObject) void)) void;
-        pub const @"+captureImageWithFilter:configuration:completionHandler:" = fn (ContentFilter, StreamConfiguration, ?objc.BlockRef(fn (?cg.Image, ?foundation.ErrorObject) void)) void;
-        pub const @"+captureImageInRect:completionHandler:" = fn (cg.Rect, ?objc.BlockRef(fn (?cg.Image, ?foundation.ErrorObject) void)) void;
-        pub const @"+captureScreenshotWithFilter:configuration:completionHandler:" = fn (ContentFilter, ScreenshotConfiguration, ?objc.BlockRef(fn (?ScreenshotOutput, ?foundation.ErrorObject) void)) void;
-        pub const @"+captureScreenshotWithRect:configuration:completionHandler:" = fn (cg.Rect, ScreenshotConfiguration, ?objc.BlockRef(fn (?ScreenshotOutput, ?foundation.ErrorObject) void)) void;
+        pub const @"+captureSampleBufferWithFilter:configuration:completionHandler:" = fn (
+            ContentFilter,
+            StreamConfiguration,
+            ?objc.BlockRef(fn (?core_media.SampleBuffer, ?foundation.ErrorObject) void),
+        ) void;
+        pub const @"+captureImageWithFilter:configuration:completionHandler:" = fn (
+            ContentFilter,
+            StreamConfiguration,
+            ?objc.BlockRef(fn (?cg.Image, ?foundation.ErrorObject) void),
+        ) void;
+        pub const @"+captureImageInRect:completionHandler:" = fn (
+            cg.Rect,
+            ?objc.BlockRef(fn (?cg.Image, ?foundation.ErrorObject) void),
+        ) void;
+        pub const @"+captureScreenshotWithFilter:configuration:completionHandler:" = fn (
+            ContentFilter,
+            ScreenshotConfiguration,
+            ?objc.BlockRef(fn (?ScreenshotOutput, ?foundation.ErrorObject) void),
+        ) void;
+        pub const @"+captureScreenshotWithRect:configuration:completionHandler:" = fn (
+            cg.Rect,
+            ScreenshotConfiguration,
+            ?objc.BlockRef(fn (?ScreenshotOutput, ?foundation.ErrorObject) void),
+        ) void;
     };
 };
 
@@ -1388,14 +1767,17 @@ pub const ScreenshotConfiguration = extern struct {
         return class().msgSend(Self, "new", .{});
     }
 
-    /// An object that came from elsewhere, taken to be a `SCScreenshotConfiguration`.
+    /// An object that came from elsewhere, taken to be a
+    /// `SCScreenshotConfiguration`.
     pub fn from(object: objc.Object) Self {
         return .{ .object = object };
     }
 
     /// This object as a superclass's wrapper, or `objc.Object`.
     pub fn into(self: Self, comptime T: type) T {
-        if (!comptime inherits(Self, T)) @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        if (!comptime inherits(Self, T)) {
+            @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        }
         return objc.abi.wrap(T, self.object);
     }
 
@@ -1588,14 +1970,17 @@ pub const ScreenshotOutput = extern struct {
         return class().msgSend(Self, "new", .{});
     }
 
-    /// An object that came from elsewhere, taken to be a `SCScreenshotOutput`.
+    /// An object that came from elsewhere, taken to be a
+    /// `SCScreenshotOutput`.
     pub fn from(object: objc.Object) Self {
         return .{ .object = object };
     }
 
     /// This object as a superclass's wrapper, or `objc.Object`.
     pub fn into(self: Self, comptime T: type) T {
-        if (!comptime inherits(Self, T)) @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        if (!comptime inherits(Self, T)) {
+            @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        }
         return objc.abi.wrap(T, self.object);
     }
 
@@ -1674,14 +2059,17 @@ pub const RecordingOutput = extern struct {
         return class().msgSend(Self, "new", .{});
     }
 
-    /// An object that came from elsewhere, taken to be a `SCRecordingOutput`.
+    /// An object that came from elsewhere, taken to be a
+    /// `SCRecordingOutput`.
     pub fn from(object: objc.Object) Self {
         return .{ .object = object };
     }
 
     /// This object as a superclass's wrapper, or `objc.Object`.
     pub fn into(self: Self, comptime T: type) T {
-        if (!comptime inherits(Self, T)) @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        if (!comptime inherits(Self, T)) {
+            @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        }
         return objc.abi.wrap(T, self.object);
     }
 
@@ -1698,8 +2086,16 @@ pub const RecordingOutput = extern struct {
     }
 
     /// `-[SCRecordingOutput initWithConfiguration:delegate:]`
-    pub fn initWithConfigurationDelegate(self: Self, recording_output_configuration: RecordingOutputConfiguration, delegate: RecordingOutputDelegate) RecordingOutput {
-        return self.object.msgSend(RecordingOutput, "initWithConfiguration:delegate:", .{ recording_output_configuration, delegate });
+    pub fn initWithConfigurationDelegate(
+        self: Self,
+        recording_output_configuration: RecordingOutputConfiguration,
+        delegate: RecordingOutputDelegate,
+    ) RecordingOutput {
+        return self.object.msgSend(
+            RecordingOutput,
+            "initWithConfiguration:delegate:",
+            .{ recording_output_configuration, delegate },
+        );
     }
 
     /// `-[SCRecordingOutput recordedDuration]`
@@ -1714,7 +2110,10 @@ pub const RecordingOutput = extern struct {
 
     /// Each method's signature, for `objc.Subclass` to check overrides against.
     pub const signatures = struct {
-        pub const @"-initWithConfiguration:delegate:" = fn (RecordingOutputConfiguration, RecordingOutputDelegate) RecordingOutput;
+        pub const @"-initWithConfiguration:delegate:" = fn (
+            RecordingOutputConfiguration,
+            RecordingOutputDelegate,
+        ) RecordingOutput;
         pub const @"-recordedDuration" = fn () core_media.Time;
         pub const @"-recordedFileSize" = fn () objc.Integer;
     };
@@ -1742,14 +2141,17 @@ pub const RecordingOutputConfiguration = extern struct {
         return class().msgSend(Self, "new", .{});
     }
 
-    /// An object that came from elsewhere, taken to be a `SCRecordingOutputConfiguration`.
+    /// An object that came from elsewhere, taken to be a
+    /// `SCRecordingOutputConfiguration`.
     pub fn from(object: objc.Object) Self {
         return .{ .object = object };
     }
 
     /// This object as a superclass's wrapper, or `objc.Object`.
     pub fn into(self: Self, comptime T: type) T {
-        if (!comptime inherits(Self, T)) @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        if (!comptime inherits(Self, T)) {
+            @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        }
         return objc.abi.wrap(T, self.object);
     }
 
@@ -1812,7 +2214,11 @@ pub const RecordingOutputConfiguration = extern struct {
 
     /// `-[SCRecordingOutputConfiguration setMixesAudioWithMicrophone:]`
     pub fn setMixesAudioWithMicrophone(self: Self, mixes_audio_with_microphone: bool) void {
-        return self.object.msgSend(void, "setMixesAudioWithMicrophone:", .{mixes_audio_with_microphone});
+        return self.object.msgSend(
+            void,
+            "setMixesAudioWithMicrophone:",
+            .{mixes_audio_with_microphone},
+        );
     }
 
     /// Each method's signature, for `objc.Subclass` to check overrides against.
@@ -1852,14 +2258,17 @@ pub const ContentSharingPicker = extern struct {
         return class().msgSend(Self, "new", .{});
     }
 
-    /// An object that came from elsewhere, taken to be a `SCContentSharingPicker`.
+    /// An object that came from elsewhere, taken to be a
+    /// `SCContentSharingPicker`.
     pub fn from(object: objc.Object) Self {
         return .{ .object = object };
     }
 
     /// This object as a superclass's wrapper, or `objc.Object`.
     pub fn into(self: Self, comptime T: type) T {
-        if (!comptime inherits(Self, T)) @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        if (!comptime inherits(Self, T)) {
+            @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        }
         return objc.abi.wrap(T, self.object);
     }
 
@@ -1886,7 +2295,11 @@ pub const ContentSharingPicker = extern struct {
     }
 
     /// `-[SCContentSharingPicker setConfiguration:forStream:]`
-    pub fn setConfigurationForStream(self: Self, picker_config: ?ContentSharingPickerConfiguration, stream: Stream) void {
+    pub fn setConfigurationForStream(
+        self: Self,
+        picker_config: ?ContentSharingPickerConfiguration,
+        stream: Stream,
+    ) void {
         return self.object.msgSend(void, "setConfiguration:forStream:", .{ picker_config, stream });
     }
 
@@ -1906,8 +2319,16 @@ pub const ContentSharingPicker = extern struct {
     }
 
     /// `-[SCContentSharingPicker presentPickerForStream:usingContentStyle:]`
-    pub fn presentPickerForStreamUsingContentStyle(self: Self, stream: Stream, content_style: ShareableContentStyle) void {
-        return self.object.msgSend(void, "presentPickerForStream:usingContentStyle:", .{ stream, content_style });
+    pub fn presentPickerForStreamUsingContentStyle(
+        self: Self,
+        stream: Stream,
+        content_style: ShareableContentStyle,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "presentPickerForStream:usingContentStyle:",
+            .{ stream, content_style },
+        );
     }
 
     /// `-[SCContentSharingPicker presentPickerForCurrentApplication]`
@@ -1926,7 +2347,10 @@ pub const ContentSharingPicker = extern struct {
     }
 
     /// `-[SCContentSharingPicker setDefaultConfiguration:]`
-    pub fn setDefaultConfiguration(self: Self, default_configuration: ContentSharingPickerConfiguration) void {
+    pub fn setDefaultConfiguration(
+        self: Self,
+        default_configuration: ContentSharingPickerConfiguration,
+    ) void {
         return self.object.msgSend(void, "setDefaultConfiguration:", .{default_configuration});
     }
 
@@ -1959,11 +2383,17 @@ pub const ContentSharingPicker = extern struct {
     pub const signatures = struct {
         pub const @"-addObserver:" = fn (ContentSharingPickerObserver) void;
         pub const @"-removeObserver:" = fn (ContentSharingPickerObserver) void;
-        pub const @"-setConfiguration:forStream:" = fn (?ContentSharingPickerConfiguration, Stream) void;
+        pub const @"-setConfiguration:forStream:" = fn (
+            ?ContentSharingPickerConfiguration,
+            Stream,
+        ) void;
         pub const @"-present" = fn () void;
         pub const @"-presentPickerUsingContentStyle:" = fn (ShareableContentStyle) void;
         pub const @"-presentPickerForStream:" = fn (Stream) void;
-        pub const @"-presentPickerForStream:usingContentStyle:" = fn (Stream, ShareableContentStyle) void;
+        pub const @"-presentPickerForStream:usingContentStyle:" = fn (
+            Stream,
+            ShareableContentStyle,
+        ) void;
         pub const @"-presentPickerForCurrentApplication" = fn () void;
         pub const @"+sharedPicker" = fn () ContentSharingPicker;
         pub const @"-defaultConfiguration" = fn () ContentSharingPickerConfiguration;
@@ -1998,14 +2428,17 @@ pub const ContentSharingPickerConfiguration = extern struct {
         return class().msgSend(Self, "new", .{});
     }
 
-    /// An object that came from elsewhere, taken to be a `SCContentSharingPickerConfiguration`.
+    /// An object that came from elsewhere, taken to be a
+    /// `SCContentSharingPickerConfiguration`.
     pub fn from(object: objc.Object) Self {
         return .{ .object = object };
     }
 
     /// This object as a superclass's wrapper, or `objc.Object`.
     pub fn into(self: Self, comptime T: type) T {
-        if (!comptime inherits(Self, T)) @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        if (!comptime inherits(Self, T)) {
+            @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        }
         return objc.abi.wrap(T, self.object);
     }
 
@@ -2037,7 +2470,10 @@ pub const ContentSharingPickerConfiguration = extern struct {
     }
 
     /// `-[SCContentSharingPickerConfiguration setExcludedWindowIDs:]`
-    pub fn setExcludedWindowIDs(self: Self, excluded_window_i_ds: foundation.Array(foundation.Number)) void {
+    pub fn setExcludedWindowIDs(
+        self: Self,
+        excluded_window_i_ds: foundation.Array(foundation.Number),
+    ) void {
         return self.object.msgSend(void, "setExcludedWindowIDs:", .{excluded_window_i_ds});
     }
 
@@ -2047,7 +2483,10 @@ pub const ContentSharingPickerConfiguration = extern struct {
     }
 
     /// `-[SCContentSharingPickerConfiguration setExcludedBundleIDs:]`
-    pub fn setExcludedBundleIDs(self: Self, excluded_bundle_i_ds: foundation.Array(foundation.String)) void {
+    pub fn setExcludedBundleIDs(
+        self: Self,
+        excluded_bundle_i_ds: foundation.Array(foundation.String),
+    ) void {
         return self.object.msgSend(void, "setExcludedBundleIDs:", .{excluded_bundle_i_ds});
     }
 
@@ -2057,8 +2496,15 @@ pub const ContentSharingPickerConfiguration = extern struct {
     }
 
     /// `-[SCContentSharingPickerConfiguration setAllowsChangingSelectedContent:]`
-    pub fn setAllowsChangingSelectedContent(self: Self, allows_changing_selected_content: bool) void {
-        return self.object.msgSend(void, "setAllowsChangingSelectedContent:", .{allows_changing_selected_content});
+    pub fn setAllowsChangingSelectedContent(
+        self: Self,
+        allows_changing_selected_content: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAllowsChangingSelectedContent:",
+            .{allows_changing_selected_content},
+        );
     }
 
     /// `-[SCContentSharingPickerConfiguration showsMicrophoneControl]`
@@ -2068,7 +2514,11 @@ pub const ContentSharingPickerConfiguration = extern struct {
 
     /// `-[SCContentSharingPickerConfiguration setShowsMicrophoneControl:]`
     pub fn setShowsMicrophoneControl(self: Self, shows_microphone_control: bool) void {
-        return self.object.msgSend(void, "setShowsMicrophoneControl:", .{shows_microphone_control});
+        return self.object.msgSend(
+            void,
+            "setShowsMicrophoneControl:",
+            .{shows_microphone_control},
+        );
     }
 
     /// `-[SCContentSharingPickerConfiguration showsCameraControl]`
@@ -2098,8 +2548,9 @@ pub const ContentSharingPickerConfiguration = extern struct {
     };
 };
 
-/// An object conforming to `SCStreamOutput`. As an `objc.Subclass`
-/// protocol, each method the class implements is checked against it.
+/// An object conforming to `SCStreamOutput`.
+/// As an `objc.Subclass` protocol, each method the class implements is
+/// checked against it.
 pub const StreamOutput = extern struct {
     object: objc.Object,
 
@@ -2114,7 +2565,9 @@ pub const StreamOutput = extern struct {
 
     /// This object as a parent protocol's wrapper, or `objc.Object`.
     pub fn into(self: Self, comptime T: type) T {
-        if (!comptime inherits(Self, T)) @compileError(protocol_name ++ " does not inherit from " ++ @typeName(T));
+        if (!comptime inherits(Self, T)) {
+            @compileError(protocol_name ++ " does not inherit from " ++ @typeName(T));
+        }
         return objc.abi.wrap(T, self.object);
     }
 
@@ -2131,18 +2584,32 @@ pub const StreamOutput = extern struct {
     }
 
     /// `-[SCStreamOutput stream:didOutputSampleBuffer:ofType:]`
-    pub fn streamDidOutputSampleBufferOfType(self: Self, stream: Stream, sample_buffer: core_media.SampleBuffer, @"type": StreamOutputType) void {
-        return self.object.msgSend(void, "stream:didOutputSampleBuffer:ofType:", .{ stream, sample_buffer, @"type" });
+    pub fn streamDidOutputSampleBufferOfType(
+        self: Self,
+        stream: Stream,
+        sample_buffer: core_media.SampleBuffer,
+        @"type": StreamOutputType,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "stream:didOutputSampleBuffer:ofType:",
+            .{ stream, sample_buffer, @"type" },
+        );
     }
 
     /// Each method's signature, for `objc.Subclass` to check overrides against.
     pub const signatures = struct {
-        pub const @"-stream:didOutputSampleBuffer:ofType:" = fn (Stream, core_media.SampleBuffer, StreamOutputType) void;
+        pub const @"-stream:didOutputSampleBuffer:ofType:" = fn (
+            Stream,
+            core_media.SampleBuffer,
+            StreamOutputType,
+        ) void;
     };
 };
 
-/// An object conforming to `SCStreamDelegate`. As an `objc.Subclass`
-/// protocol, each method the class implements is checked against it.
+/// An object conforming to `SCStreamDelegate`.
+/// As an `objc.Subclass` protocol, each method the class implements is
+/// checked against it.
 pub const StreamDelegate = extern struct {
     object: objc.Object,
 
@@ -2157,7 +2624,9 @@ pub const StreamDelegate = extern struct {
 
     /// This object as a parent protocol's wrapper, or `objc.Object`.
     pub fn into(self: Self, comptime T: type) T {
-        if (!comptime inherits(Self, T)) @compileError(protocol_name ++ " does not inherit from " ++ @typeName(T));
+        if (!comptime inherits(Self, T)) {
+            @compileError(protocol_name ++ " does not inherit from " ++ @typeName(T));
+        }
         return objc.abi.wrap(T, self.object);
     }
 
@@ -2174,7 +2643,11 @@ pub const StreamDelegate = extern struct {
     }
 
     /// `-[SCStreamDelegate stream:didStopWithError:]`
-    pub fn streamDidStopWithError(self: Self, stream: Stream, @"error": foundation.ErrorObject) void {
+    pub fn streamDidStopWithError(
+        self: Self,
+        stream: Stream,
+        @"error": foundation.ErrorObject,
+    ) void {
         return self.object.msgSend(void, "stream:didStopWithError:", .{ stream, @"error" });
     }
 
@@ -2189,8 +2662,16 @@ pub const StreamDelegate = extern struct {
     }
 
     /// `-[SCStreamDelegate outputVideoEffectDidFailForStream:withError:]`
-    pub fn outputVideoEffectDidFailForStreamWithError(self: Self, stream: Stream, @"error": foundation.ErrorObject) void {
-        return self.object.msgSend(void, "outputVideoEffectDidFailForStream:withError:", .{ stream, @"error" });
+    pub fn outputVideoEffectDidFailForStreamWithError(
+        self: Self,
+        stream: Stream,
+        @"error": foundation.ErrorObject,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "outputVideoEffectDidFailForStream:withError:",
+            .{ stream, @"error" },
+        );
     }
 
     /// `-[SCStreamDelegate streamDidBecomeActive:]`
@@ -2208,14 +2689,18 @@ pub const StreamDelegate = extern struct {
         pub const @"-stream:didStopWithError:" = fn (Stream, foundation.ErrorObject) void;
         pub const @"-outputVideoEffectDidStartForStream:" = fn (Stream) void;
         pub const @"-outputVideoEffectDidStopForStream:" = fn (Stream) void;
-        pub const @"-outputVideoEffectDidFailForStream:withError:" = fn (Stream, foundation.ErrorObject) void;
+        pub const @"-outputVideoEffectDidFailForStream:withError:" = fn (
+            Stream,
+            foundation.ErrorObject,
+        ) void;
         pub const @"-streamDidBecomeActive:" = fn (Stream) void;
         pub const @"-streamDidBecomeInactive:" = fn (Stream) void;
     };
 };
 
-/// An object conforming to `SCRecordingOutputDelegate`. As an `objc.Subclass`
-/// protocol, each method the class implements is checked against it.
+/// An object conforming to `SCRecordingOutputDelegate`.
+/// As an `objc.Subclass` protocol, each method the class implements is
+/// checked against it.
 pub const RecordingOutputDelegate = extern struct {
     object: objc.Object,
 
@@ -2230,7 +2715,9 @@ pub const RecordingOutputDelegate = extern struct {
 
     /// This object as a parent protocol's wrapper, or `objc.Object`.
     pub fn into(self: Self, comptime T: type) T {
-        if (!comptime inherits(Self, T)) @compileError(protocol_name ++ " does not inherit from " ++ @typeName(T));
+        if (!comptime inherits(Self, T)) {
+            @compileError(protocol_name ++ " does not inherit from " ++ @typeName(T));
+        }
         return objc.abi.wrap(T, self.object);
     }
 
@@ -2248,29 +2735,49 @@ pub const RecordingOutputDelegate = extern struct {
 
     /// `-[SCRecordingOutputDelegate recordingOutputDidStartRecording:]`
     pub fn recordingOutputDidStartRecording(self: Self, recording_output: RecordingOutput) void {
-        return self.object.msgSend(void, "recordingOutputDidStartRecording:", .{recording_output});
+        return self.object.msgSend(
+            void,
+            "recordingOutputDidStartRecording:",
+            .{recording_output},
+        );
     }
 
     /// `-[SCRecordingOutputDelegate recordingOutput:didFailWithError:]`
-    pub fn recordingOutputDidFailWithError(self: Self, recording_output: RecordingOutput, @"error": foundation.ErrorObject) void {
-        return self.object.msgSend(void, "recordingOutput:didFailWithError:", .{ recording_output, @"error" });
+    pub fn recordingOutputDidFailWithError(
+        self: Self,
+        recording_output: RecordingOutput,
+        @"error": foundation.ErrorObject,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "recordingOutput:didFailWithError:",
+            .{ recording_output, @"error" },
+        );
     }
 
     /// `-[SCRecordingOutputDelegate recordingOutputDidFinishRecording:]`
     pub fn recordingOutputDidFinishRecording(self: Self, recording_output: RecordingOutput) void {
-        return self.object.msgSend(void, "recordingOutputDidFinishRecording:", .{recording_output});
+        return self.object.msgSend(
+            void,
+            "recordingOutputDidFinishRecording:",
+            .{recording_output},
+        );
     }
 
     /// Each method's signature, for `objc.Subclass` to check overrides against.
     pub const signatures = struct {
         pub const @"-recordingOutputDidStartRecording:" = fn (RecordingOutput) void;
-        pub const @"-recordingOutput:didFailWithError:" = fn (RecordingOutput, foundation.ErrorObject) void;
+        pub const @"-recordingOutput:didFailWithError:" = fn (
+            RecordingOutput,
+            foundation.ErrorObject,
+        ) void;
         pub const @"-recordingOutputDidFinishRecording:" = fn (RecordingOutput) void;
     };
 };
 
-/// An object conforming to `SCContentSharingPickerObserver`. As an `objc.Subclass`
-/// protocol, each method the class implements is checked against it.
+/// An object conforming to `SCContentSharingPickerObserver`.
+/// As an `objc.Subclass` protocol, each method the class implements is
+/// checked against it.
 pub const ContentSharingPickerObserver = extern struct {
     object: objc.Object,
 
@@ -2285,7 +2792,9 @@ pub const ContentSharingPickerObserver = extern struct {
 
     /// This object as a parent protocol's wrapper, or `objc.Object`.
     pub fn into(self: Self, comptime T: type) T {
-        if (!comptime inherits(Self, T)) @compileError(protocol_name ++ " does not inherit from " ++ @typeName(T));
+        if (!comptime inherits(Self, T)) {
+            @compileError(protocol_name ++ " does not inherit from " ++ @typeName(T));
+        }
         return objc.abi.wrap(T, self.object);
     }
 
@@ -2302,24 +2811,55 @@ pub const ContentSharingPickerObserver = extern struct {
     }
 
     /// `-[SCContentSharingPickerObserver contentSharingPicker:didCancelForStream:]`
-    pub fn contentSharingPickerDidCancelForStream(self: Self, picker: ContentSharingPicker, stream: ?Stream) void {
-        return self.object.msgSend(void, "contentSharingPicker:didCancelForStream:", .{ picker, stream });
+    pub fn contentSharingPickerDidCancelForStream(
+        self: Self,
+        picker: ContentSharingPicker,
+        stream: ?Stream,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "contentSharingPicker:didCancelForStream:",
+            .{ picker, stream },
+        );
     }
 
     /// `-[SCContentSharingPickerObserver contentSharingPicker:didUpdateWithFilter:forStream:]`
-    pub fn contentSharingPickerDidUpdateWithFilterForStream(self: Self, picker: ContentSharingPicker, filter: ContentFilter, stream: ?Stream) void {
-        return self.object.msgSend(void, "contentSharingPicker:didUpdateWithFilter:forStream:", .{ picker, filter, stream });
+    pub fn contentSharingPickerDidUpdateWithFilterForStream(
+        self: Self,
+        picker: ContentSharingPicker,
+        filter: ContentFilter,
+        stream: ?Stream,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "contentSharingPicker:didUpdateWithFilter:forStream:",
+            .{ picker, filter, stream },
+        );
     }
 
     /// `-[SCContentSharingPickerObserver contentSharingPickerStartDidFailWithError:]`
-    pub fn contentSharingPickerStartDidFailWithError(self: Self, @"error": foundation.ErrorObject) void {
-        return self.object.msgSend(void, "contentSharingPickerStartDidFailWithError:", .{@"error"});
+    pub fn contentSharingPickerStartDidFailWithError(
+        self: Self,
+        @"error": foundation.ErrorObject,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "contentSharingPickerStartDidFailWithError:",
+            .{@"error"},
+        );
     }
 
     /// Each method's signature, for `objc.Subclass` to check overrides against.
     pub const signatures = struct {
-        pub const @"-contentSharingPicker:didCancelForStream:" = fn (ContentSharingPicker, ?Stream) void;
-        pub const @"-contentSharingPicker:didUpdateWithFilter:forStream:" = fn (ContentSharingPicker, ContentFilter, ?Stream) void;
+        pub const @"-contentSharingPicker:didCancelForStream:" = fn (
+            ContentSharingPicker,
+            ?Stream,
+        ) void;
+        pub const @"-contentSharingPicker:didUpdateWithFilter:forStream:" = fn (
+            ContentSharingPicker,
+            ContentFilter,
+            ?Stream,
+        ) void;
         pub const @"-contentSharingPickerStartDidFailWithError:" = fn (foundation.ErrorObject) void;
     };
 };
@@ -2328,66 +2868,99 @@ pub const ContentSharingPickerObserver = extern struct {
 
 /// `SCStreamFrameInfoStatus`.
 pub fn streamFrameInfoStatus() foundation.String {
-    const symbol = @extern(?*const objc.abi.Abi(foundation.String), .{ .name = "SCStreamFrameInfoStatus", .linkage = .weak }) orelse missing("SCStreamFrameInfoStatus");
+    const symbol = @extern(
+        ?*const objc.abi.Abi(foundation.String),
+        .{ .name = "SCStreamFrameInfoStatus", .linkage = .weak },
+    ) orelse missing("SCStreamFrameInfoStatus");
     return objc.abi.fromAbi(foundation.String, symbol.*);
 }
 
 /// `SCStreamFrameInfoDisplayTime`.
 pub fn streamFrameInfoDisplayTime() foundation.String {
-    const symbol = @extern(?*const objc.abi.Abi(foundation.String), .{ .name = "SCStreamFrameInfoDisplayTime", .linkage = .weak }) orelse missing("SCStreamFrameInfoDisplayTime");
+    const symbol = @extern(
+        ?*const objc.abi.Abi(foundation.String),
+        .{ .name = "SCStreamFrameInfoDisplayTime", .linkage = .weak },
+    ) orelse missing("SCStreamFrameInfoDisplayTime");
     return objc.abi.fromAbi(foundation.String, symbol.*);
 }
 
 /// `SCStreamFrameInfoScaleFactor`.
 pub fn streamFrameInfoScaleFactor() foundation.String {
-    const symbol = @extern(?*const objc.abi.Abi(foundation.String), .{ .name = "SCStreamFrameInfoScaleFactor", .linkage = .weak }) orelse missing("SCStreamFrameInfoScaleFactor");
+    const symbol = @extern(
+        ?*const objc.abi.Abi(foundation.String),
+        .{ .name = "SCStreamFrameInfoScaleFactor", .linkage = .weak },
+    ) orelse missing("SCStreamFrameInfoScaleFactor");
     return objc.abi.fromAbi(foundation.String, symbol.*);
 }
 
 /// `SCStreamFrameInfoContentScale`.
 pub fn streamFrameInfoContentScale() foundation.String {
-    const symbol = @extern(?*const objc.abi.Abi(foundation.String), .{ .name = "SCStreamFrameInfoContentScale", .linkage = .weak }) orelse missing("SCStreamFrameInfoContentScale");
+    const symbol = @extern(
+        ?*const objc.abi.Abi(foundation.String),
+        .{ .name = "SCStreamFrameInfoContentScale", .linkage = .weak },
+    ) orelse missing("SCStreamFrameInfoContentScale");
     return objc.abi.fromAbi(foundation.String, symbol.*);
 }
 
 /// `SCStreamFrameInfoContentRect`.
 pub fn streamFrameInfoContentRect() foundation.String {
-    const symbol = @extern(?*const objc.abi.Abi(foundation.String), .{ .name = "SCStreamFrameInfoContentRect", .linkage = .weak }) orelse missing("SCStreamFrameInfoContentRect");
+    const symbol = @extern(
+        ?*const objc.abi.Abi(foundation.String),
+        .{ .name = "SCStreamFrameInfoContentRect", .linkage = .weak },
+    ) orelse missing("SCStreamFrameInfoContentRect");
     return objc.abi.fromAbi(foundation.String, symbol.*);
 }
 
 /// `SCStreamFrameInfoDirtyRects`.
 pub fn streamFrameInfoDirtyRects() foundation.String {
-    const symbol = @extern(?*const objc.abi.Abi(foundation.String), .{ .name = "SCStreamFrameInfoDirtyRects", .linkage = .weak }) orelse missing("SCStreamFrameInfoDirtyRects");
+    const symbol = @extern(
+        ?*const objc.abi.Abi(foundation.String),
+        .{ .name = "SCStreamFrameInfoDirtyRects", .linkage = .weak },
+    ) orelse missing("SCStreamFrameInfoDirtyRects");
     return objc.abi.fromAbi(foundation.String, symbol.*);
 }
 
 /// `SCStreamFrameInfoScreenRect`.
 pub fn streamFrameInfoScreenRect() foundation.String {
-    const symbol = @extern(?*const objc.abi.Abi(foundation.String), .{ .name = "SCStreamFrameInfoScreenRect", .linkage = .weak }) orelse missing("SCStreamFrameInfoScreenRect");
+    const symbol = @extern(
+        ?*const objc.abi.Abi(foundation.String),
+        .{ .name = "SCStreamFrameInfoScreenRect", .linkage = .weak },
+    ) orelse missing("SCStreamFrameInfoScreenRect");
     return objc.abi.fromAbi(foundation.String, symbol.*);
 }
 
 /// `SCStreamFrameInfoBoundingRect`.
 pub fn streamFrameInfoBoundingRect() foundation.String {
-    const symbol = @extern(?*const objc.abi.Abi(foundation.String), .{ .name = "SCStreamFrameInfoBoundingRect", .linkage = .weak }) orelse missing("SCStreamFrameInfoBoundingRect");
+    const symbol = @extern(
+        ?*const objc.abi.Abi(foundation.String),
+        .{ .name = "SCStreamFrameInfoBoundingRect", .linkage = .weak },
+    ) orelse missing("SCStreamFrameInfoBoundingRect");
     return objc.abi.fromAbi(foundation.String, symbol.*);
 }
 
 /// `SCStreamFrameInfoPresenterOverlayContentRect`.
 pub fn streamFrameInfoPresenterOverlayContentRect() foundation.String {
-    const symbol = @extern(?*const objc.abi.Abi(foundation.String), .{ .name = "SCStreamFrameInfoPresenterOverlayContentRect", .linkage = .weak }) orelse missing("SCStreamFrameInfoPresenterOverlayContentRect");
+    const symbol = @extern(
+        ?*const objc.abi.Abi(foundation.String),
+        .{ .name = "SCStreamFrameInfoPresenterOverlayContentRect", .linkage = .weak },
+    ) orelse missing("SCStreamFrameInfoPresenterOverlayContentRect");
     return objc.abi.fromAbi(foundation.String, symbol.*);
 }
 
 /// `SCStreamFrameInfoVideoOrientation`.
 pub fn streamFrameInfoVideoOrientation() foundation.String {
-    const symbol = @extern(?*const objc.abi.Abi(foundation.String), .{ .name = "SCStreamFrameInfoVideoOrientation", .linkage = .weak }) orelse missing("SCStreamFrameInfoVideoOrientation");
+    const symbol = @extern(
+        ?*const objc.abi.Abi(foundation.String),
+        .{ .name = "SCStreamFrameInfoVideoOrientation", .linkage = .weak },
+    ) orelse missing("SCStreamFrameInfoVideoOrientation");
     return objc.abi.fromAbi(foundation.String, symbol.*);
 }
 
 /// `SCStreamErrorDomain`.
 pub fn streamErrorDomain() foundation.String {
-    const symbol = @extern(?*const objc.abi.Abi(foundation.String), .{ .name = "SCStreamErrorDomain", .linkage = .weak }) orelse missing("SCStreamErrorDomain");
+    const symbol = @extern(
+        ?*const objc.abi.Abi(foundation.String),
+        .{ .name = "SCStreamErrorDomain", .linkage = .weak },
+    ) orelse missing("SCStreamErrorDomain");
     return objc.abi.fromAbi(foundation.String, symbol.*);
 }

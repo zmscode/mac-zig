@@ -1,9 +1,12 @@
 //! Battery and mains state.
 //!
 //!     zig build run-power
-
-// P3 exception (this file): this example MAY allocate as it runs, because it does one thing and exits.
-// It MUST free what it allocates, as a longer-lived program would have to.
+//!
+//! R3 exception: this example MAY allocate as it runs, because it does one thing and exits.
+//! It MUST free what it allocates, as a longer-lived program would have to.
+//!
+//! R5 exception: an example MAY have no assertion, because it only shows the calls, and what
+//! they return is outside data. It MUST stop with an error when one fails.
 
 const std = @import("std");
 const mac = @import("mac");

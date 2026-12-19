@@ -27,10 +27,10 @@
 //! one of those to `id` trips Zig's alignment check and panics. So objects
 //! are held as `*anyopaque` throughout, and the handful of runtime calls
 //! that take an `id` are declared again below with that type.
-
-// P8 exception (this file): this module MAY reflect on types, because turning Zig types into C ones
-// is what it is for.
-// It MUST run at compile time, and reject a type it does not know how to pass.
+//!
+//! R8 exception: this module MAY reflect on types, because turning Zig types into C ones
+//! is what it is for.
+//! It MUST run at compile time, and reject a type it does not know how to pass.
 
 const std = @import("std");
 const builtin = @import("builtin");
@@ -122,8 +122,8 @@ pub inline fn wrap(comptime T: type, object: Object) T {
 }
 
 /// The C type `T` crosses the boundary as.
-// P1 exception: this MAY call itself once, because an optional handle crosses as the handle does. The
-// child MUST be one of the types checked below, none of which is an optional.
+// R1 exception: this MAY call itself once, because an optional handle crosses as the handle does.
+// The child MUST be one of the types checked below, none of which is an optional.
 pub fn Abi(comptime T: type) type {
     if (T == bool) return raw.BOOL;
     if (isObject(T) or T == Protocol) return Id;
@@ -134,7 +134,8 @@ pub fn Abi(comptime T: type) type {
     switch (@typeInfo(T)) {
         .optional => |optional| {
             const C = optional.child;
-            if (isObject(C) or C == Protocol or C == Class or C == Sel or handleField(C) != null) return Abi(C);
+            if (isObject(C) or C == Protocol or C == Class or C == Sel or handleField(C) != null)
+                return Abi(C);
             return T;
         },
         .comptime_int => @compileError(
@@ -156,8 +157,8 @@ pub fn Abi(comptime T: type) type {
     }
 }
 
-// P1 exception: this MAY call itself once, because an optional handle crosses as the handle does. `Abi`
-// MUST have mapped the optional, which it does only when the child is not one.
+// R1 exception: this MAY call itself once, because an optional handle crosses as the handle does.
+// `Abi` MUST have mapped the optional, which it does only when the child is not one.
 pub inline fn toAbi(comptime T: type, value: T) Abi(T) {
     if (T == bool) {
         return if (raw.BOOL == bool) value else @intFromBool(value);
@@ -166,8 +167,8 @@ pub inline fn toAbi(comptime T: type, value: T) Abi(T) {
     } else if (T == Protocol or T == Class or T == Sel) {
         return value.value;
     } else if (handleField(T)) |field| {
-        // P9 exception: this MAY cast a handle to `id`, because the runtime takes every object as one.
-        // `field` MUST come from `handleField`, so that it is a pointer to one item.
+        // R9 exception: this MAY cast a handle to `id`, because the runtime takes every object as
+        // one. `field` MUST come from `handleField`, so that it is a pointer to one item.
         return @ptrCast(@constCast(@field(value, field)));
     } else if (@typeInfo(T) == .optional and Abi(T) != T) {
         return if (value) |present| toAbi(@TypeOf(present), present) else null;
@@ -178,22 +179,22 @@ pub inline fn toAbi(comptime T: type, value: T) Abi(T) {
 
 /// A non-optional handle asserts that the runtime did not hand back nil;
 /// ask for `?T` where nil is a real answer.
-// P1 exception: this MAY call itself once, because an optional handle crosses as the handle does. `Abi`
-// MUST have mapped the optional, which it does only when the child is not one.
+// R1 exception: this MAY call itself once, because an optional handle crosses as the handle does.
+// `Abi` MUST have mapped the optional, which it does only when the child is not one.
 pub inline fn fromAbi(comptime T: type, value: Abi(T)) T {
     if (T == bool) {
         return if (raw.BOOL == bool) value else value != 0;
     } else if (isObject(T)) {
         return wrap(T, .{ .value = value.? });
     } else if (T == Protocol) {
-        // P9 exception: this MAY cast an `id` to a protocol, because a protocol is an object. The
+        // R9 exception: this MAY cast an `id` to a protocol, because a protocol is an object. The
         // caller MUST ask for `Protocol` only where the method is declared to return one.
         return .{ .value = @ptrCast(@alignCast(value.?)) };
     } else if (T == Class or T == Sel) {
         return .{ .value = value.? };
     } else if (handleField(T)) |field| {
         var handle: T = undefined;
-        // P9 exception: this MAY cast an `id` to a handle's pointer, because the runtime returns
+        // R9 exception: this MAY cast an `id` to a handle's pointer, because the runtime returns
         // every object as one. `T` MUST be the type the method is declared to return.
         @field(handle, field) = @ptrCast(@alignCast(value.?));
         return handle;
@@ -231,12 +232,19 @@ pub fn cFunction(
     comptime Return: type,
     comptime body: anytype,
 ) *const CFn(params, Return) {
-    const Wrapper = if (params.len <= 8) Short else Long;
+    comptime std.debug.assert(params.len <= 16);
+    const Wrapper = switch (params.len) {
+        0...7 => Arity0To7,
+        8...10 => Arity8To10,
+        11...12 => Arity11To12,
+        13...14 => Arity13To14,
+        else => Arity15To16,
+    };
     return Wrapper(params, Return, body).function;
 }
 
-/// `cFunction`, for up to eight parameters.
-fn Short(comptime P: []const type, comptime R: type, comptime body: anytype) type {
+/// `cFunction`, for 0 to 7 parameters.
+fn Arity0To7(comptime P: []const type, comptime R: type, comptime body: anytype) type {
     return struct {
         const function: *const CFn(P, R) = switch (P.len) {
             0 => &struct {
@@ -275,68 +283,221 @@ fn Short(comptime P: []const type, comptime R: type, comptime body: anytype) typ
                 }
             }.f,
             7 => &struct {
-                fn f(a0: P[0], a1: P[1], a2: P[2], a3: P[3], a4: P[4], a5: P[5], a6: P[6]) callconv(.c) R {
+                fn f(
+                    a0: P[0],
+                    a1: P[1],
+                    a2: P[2],
+                    a3: P[3],
+                    a4: P[4],
+                    a5: P[5],
+                    a6: P[6],
+                ) callconv(.c) R {
                     return body(.{ a0, a1, a2, a3, a4, a5, a6 });
                 }
             }.f,
-            8 => &struct {
-                fn f(a0: P[0], a1: P[1], a2: P[2], a3: P[3], a4: P[4], a5: P[5], a6: P[6], a7: P[7]) callconv(.c) R {
-                    return body(.{ a0, a1, a2, a3, a4, a5, a6, a7 });
-                }
-            }.f,
-            else => unreachable, // `cFunction` sends the rest to `Long`
+            else => unreachable, // `cFunction` sends the rest elsewhere
         };
     };
 }
 
-/// `cFunction`, for nine to sixteen.
-fn Long(comptime P: []const type, comptime R: type, comptime body: anytype) type {
+/// `cFunction`, for 8 to 10 parameters.
+fn Arity8To10(comptime P: []const type, comptime R: type, comptime body: anytype) type {
     return struct {
         const function: *const CFn(P, R) = switch (P.len) {
+            8 => &struct {
+                fn f(
+                    a0: P[0],
+                    a1: P[1],
+                    a2: P[2],
+                    a3: P[3],
+                    a4: P[4],
+                    a5: P[5],
+                    a6: P[6],
+                    a7: P[7],
+                ) callconv(.c) R {
+                    return body(.{ a0, a1, a2, a3, a4, a5, a6, a7 });
+                }
+            }.f,
             9 => &struct {
-                fn f(a0: P[0], a1: P[1], a2: P[2], a3: P[3], a4: P[4], a5: P[5], a6: P[6], a7: P[7], a8: P[8]) callconv(.c) R {
+                fn f(
+                    a0: P[0],
+                    a1: P[1],
+                    a2: P[2],
+                    a3: P[3],
+                    a4: P[4],
+                    a5: P[5],
+                    a6: P[6],
+                    a7: P[7],
+                    a8: P[8],
+                ) callconv(.c) R {
                     return body(.{ a0, a1, a2, a3, a4, a5, a6, a7, a8 });
                 }
             }.f,
             10 => &struct {
-                fn f(a0: P[0], a1: P[1], a2: P[2], a3: P[3], a4: P[4], a5: P[5], a6: P[6], a7: P[7], a8: P[8], a9: P[9]) callconv(.c) R {
+                fn f(
+                    a0: P[0],
+                    a1: P[1],
+                    a2: P[2],
+                    a3: P[3],
+                    a4: P[4],
+                    a5: P[5],
+                    a6: P[6],
+                    a7: P[7],
+                    a8: P[8],
+                    a9: P[9],
+                ) callconv(.c) R {
                     return body(.{ a0, a1, a2, a3, a4, a5, a6, a7, a8, a9 });
                 }
             }.f,
+            else => unreachable, // `cFunction` sends the rest elsewhere
+        };
+    };
+}
+
+/// `cFunction`, for 11 to 12 parameters.
+fn Arity11To12(comptime P: []const type, comptime R: type, comptime body: anytype) type {
+    return struct {
+        const function: *const CFn(P, R) = switch (P.len) {
             11 => &struct {
-                fn f(a0: P[0], a1: P[1], a2: P[2], a3: P[3], a4: P[4], a5: P[5], a6: P[6], a7: P[7], a8: P[8], a9: P[9], a10: P[10]) callconv(.c) R {
+                fn f(
+                    a0: P[0],
+                    a1: P[1],
+                    a2: P[2],
+                    a3: P[3],
+                    a4: P[4],
+                    a5: P[5],
+                    a6: P[6],
+                    a7: P[7],
+                    a8: P[8],
+                    a9: P[9],
+                    a10: P[10],
+                ) callconv(.c) R {
                     return body(.{ a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10 });
                 }
             }.f,
             12 => &struct {
-                fn f(a0: P[0], a1: P[1], a2: P[2], a3: P[3], a4: P[4], a5: P[5], a6: P[6], a7: P[7], a8: P[8], a9: P[9], a10: P[10], a11: P[11]) callconv(.c) R {
+                fn f(
+                    a0: P[0],
+                    a1: P[1],
+                    a2: P[2],
+                    a3: P[3],
+                    a4: P[4],
+                    a5: P[5],
+                    a6: P[6],
+                    a7: P[7],
+                    a8: P[8],
+                    a9: P[9],
+                    a10: P[10],
+                    a11: P[11],
+                ) callconv(.c) R {
                     return body(.{ a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11 });
                 }
             }.f,
+            else => unreachable, // `cFunction` sends the rest elsewhere
+        };
+    };
+}
+
+/// `cFunction`, for 13 to 14 parameters.
+fn Arity13To14(comptime P: []const type, comptime R: type, comptime body: anytype) type {
+    return struct {
+        const function: *const CFn(P, R) = switch (P.len) {
             13 => &struct {
-                fn f(a0: P[0], a1: P[1], a2: P[2], a3: P[3], a4: P[4], a5: P[5], a6: P[6], a7: P[7], a8: P[8], a9: P[9], a10: P[10], a11: P[11], a12: P[12]) callconv(.c) R {
+                fn f(
+                    a0: P[0],
+                    a1: P[1],
+                    a2: P[2],
+                    a3: P[3],
+                    a4: P[4],
+                    a5: P[5],
+                    a6: P[6],
+                    a7: P[7],
+                    a8: P[8],
+                    a9: P[9],
+                    a10: P[10],
+                    a11: P[11],
+                    a12: P[12],
+                ) callconv(.c) R {
                     return body(.{ a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12 });
                 }
             }.f,
             14 => &struct {
-                fn f(a0: P[0], a1: P[1], a2: P[2], a3: P[3], a4: P[4], a5: P[5], a6: P[6], a7: P[7], a8: P[8], a9: P[9], a10: P[10], a11: P[11], a12: P[12], a13: P[13]) callconv(.c) R {
+                fn f(
+                    a0: P[0],
+                    a1: P[1],
+                    a2: P[2],
+                    a3: P[3],
+                    a4: P[4],
+                    a5: P[5],
+                    a6: P[6],
+                    a7: P[7],
+                    a8: P[8],
+                    a9: P[9],
+                    a10: P[10],
+                    a11: P[11],
+                    a12: P[12],
+                    a13: P[13],
+                ) callconv(.c) R {
                     return body(.{ a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13 });
                 }
             }.f,
+            else => unreachable, // `cFunction` sends the rest elsewhere
+        };
+    };
+}
+
+/// `cFunction`, for 15 to 16 parameters.
+fn Arity15To16(comptime P: []const type, comptime R: type, comptime body: anytype) type {
+    return struct {
+        const function: *const CFn(P, R) = switch (P.len) {
             15 => &struct {
-                fn f(a0: P[0], a1: P[1], a2: P[2], a3: P[3], a4: P[4], a5: P[5], a6: P[6], a7: P[7], a8: P[8], a9: P[9], a10: P[10], a11: P[11], a12: P[12], a13: P[13], a14: P[14]) callconv(.c) R {
-                    return body(.{ a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14 });
+                fn f(
+                    a0: P[0],
+                    a1: P[1],
+                    a2: P[2],
+                    a3: P[3],
+                    a4: P[4],
+                    a5: P[5],
+                    a6: P[6],
+                    a7: P[7],
+                    a8: P[8],
+                    a9: P[9],
+                    a10: P[10],
+                    a11: P[11],
+                    a12: P[12],
+                    a13: P[13],
+                    a14: P[14],
+                ) callconv(.c) R {
+                    // In two halves, so that the line fits.
+                    const head = .{ a0, a1, a2, a3, a4, a5, a6, a7 };
+                    return body(head ++ .{ a8, a9, a10, a11, a12, a13, a14 });
                 }
             }.f,
             16 => &struct {
-                fn f(a0: P[0], a1: P[1], a2: P[2], a3: P[3], a4: P[4], a5: P[5], a6: P[6], a7: P[7], a8: P[8], a9: P[9], a10: P[10], a11: P[11], a12: P[12], a13: P[13], a14: P[14], a15: P[15]) callconv(.c) R {
-                    return body(.{ a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15 });
+                fn f(
+                    a0: P[0],
+                    a1: P[1],
+                    a2: P[2],
+                    a3: P[3],
+                    a4: P[4],
+                    a5: P[5],
+                    a6: P[6],
+                    a7: P[7],
+                    a8: P[8],
+                    a9: P[9],
+                    a10: P[10],
+                    a11: P[11],
+                    a12: P[12],
+                    a13: P[13],
+                    a14: P[14],
+                    a15: P[15],
+                ) callconv(.c) R {
+                    // In two halves, so that the line fits.
+                    const head = .{ a0, a1, a2, a3, a4, a5, a6, a7 };
+                    return body(head ++ .{ a8, a9, a10, a11, a12, a13, a14, a15 });
                 }
             }.f,
-            else => @compileError(std.fmt.comptimePrint(
-                "{d} parameters is more than an Objective-C callback here can take (16)",
-                .{P.len},
-            )),
+            else => unreachable, // `cFunction` sends the rest elsewhere
         };
     };
 }
@@ -371,6 +532,8 @@ pub fn ReturnOf(comptime F: type) type {
 /// comes back through memory and needs `_stret`, and `long double` needs
 /// `_fpret`; the calling convention itself -- the hidden result pointer --
 /// is what Zig's C ABI already does, so only the entry point differs.
+// R9 exception: this MAY return a function pointer, because the runtime's entry points are
+// functions. The caller MUST cast it to the method's own type before calling it.
 pub fn trampoline(comptime Return: type, comptime to_super: bool) *const fn () callconv(.c) void {
     const R = Abi(Return);
     if (builtin.target.cpu.arch == .x86_64) {

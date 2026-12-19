@@ -1,8 +1,8 @@
-// P3 exception (this file): the build script MAY allocate as it runs, because it exits once the build is
-// done. It MUST allocate only from the build's arena.
-
-// P8 exception (this file): the feature flags MAY choose what is built, because a dependent links only
-// the frameworks it asks for. Each flag MUST also be listed in README's "Build options".
+//! R3 exception: the build script MAY allocate as it runs, because it exits once the build is
+//! done. It MUST allocate only from the build's arena.
+//!
+//! R8 exception: the feature flags MAY choose what is built, because a dependent links only
+//! the frameworks it asks for. Each flag MUST also be listed in README's "Build options".
 
 const std = @import("std");
 

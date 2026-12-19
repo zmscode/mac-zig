@@ -5,10 +5,10 @@
 //! - `retain`: `CFRetain`, which forgets the type, with the type kept.
 //! - `cArray`: a slice of this package's structs as the C array they match.
 //! - `bytes`: memory a framework describes as a base address and a length.
-
-// P8 exception (this file): these functions MAY take `anytype` and reflect on it, because a
-// context or a handle can be any pointer type. Each one MUST call `checkPointer` on what it is
-// given, so that anything but a pointer to one item fails to compile.
+//!
+//! R8 exception: these functions MAY take `anytype` and reflect on it, because a
+//! context or a handle can be any pointer type. Each one MUST call `checkPointer` on what it is
+//! given, so that anything but a pointer to one item fails to compile.
 
 const std = @import("std");
 const raw = @import("mac_raw");
@@ -20,14 +20,14 @@ pub fn checkPointer(comptime Pointer: type) void {
         .pointer => |p| p.size == .one,
         else => false,
     };
-    if (!ok) @compileError("expected a pointer to one item, such as a callback's context, which has " ++
-        "to live until the callback runs; found " ++ @typeName(Pointer));
+    if (!ok) @compileError("expected a pointer to one item, such as a callback's context, " ++
+        "which has to live until the callback runs; found " ++ @typeName(Pointer));
 }
 
 /// `context` as the `void *` a C API carries for its callback.
 pub fn erase(context: anytype) *anyopaque {
     comptime checkPointer(@TypeOf(context));
-    // P9 exception: this MAY forget the type and the const, because C carries a context as
+    // R9 exception: this MAY forget the type and the const, because C carries a context as
     // `void *`. The result MUST be read only by `restore`, with this same pointer type.
     return @ptrCast(@constCast(context));
 }
@@ -35,7 +35,7 @@ pub fn erase(context: anytype) *anyopaque {
 /// The typed context behind a `void *` made by `erase`.
 pub fn restore(comptime Context: type, pointer: ?*anyopaque) Context {
     comptime checkPointer(Context);
-    // P9 exception: this MAY cast a `void *`, because that is how C hands a context back.
+    // R9 exception: this MAY cast a `void *`, because that is how C hands a context back.
     // `Context` MUST be the pointer type that was given to `erase`.
     return @ptrCast(@alignCast(pointer.?));
 }
@@ -55,7 +55,7 @@ pub fn cArray(comptime C: type, comptime T: type, items: []const T) [*c]const C 
         std.debug.assert(@sizeOf(T) == @sizeOf(C));
         std.debug.assert(@alignOf(T) == @alignOf(C));
     }
-    // P9 exception: this MAY read a `T` as a `C`, because the package's structs stand in for the
+    // R9 exception: this MAY read a `T` as a `C`, because the package's structs stand in for the
     // C ones. `T` MUST declare the fields of `C`, in the same order.
     return @ptrCast(items.ptr);
 }
@@ -63,7 +63,7 @@ pub fn cArray(comptime C: type, comptime T: type, items: []const T) [*c]const C 
 /// The `len` bytes at `base`.
 pub fn bytes(base: *anyopaque, len: usize) []u8 {
     std.debug.assert(len > 0);
-    // P9 exception: this MAY use a many-item pointer, because a framework gives an address and a
+    // R9 exception: this MAY use a many-item pointer, because a framework gives an address and a
     // length apart. `len` MUST be what that framework says is mapped at `base`.
     const first: [*]u8 = @ptrCast(base);
     return first[0..len];

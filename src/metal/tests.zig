@@ -1,13 +1,14 @@
 //! The generated Metal and QuartzCore wrappers: that all of them compile,
 //! and that a GPU does what it is told through them.
-
-// P8 exception (this file): the tests of generated code MAY reflect on it, because naming each of its
-// thousands of declarations is not practical. That MUST NOT be used outside a test.
+//!
+//! R8 exception: the tests of generated code MAY reflect on it, because naming each of its
+//! thousands of declarations is not practical. That MUST NOT be used outside a test.
 
 const std = @import("std");
 const objc = @import("../objc/objc.zig");
 const foundation = @import("../foundation/foundation.zig");
 const metal = @import("metal.zig");
+const TextureDescriptor = metal.TextureDescriptor;
 const generated = @import("generated.zig");
 
 test "every generated method compiles" {
@@ -74,7 +75,13 @@ test "a triangle, rendered offscreen and read back" {
 
     // Managed storage, synchronised back after drawing: readable from the
     // CPU on Apple silicon and on Intel GPUs alike.
-    const texture_descriptor = metal.TextureDescriptor.texture2DDescriptorWithPixelFormatWidthHeightMipmapped(.rgba8_unorm, size, size, false);
+    const texture_descriptor =
+        TextureDescriptor.texture2DDescriptorWithPixelFormatWidthHeightMipmapped(
+            .rgba8_unorm,
+            size,
+            size,
+            false,
+        );
     texture_descriptor.setUsage(.{ .render_target = true });
     texture_descriptor.setStorageMode(.managed);
     const target = device.newTextureWithDescriptor(texture_descriptor).?;
@@ -95,7 +102,14 @@ test "a triangle, rendered offscreen and read back" {
     encoder.setRenderPipelineState(pipeline);
     // C arrays, as slices' pointers: a one-viewport array covering the
     // target, and a texture slot deliberately left empty.
-    const viewports = [_]metal.Viewport{.{ .origin_x = 0, .origin_y = 0, .width = size, .height = size, .znear = 0, .zfar = 1 }};
+    const viewports = [_]metal.Viewport{.{
+        .origin_x = 0,
+        .origin_y = 0,
+        .width = size,
+        .height = size,
+        .znear = 0,
+        .zfar = 1,
+    }};
     encoder.setViewportsCount(&viewports, viewports.len);
     const textures = [_]objc.Nullable(metal.Texture){.none};
     encoder.setFragmentTexturesWithRange(&textures, .{ .location = 0, .length = textures.len });
@@ -129,7 +143,10 @@ test "a shader that does not compile is an error with the compiler's message" {
     defer device.release();
 
     var details: foundation.ErrorObject = undefined;
-    try std.testing.expectError(error.Failed, metal.newLibrary(device, "this is not metal", &details));
+    try std.testing.expectError(
+        error.Failed,
+        metal.newLibrary(device, "this is not metal", &details),
+    );
     defer details.deinit();
     const message = try details.localizedDescription().toOwnedSlice(std.testing.allocator);
     defer std.testing.allocator.free(message);
@@ -164,7 +181,9 @@ test "an IOSurface shared between cg, Metal and a layer, without copies" {
     defer device.release();
 
     const size = 16;
-    const surface = try iosurface.Surface.init(.{ .width = size, .height = size, .name = "mac-zig interop" });
+    const surface = try iosurface.Surface.init(
+        .{ .width = size, .height = size, .name = "mac-zig interop" },
+    );
     defer surface.deinit();
 
     // 1. The CPU draws: the left half green, through CoreGraphics.
@@ -178,7 +197,13 @@ test "an IOSurface shared between cg, Metal and a layer, without copies" {
     }
 
     // 2. The GPU sees it: a texture over the same memory.
-    const descriptor = metal.TextureDescriptor.texture2DDescriptorWithPixelFormatWidthHeightMipmapped(.bgra8_unorm, size, size, false);
+    const descriptor =
+        TextureDescriptor.texture2DDescriptorWithPixelFormatWidthHeightMipmapped(
+            .bgra8_unorm,
+            size,
+            size,
+            false,
+        );
     descriptor.setUsage(.{ .shader_read = true, .render_target = true });
     descriptor.setStorageMode(.managed);
     const texture = device.newTextureWithDescriptorIosurfacePlane(descriptor, surface, 0).?;
@@ -186,7 +211,10 @@ test "an IOSurface shared between cg, Metal and a layer, without copies" {
     try std.testing.expectEqual(surface.id(), texture.iosurface().?.id());
 
     var pixel: [4]u8 = undefined;
-    const region: metal.Region = .{ .origin = .{ .x = 2, .y = 8, .z = 0 }, .size = .{ .width = 1, .height = 1, .depth = 1 } };
+    const region: metal.Region = .{
+        .origin = .{ .x = 2, .y = 8, .z = 0 },
+        .size = .{ .width = 1, .height = 1, .depth = 1 },
+    };
     texture.getBytesBytesPerRowFromRegionMipmapLevel(&pixel, 4, region, 0);
     try std.testing.expectEqual([4]u8{ 0, 255, 0, 255 }, pixel); // B, G, R, A
 
@@ -243,16 +271,24 @@ test "a completion handler: a typed block, copied by Metal and called from its t
     commands.commit();
 
     try std.testing.expect(semaphore.wait(5));
-    try std.testing.expectEqual(@backingInt(generated.CommandBufferStatus.completed), status.load(.acquire));
+    try std.testing.expectEqual(
+        @backingInt(generated.CommandBufferStatus.completed),
+        status.load(.acquire),
+    );
 }
 
 test "every generated constant and function compiles" {
     @setEvalBranchQuota(1_000_000);
+    var compiled: usize = 0;
     inline for (@typeInfo(generated).@"struct".decl_names) |name| {
         const member = @field(generated, name);
         const info = @typeInfo(@TypeOf(member));
-        if (info == .@"fn" and !info.@"fn".is_generic) std.mem.doNotOptimizeAway(&member);
+        if (info == .@"fn" and !info.@"fn".is_generic) {
+            std.mem.doNotOptimizeAway(&member);
+            compiled += 1;
+        }
     }
+    try std.testing.expect(compiled > 0);
 }
 
 test "QuartzCore's constants and functions, called" {
@@ -275,8 +311,9 @@ test "an asynchronous API, waited on with std.Io" {
 
     // Compiles on Metal's own threads; `wait` is an ordinary Io wait.
     {
-        // P3 exception: this test MAY use a global allocator, because the handler may free the state on its own
-        // thread, which `std.testing.allocator` does not allow. The test MUST free what it allocates.
+        // R3 exception: this test MAY use a global allocator, because the handler may free the
+        // state on its own thread, which `std.testing.allocator` does not allow. The test MUST free
+        // what it allocates.
         var done = try Compiled.init(std.heap.smp_allocator, std.testing.io);
         defer done.deinit();
         const text = try foundation.String.init(shader);
@@ -291,14 +328,22 @@ test "an asynchronous API, waited on with std.Io" {
 
     // And a compile error comes back as a Zig error, with the NSError.
     {
-        // P3 exception: this test MAY use a global allocator, because the handler may free the state on its own
-        // thread, which `std.testing.allocator` does not allow. The test MUST free what it allocates.
+        // R3 exception: this test MAY use a global allocator, because the handler may free the
+        // state on its own thread, which `std.testing.allocator` does not allow. The test MUST free
+        // what it allocates.
         var done = try Compiled.init(std.heap.smp_allocator, std.testing.io);
         defer done.deinit();
-        device.newLibraryWithSourceOptionsCompletionHandler(.literal("not metal"), null, done.handler());
+        device.newLibraryWithSourceOptionsCompletionHandler(
+            .literal("not metal"),
+            null,
+            done.handler(),
+        );
 
         var details: foundation.ErrorObject = undefined;
-        try std.testing.expectError(error.Failed, foundation.valueOrError(try done.wait(), &details));
+        try std.testing.expectError(
+            error.Failed,
+            foundation.valueOrError(try done.wait(), &details),
+        );
         defer details.deinit();
         try std.testing.expect(details.localizedDescription().length() > 0);
     }
@@ -311,7 +356,13 @@ test "a render pass takes a typed stencil attachment" {
     const device = metal.createSystemDefaultDevice() orelse return error.SkipZigTest;
     defer device.release();
 
-    const descriptor = metal.TextureDescriptor.texture2DDescriptorWithPixelFormatWidthHeightMipmapped(.stencil8, 8, 8, false);
+    const descriptor =
+        TextureDescriptor.texture2DDescriptorWithPixelFormatWidthHeightMipmapped(
+            .stencil8,
+            8,
+            8,
+            false,
+        );
     descriptor.setUsage(.{ .render_target = true });
     descriptor.setStorageMode(.private);
     const stencil = device.newTextureWithDescriptor(descriptor).?;

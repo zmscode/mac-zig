@@ -1,9 +1,12 @@
 //! Writing a multi-page PDF, then reading it back and rasterising a page.
 //!
 //!     zig build run-pdf
-
-// P3 exception (this file): this example MAY allocate as it runs, because it does one thing and exits.
-// It MUST free what it allocates, as a longer-lived program would have to.
+//!
+//! R3 exception: this example MAY allocate as it runs, because it does one thing and exits.
+//! It MUST free what it allocates, as a longer-lived program would have to.
+//!
+//! R5 exception: an example MAY have no assertion, because it only shows the calls, and what
+//! they return is outside data. It MUST stop with an error when one fails.
 
 const std = @import("std");
 const mac = @import("mac");
@@ -124,7 +127,9 @@ fn readBack(path: []const u8) !void {
     ctx.concat(page.drawingTransform(.media, box, 0, true));
     ctx.drawPdfPage(page);
 
-    if (!mac.features.imageio) return std.debug.print("built without -Dimageio: not writing {s}\n", .{"page-2.png"});
+    if (!mac.features.imageio) {
+        return std.debug.print("built without -Dimageio: not writing {s}\n", .{"page-2.png"});
+    }
     try cg.imageio.writeContext(ctx, "page-2.png", .png, .{});
     std.debug.print("wrote page-2.png ({d}x{d})\n", .{
         ctx.bitmapWidth(),

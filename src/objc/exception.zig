@@ -9,7 +9,8 @@
 //!
 //! ```zig
 //! var caught: objc.Exception = undefined;
-//! const item = array.tryMsgSend(objc.Object, "objectAtIndex:", .{@as(objc.UInteger, 9)}, &caught) catch {
+//! const index = .{@as(objc.UInteger, 9)};
+//! const item = array.tryMsgSend(objc.Object, "objectAtIndex:", index, &caught) catch {
 //!     defer caught.deinit();
 //!     std.log.err("{f}", .{caught});
 //!     return;
@@ -29,10 +30,9 @@
 //!
 //! Nothing when nothing is thrown: on 64-bit, `@try` is a table entry, not
 //! code on the fast path. The call is no longer inlined, which is all.
-
-// P8 exception (this file): this module MAY reflect on types, because a call inside `@try` depends on the
-// function's signature.
-// It MUST run at compile time, and only to build the context for one call.
+//!
+//! R8 exception: this module MAY reflect on types, because a call inside `@try` depends on the
+//! function's signature. It MUST run at compile time, and only to build the context for one call.
 
 const std = @import("std");
 const abi = @import("abi.zig");
@@ -45,6 +45,8 @@ const cast = @import("../cast.zig");
 const Object = @import("object.zig").Object;
 
 extern fn mac_zig_objc_try(
+    // R9 exception: this MAY be a function pointer, because the `@try` is in C and calls back. It
+    // MUST be the body of one call to `run`.
     body: *const fn (context: ?*anyopaque) callconv(.c) void,
     context: ?*anyopaque,
 ) abi.Id;
@@ -60,23 +62,34 @@ pub const Exception = struct {
     /// The exception's name -- `NSRangeException`,
     /// `NSInvalidArgumentException` -- in memory the caller owns. Empty if
     /// what was thrown is not an `NSException`.
-    // P3 exception: this MAY allocate outside setup, because the length is known only once the value
-    // exists. It MUST use only the allocator it is given, and free on every failure.
+    // R3 exception: this MAY allocate outside setup, because the length is known only once the
+    // value exists. It MUST use only the allocator it is given, and free on every failure.
     pub fn name(self: Exception, allocator: std.mem.Allocator) errors.CopyError![]u8 {
         return self.stringProperty(allocator, "name");
     }
 
     /// Why it was thrown, in memory the caller owns. Empty if there is no
     /// reason, or if what was thrown is not an `NSException`.
-    // P3 exception: this MAY allocate outside setup, because the length is known only once the value
-    // exists. It MUST use only the allocator it is given, and free on every failure.
+    // R3 exception: this MAY allocate outside setup, because the length is known only once the
+    // value exists. It MUST use only the allocator it is given, and free on every failure.
     pub fn reason(self: Exception, allocator: std.mem.Allocator) errors.CopyError![]u8 {
         return self.stringProperty(allocator, "reason");
     }
 
-    fn stringProperty(self: Exception, allocator: std.mem.Allocator, comptime property: [:0]const u8) errors.CopyError![]u8 {
+    // R3 exception: this MAY take an allocator outside setup, because it is part of `name` and
+    // `reason`, which copies out a result whose length only the system knows. It MUST free on every
+    // failure.
+    fn stringProperty(
+        self: Exception,
+        allocator: std.mem.Allocator,
+        comptime property: [:0]const u8,
+    ) errors.CopyError![]u8 {
         if (!self.object.respondsTo(property)) return allocator.alloc(u8, 0);
-        const text = self.object.msgSend(?Object, property, .{}) orelse return allocator.alloc(u8, 0);
+        const text = self.object.msgSend(
+            ?Object,
+            property,
+            .{},
+        ) orelse return allocator.alloc(u8, 0);
         const string = text.asCf(cf.String) orelse return allocator.alloc(u8, 0);
         return string.toOwnedSlice(allocator);
     }
@@ -86,6 +99,8 @@ pub const Exception = struct {
     pub fn format(self: Exception, writer: *std.Io.Writer) std.Io.Writer.Error!void {
         var buffer: [1024]u8 = undefined;
         var fixed = std.heap.FixedBufferAllocator.init(&buffer);
+        // R3 exception: this MAY make an allocator here, because it is over a buffer on the stack
+        // and reaches no other memory. It MUST NOT outlive `buffer`.
         const allocator = fixed.allocator();
         // What does not fit is left out: this is for a log line.
         const n = self.name(allocator) catch "";
@@ -143,6 +158,8 @@ pub fn trySend(
 }
 
 fn run(
+    // R9 exception: this MAY be a function pointer, because the `@try` is in C and calls back. It
+    // MUST be the body of one call to `run`.
     body: *const fn (?*anyopaque) callconv(.c) void,
     context: ?*anyopaque,
     caught: ?*Exception,

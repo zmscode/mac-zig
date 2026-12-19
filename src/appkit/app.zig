@@ -37,6 +37,10 @@
 //! | `shouldQuit(context) bool`         | asked to quit; false refuses                |
 //! | `willQuit(context) void`           | about to stop, after `shouldQuit` agreed    |
 //! | `reopened(context, visible) bool`  | the Dock icon was clicked                   |
+//!
+//! R5 exception: a function MAY have no assertion, because most of them only convert their
+//! arguments and call Apple's API. What comes back is outside data, so it MUST be handled as
+//! an error or a null, not asserted. A function with a contract of its own MUST assert it.
 
 const std = @import("std");
 const cast = @import("../cast.zig");
@@ -73,7 +77,7 @@ pub const Options = struct {
 /// Runs the application until it quits. See the top of this file.
 /// `context` is a pointer handed to every handler; `Handlers` is a struct
 /// of the optional functions listed there.
-// P8 exception: `context` MAY be `anytype`, because the caller's state can be any type.
+// R8 exception: `context` MAY be `anytype`, because the caller's state can be any type.
 // It MUST be a pointer to one item, which `cast.checkPointer` checks.
 pub fn run(options: Options, context: anytype, comptime Handlers: type) void {
     const C = @TypeOf(context);
@@ -85,13 +89,19 @@ pub fn run(options: Options, context: anytype, comptime Handlers: type) void {
             if (@hasDecl(Handlers, "launched")) Handlers.launched(cast.restore(C, pointer));
         }
         fn shouldQuit(pointer: ?*anyopaque) bool {
-            return if (@hasDecl(Handlers, "shouldQuit")) Handlers.shouldQuit(cast.restore(C, pointer)) else true;
+            return if (@hasDecl(Handlers, "shouldQuit"))
+                Handlers.shouldQuit(cast.restore(C, pointer))
+            else
+                true;
         }
         fn willQuit(pointer: ?*anyopaque) void {
             if (@hasDecl(Handlers, "willQuit")) Handlers.willQuit(cast.restore(C, pointer));
         }
         fn reopened(pointer: ?*anyopaque, visible: bool) bool {
-            return if (@hasDecl(Handlers, "reopened")) Handlers.reopened(cast.restore(C, pointer), visible) else true;
+            return if (@hasDecl(Handlers, "reopened"))
+                Handlers.reopened(cast.restore(C, pointer), visible)
+            else
+                true;
         }
     };
 
@@ -128,7 +138,8 @@ fn appName(name: ?[:0]const u8) String {
     // A name that is not UTF-8 is left blank: it is only a menu's title.
     if (name) |given| return (String.init(given) catch String.literal("")).autorelease();
     const bundle = objc.getClass("NSBundle").?.msgSend(objc.Object, "mainBundle", .{});
-    if (bundle.msgSend(?String, "objectForInfoDictionaryKey:", .{String.literal("CFBundleName")})) |bundled| {
+    const key = String.literal("CFBundleName");
+    if (bundle.msgSend(?String, "objectForInfoDictionaryKey:", .{key})) |bundled| {
         return bundled;
     }
     const info = objc.getClass("NSProcessInfo").?.msgSend(objc.Object, "processInfo", .{});
@@ -142,7 +153,8 @@ pub fn stop() void {
     app.stop(null);
     // The loop only notices once it has an event to finish, and a stop
     // from a timer or a dispatched block may have none; this is one.
-    const wake = Event.otherEventWithTypeLocationModifierFlagsTimestampWindowNumberContextSubtypeData1Data2(
+    const wake = Event
+        .otherEventWithTypeLocationModifierFlagsTimestampWindowNumberContextSubtypeData1Data2(
         .application_defined,
         .zero,
         .{},
@@ -164,7 +176,7 @@ pub fn requestQuit() void {
 
 /// Runs `f(context)` on the main thread, soon. The way back to AppKit
 /// from another thread.
-// P8 exception: `context` MAY be `anytype`, because the caller's state can be any type.
+// R8 exception: `context` MAY be `anytype`, because the caller's state can be any type.
 // It MUST be a pointer to one item, which `cast.checkPointer` checks.
 pub fn onMain(context: anytype, comptime f: fn (@TypeOf(context)) void) void {
     dispatch.Queue.main().async(context, f);
@@ -186,17 +198,21 @@ const Delegate = objc.Subclass(.{
     .protocols = .{generated.ApplicationDelegate},
 }, struct {
     context: ?*anyopaque = null,
-    // P9 exception: this MAY be a stored function pointer, because it is the handler of one event,
-    // set once and called at one place. It MUST NOT grow into a table that code is dispatched through.
+    // R9 exception: this MAY be a stored function pointer, because it is the handler of one event,
+    // set once and called at one place. It MUST NOT grow into a table that code is dispatched
+    // through.
     launched: *const fn (?*anyopaque) void = noLaunch,
-    // P9 exception: this MAY be a stored function pointer, because it is the handler of one event,
-    // set once and called at one place. It MUST NOT grow into a table that code is dispatched through.
+    // R9 exception: this MAY be a stored function pointer, because it is the handler of one event,
+    // set once and called at one place. It MUST NOT grow into a table that code is dispatched
+    // through.
     should_quit: *const fn (?*anyopaque) bool = alwaysQuit,
-    // P9 exception: this MAY be a stored function pointer, because it is the handler of one event,
-    // set once and called at one place. It MUST NOT grow into a table that code is dispatched through.
+    // R9 exception: this MAY be a stored function pointer, because it is the handler of one event,
+    // set once and called at one place. It MUST NOT grow into a table that code is dispatched
+    // through.
     will_quit: *const fn (?*anyopaque) void = noLaunch,
-    // P9 exception: this MAY be a stored function pointer, because it is the handler of one event,
-    // set once and called at one place. It MUST NOT grow into a table that code is dispatched through.
+    // R9 exception: this MAY be a stored function pointer, because it is the handler of one event,
+    // set once and called at one place. It MUST NOT grow into a table that code is dispatched
+    // through.
     reopened: *const fn (?*anyopaque, bool) bool = alwaysReopen,
     quit_after_last_window_closes: bool = true,
     activate: bool = true,
@@ -214,13 +230,20 @@ const Delegate = objc.Subclass(.{
         if (self.activate) {
             const app = Application.sharedApplication();
             // -activate is macOS 14; before that, the older spelling.
-            if (app.object.respondsTo("activate")) app.activate() else app.activateIgnoringOtherApps(true);
+            if (app.object.respondsTo("activate")) {
+                app.activate();
+            } else {
+                app.activateIgnoringOtherApps(true);
+            }
         }
     }
 
     /// Every route to quitting comes through here. Instead of letting
     /// AppKit call exit(), stop the loop so that `run` returns.
-    pub fn @"applicationShouldTerminate:"(self: *@This(), _: objc.Object) generated.ApplicationTerminateReply {
+    pub fn @"applicationShouldTerminate:"(
+        self: *@This(),
+        _: objc.Object,
+    ) generated.ApplicationTerminateReply {
         if (self.should_quit(self.context)) {
             self.will_quit(self.context);
             stop();
@@ -228,11 +251,18 @@ const Delegate = objc.Subclass(.{
         return .cancel;
     }
 
-    pub fn @"applicationShouldTerminateAfterLastWindowClosed:"(self: *@This(), _: objc.Object) bool {
+    pub fn @"applicationShouldTerminateAfterLastWindowClosed:"(
+        self: *@This(),
+        _: objc.Object,
+    ) bool {
         return self.quit_after_last_window_closes;
     }
 
-    pub fn @"applicationShouldHandleReopen:hasVisibleWindows:"(self: *@This(), _: objc.Object, visible: bool) bool {
+    pub fn @"applicationShouldHandleReopen:hasVisibleWindows:"(
+        self: *@This(),
+        _: objc.Object,
+        visible: bool,
+    ) bool {
         return self.reopened(self.context, visible);
     }
 });
@@ -249,14 +279,28 @@ fn standardMenu(name: String) Menu {
     addItem(app_menu, "About ", name, "orderFrontStandardAboutPanel:", "", .{});
     app_menu.addItem(MenuItem.separatorItem());
     addItem(app_menu, "Hide ", name, "hide:", "h", .{ .command = true });
-    addItem(app_menu, "Hide Others", .literal(""), "hideOtherApplications:", "h", .{ .command = true, .option = true });
+    addItem(
+        app_menu,
+        "Hide Others",
+        .literal(""),
+        "hideOtherApplications:",
+        "h",
+        .{ .command = true, .option = true },
+    );
     addItem(app_menu, "Show All", .literal(""), "unhideAllApplications:", "", .{});
     app_menu.addItem(MenuItem.separatorItem());
     addItem(app_menu, "Quit ", name, "terminate:", "q", .{ .command = true });
     submenu(bar, app_menu, "");
 
     const window_menu = Menu.alloc().initWithTitle(.literal("Window")).autorelease();
-    addItem(window_menu, "Minimize", .literal(""), "performMiniaturize:", "m", .{ .command = true });
+    addItem(
+        window_menu,
+        "Minimize",
+        .literal(""),
+        "performMiniaturize:",
+        "m",
+        .{ .command = true },
+    );
     addItem(window_menu, "Zoom", .literal(""), "performZoom:", "", .{});
     window_menu.addItem(MenuItem.separatorItem());
     addItem(window_menu, "Close", .literal(""), "performClose:", "w", .{ .command = true });
@@ -275,14 +319,22 @@ fn addItem(
     modifiers: generated.EventModifierFlags,
 ) void {
     const full = String.literal(title).appending(suffix);
-    const item = MenuItem.alloc().initWithTitleActionKeyEquivalent(full, objc.Sel.cached(action), .literal(key));
+    const item = MenuItem.alloc().initWithTitleActionKeyEquivalent(
+        full,
+        objc.Sel.cached(action),
+        .literal(key),
+    );
     item.setKeyEquivalentModifierMask(modifiers);
     menu.addItem(item);
     item.release();
 }
 
 fn submenu(bar: Menu, menu: Menu, comptime title: [:0]const u8) void {
-    const holder = MenuItem.alloc().initWithTitleActionKeyEquivalent(.literal(title), null, .literal(""));
+    const holder = MenuItem.alloc().initWithTitleActionKeyEquivalent(
+        .literal(title),
+        null,
+        .literal(""),
+    );
     holder.setSubmenu(menu);
     bar.addItem(holder);
     holder.release();

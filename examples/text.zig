@@ -1,6 +1,9 @@
 //! Text: measuring, aligning, and the flipped-context correction.
 //!
 //!     zig build run-text
+//!
+//! R5 exception: an example MAY have no assertion, because it only shows the calls, and what
+//! they return is outside data. It MUST stop with an error when one fails.
 
 const std = @import("std");
 const mac = @import("mac");
@@ -54,7 +57,9 @@ pub fn main() !void {
 
     try drawBody(ctx, body_font);
 
-    if (!mac.features.imageio) return std.debug.print("built without -Dimageio: not writing {s}\n", .{"text.png"});
+    if (!mac.features.imageio) {
+        return std.debug.print("built without -Dimageio: not writing {s}\n", .{"text.png"});
+    }
     try cg.imageio.writeContext(ctx, "text.png", .png, .{});
     std.debug.print("wrote text.png ({d}x{d})\n", .{ width, height });
 }

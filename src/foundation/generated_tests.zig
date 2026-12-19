@@ -1,8 +1,8 @@
 //! The generated Foundation wrappers: that all of them compile, and that a
 //! sample of them does what Foundation documents.
-
-// P8 exception (this file): the first test MAY reflect on the generated file, because naming each of
-// its thousands of declarations is not practical. It MUST NOT be used outside a test.
+//!
+//! R8 exception: the first test MAY reflect on the generated file, because naming each of
+//! its thousands of declarations is not practical. It MUST NOT be used outside a test.
 
 const std = @import("std");
 const objc = @import("../objc/objc.zig");
@@ -23,7 +23,10 @@ test "every generated method, constant and function compiles" {
             inline for (@typeInfo(member).@"struct".decl_names) |decl| {
                 const method = @field(member, decl);
                 const method_info = @typeInfo(@TypeOf(method));
-                if (method_info == .@"fn" and !method_info.@"fn".is_generic) std.mem.doNotOptimizeAway(&method);
+                if (method_info == .@"fn" and
+                    !method_info.@"fn".is_generic) std.mem.doNotOptimizeAway(
+                    &method,
+                );
             }
             inline for (@typeInfo(member.signatures).@"struct".decl_names) |decl| {
                 std.debug.assert(@typeInfo(@field(member.signatures, decl)) == .@"fn");
@@ -36,10 +39,18 @@ test "Foundation's constants and functions, called" {
     const pool = objc.AutoreleasePool.init();
     defer pool.deinit();
 
-    try std.testing.expect(foundation.all.runLoopCommonModes().eql(.literal("kCFRunLoopCommonModes")));
+    try std.testing.expect(
+        foundation.all.runLoopCommonModes().eql(.literal("kCFRunLoopCommonModes")),
+    );
     try std.testing.expect(foundation.all.homeDirectory().hasPrefix(.literal("/")));
-    try std.testing.expect(foundation.all.stringFromSelector(objc.sel("initWithFrame:")).eql(.literal("initWithFrame:")));
-    try std.testing.expect(foundation.all.selectorFromString(.literal("count")).eql(objc.sel("count")));
+    try std.testing.expect(
+        foundation.all.stringFromSelector(
+            objc.sel("initWithFrame:"),
+        ).eql(.literal("initWithFrame:")),
+    );
+    try std.testing.expect(
+        foundation.all.selectorFromString(.literal("count")).eql(objc.sel("count")),
+    );
     try std.testing.expect(foundation.all.cocoaErrorDomain().eql(.literal("NSCocoaErrorDomain")));
 }
 
@@ -63,9 +74,18 @@ test "the file manager, through a temporary directory" {
     defer pool.deinit();
 
     const files = foundation.all.FileManager.defaultManager();
-    const base = files.temporaryDirectory().appendingPathComponent(.literal("mac-zig-test")).path().?;
+    const base = files.temporaryDirectory().appendingPathComponent(
+        .literal("mac-zig-test"),
+    ).path().?;
     var failure: objc.abi.Id = null;
-    try std.testing.expect(files.createDirectoryAtPathWithIntermediateDirectoriesAttributesError(base, true, null, &failure));
+    try std.testing.expect(
+        files.createDirectoryAtPathWithIntermediateDirectoriesAttributesError(
+            base,
+            true,
+            null,
+            &failure,
+        ),
+    );
     // Best effort: the next run starts by creating it again if it is there.
     defer _ = files.removeItemAtPathError(base, null);
 
@@ -91,7 +111,9 @@ test "user defaults, in a suite of their own" {
     const pool = objc.AutoreleasePool.init();
     defer pool.deinit();
 
-    const defaults = foundation.all.UserDefaults.alloc().initWithSuiteName(.literal("io.github.zmscode.mac-zig.test")).?;
+    const defaults = foundation.all.UserDefaults.alloc().initWithSuiteName(
+        .literal("io.github.zmscode.mac-zig.test"),
+    ).?;
     defer defaults.release();
     defaults.setIntegerForKey(42, .literal("answer"));
     try std.testing.expectEqual(@as(objc.Integer, 42), defaults.integerForKey(.literal("answer")));
@@ -112,7 +134,12 @@ test "notifications, observed by a typed block" {
     }.body);
 
     const center = foundation.all.NotificationCenter.defaultCenter();
-    const token = center.addObserverForNameObjectQueueUsingBlock(.literal("MacZigTestNotification"), null, null, block.ref());
+    const token = center.addObserverForNameObjectQueueUsingBlock(
+        .literal("MacZigTestNotification"),
+        null,
+        null,
+        block.ref(),
+    );
     center.postNotificationNameObject(.literal("MacZigTestNotification"), null);
     center.postNotificationNameObject(.literal("MacZigTestNotification"), null);
     center.removeObserver(token);
@@ -127,9 +154,15 @@ test "JSON, both ways" {
     const JSON = foundation.all.JSONSerialization;
     const source = foundation.Data.init("{\"name\":\"zig\",\"stars\":42}");
     defer source.deinit();
-    const parsed = foundation.Dictionary(String, objc.Object).from(JSON.jsonObjectWithDataOptionsError(source, .{}, null).?);
+    const parsed = foundation.Dictionary(String, objc.Object).from(
+        JSON.jsonObjectWithDataOptionsError(source, .{}, null).?,
+    );
     try std.testing.expect(parsed.get(.literal("name")).?.eql(String.literal("zig").object));
     try std.testing.expect(JSON.isValidJSONObject(parsed.object));
-    const encoded = JSON.dataWithJSONObjectOptionsError(parsed.object, .{ .sorted_keys = true }, null).?;
+    const encoded = JSON.dataWithJSONObjectOptionsError(
+        parsed.object,
+        .{ .sorted_keys = true },
+        null,
+    ).?;
     try std.testing.expectEqualStrings("{\"name\":\"zig\",\"stars\":42}", encoded.bytes());
 }

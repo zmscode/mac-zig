@@ -1,4 +1,8 @@
 //! `NSError`, and the out-parameter convention that produces it.
+//!
+//! R5 exception: a function MAY have no assertion, because most of them only convert their
+//! arguments and call Apple's API. What comes back is outside data, so it MUST be handled as
+//! an error or a null, not asserted. A function with a contract of its own MUST assert it.
 
 const std = @import("std");
 const objc = @import("../objc/objc.zig");
@@ -57,7 +61,10 @@ pub const ErrorObject = extern struct {
     pub fn format(self: ErrorObject, writer: *std.Io.Writer) std.Io.Writer.Error!void {
         const pool = objc.AutoreleasePool.init();
         defer pool.deinit();
-        try writer.print("{f} {d}: {f}", .{ self.domain(), self.code(), self.localizedDescription() });
+        try writer.print(
+            "{f} {d}: {f}",
+            .{ self.domain(), self.code(), self.localizedDescription() },
+        );
     }
 };
 
@@ -74,9 +81,14 @@ pub const ErrorObject = extern struct {
 /// ```
 ///
 /// The value is the completion's, and lives until its `deinit`.
-// P8 exception: `result` MAY be `anytype`, because its type depends on the completion handler's. It
-// MUST be a tuple of two optionals, the second an `ErrorObject`; nothing else compiles.
-pub fn valueOrError(result: anytype, details: ?*ErrorObject) errors.Error!@typeInfo(@TypeOf(result[0])).optional.child {
+pub fn valueOrError(
+    // R8 exception: `result` MAY be `anytype`, because its type depends on the completion
+    // handler's. It MUST be a tuple of two optionals, the second an `ErrorObject`; nothing else
+    // compiles.
+    result: anytype,
+    details: ?*ErrorObject,
+    // R8 exception: see `result` above; this names the type of the value in it.
+) errors.Error!@typeInfo(@TypeOf(result[0])).optional.child {
     if (result[0]) |value| return value;
     if (details) |out| {
         out.* = if (result[1]) |failure|
@@ -113,6 +125,10 @@ pub const Slot = struct {
     pub fn makeUnknown() Object {
         const domain = String.literal("MacZigUnknownError");
         return objc.getClass("NSError").?.msgSend(Object, "alloc", .{})
-            .msgSend(Object, "initWithDomain:code:userInfo:", .{ domain, @as(objc.Integer, 0), @as(?Object, null) });
+            .msgSend(
+            Object,
+            "initWithDomain:code:userInfo:",
+            .{ domain, @as(objc.Integer, 0), @as(?Object, null) },
+        );
     }
 };

@@ -11,6 +11,10 @@
 //! from a display call usually means a stale `Display`, while
 //! `error.CannotComplete` usually means the user has not granted the
 //! permission the call needs.
+//!
+//! R5 exception: a function MAY have no assertion, because most of them only convert their
+//! arguments and call Apple's API. What comes back is outside data, so it MUST be handled as
+//! an error or a null, not asserted. A function with a contract of its own MUST assert it.
 
 const std = @import("std");
 const raw = @import("mac_raw");
@@ -53,7 +57,7 @@ pub const CopyError = Error || std.mem.Allocator.Error;
 /// while null that means *absent* -- no palette on this surface, no data on
 /// this context -- is returned as an optional instead. A `?T` from this
 /// binding is a real answer; an error is a failure.
-// P8 exception: this MAY take `anytype`, because the translated API has a pointer type per
+// R8 exception: this MAY take `anytype`, because the translated API has a pointer type per
 // handle and the result keeps it. `pointer` MUST be an optional; nothing else compiles.
 pub inline fn checkPtr(pointer: anytype) Error!@TypeOf(pointer.?) {
     return pointer orelse Error.Failed;

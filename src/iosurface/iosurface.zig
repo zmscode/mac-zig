@@ -21,8 +21,9 @@
 //!     ctx.fillRect(.init(0, 0, 640, 480));
 //! }
 //!
-//! const texture = device.newTextureWithDescriptorIosurfacePlane(descriptor, surface, 0);  // or the GPU
-//! layer.setContents(objc.Object.fromCf(surface));                                           // or a layer
+//! // the GPU:
+//! const texture = device.newTextureWithDescriptorIosurfacePlane(descriptor, surface, 0);
+//! // or a layer: layer.setContents(objc.Object.fromCf(surface));
 //! ```
 //!
 //! ## Locking
@@ -31,6 +32,10 @@
 //! the GPU may otherwise be using it, or the memory may not be mapped at
 //! all. `lock` returns a `Locked`, which is the only way to reach the
 //! bytes; `unlock` it -- with `defer` -- when done.
+//!
+//! R5 exception: a function MAY have no assertion, because most of them only convert their
+//! arguments and call Apple's API. What comes back is outside data, so it MUST be handled as
+//! an error or a null, not asserted. A function with a contract of its own MUST assert it.
 
 const std = @import("std");
 const raw = @import("mac_raw");
@@ -141,7 +146,10 @@ pub const Surface = struct {
         // Exactly what `Dictionary.init` asks for: a key and a value a pair.
         var buffer: [properties_max * 2]?*const anyopaque = undefined;
         var fixed = std.heap.FixedBufferAllocator.init(std.mem.asBytes(&buffer));
-        const properties = cf.Dictionary.init(fixed.allocator(), pairs[0..count]) catch |err| switch (err) {
+        const properties = cf.Dictionary.init(
+            fixed.allocator(),
+            pairs[0..count],
+        ) catch |err| switch (err) {
             // The buffer above is always enough, so this is CoreFoundation's.
             error.OutOfMemory => return Error.Failed,
             else => |other| return other,
@@ -254,7 +262,9 @@ pub const Surface = struct {
     /// file.
     pub fn lock(self: Surface, options: LockOptions) Error!Locked {
         var seed_value: u32 = 0;
-        if (raw.IOSurfaceLock(self.handle, @bitCast(options), &seed_value) != 0) return Error.Failed;
+        if (raw.IOSurfaceLock(self.handle, @bitCast(options), &seed_value) != 0) {
+            return Error.Failed;
+        }
         return .{ .surface = self, .options = options, .seed = seed_value };
     }
 };
@@ -275,7 +285,10 @@ pub const Locked = struct {
     /// Every byte of the surface: `bytesPerRow() * height()` and then some.
     /// Only for as long as the lock is held.
     pub fn bytes(self: Locked) []u8 {
-        return cast.bytes(raw.IOSurfaceGetBaseAddress(self.surface.handle).?, self.surface.allocSize());
+        return cast.bytes(
+            raw.IOSurfaceGetBaseAddress(self.surface.handle).?,
+            self.surface.allocSize(),
+        );
     }
 
     /// Row `y`, from the top, without its padding.
@@ -294,7 +307,8 @@ pub const Locked = struct {
     /// The context's origin is at the bottom left, as always; row 0 of the
     /// surface is its top.
     pub fn initContext(self: Locked) Error!cg.Context {
-        if (self.surface.pixelFormat() != .bgra or self.options.read_only) return Error.IllegalArgument;
+        if (self.surface.pixelFormat() != .bgra or self.options.read_only)
+            return Error.IllegalArgument;
         return cg.Context.initBitmap(.{
             .width = self.surface.width(),
             .height = self.surface.height(),
@@ -357,5 +371,8 @@ test "a surface too big to describe is refused" {
         .{ .width = 1, .height = huge, .bytes_per_row = 4 },
     ));
     // Countable, but no machine has the memory.
-    try std.testing.expectError(Error.Failed, Surface.init(.{ .width = 1 << 40, .height = 1 << 20 }));
+    try std.testing.expectError(
+        Error.Failed,
+        Surface.init(.{ .width = 1 << 40, .height = 1 << 20 }),
+    );
 }

@@ -9,10 +9,9 @@
 //! type is built here, at compile time, from the argument tuple and the
 //! requested return type, and every value is converted with `abi.toAbi`
 //! on the way in and `abi.fromAbi` on the way out.
-
-// P8 exception (this file): this module MAY reflect on types, because the type of a send is built from its
-// arguments.
-// It MUST run at compile time, and reject arguments that are not a tuple.
+//!
+//! R8 exception: this module MAY reflect on types, because the type of a send is built from its
+//! arguments. It MUST run at compile time, and reject arguments that are not a tuple.
 
 const std = @import("std");
 const abi = @import("abi.zig");
@@ -84,9 +83,12 @@ inline fn call(
     }
     const s = sel.resolve(selector, @typeInfo(Args).@"struct".field_types.len);
 
-    // P9 exception: this MAY cast the trampoline, because objc_msgSend must be called as the method's
-    // own type. `Return` and `args` MUST match what the method is declared to take and return.
-    const function: *const SendFn(Receiver, Return, Args) = @ptrCast(abi.trampoline(Return, to_super));
+    // R9 exception: this MAY cast the trampoline, because objc_msgSend must be called as the
+    // method's own type. `Return` and `args` MUST match what the method is declared to take and
+    // return.
+    const function: *const SendFn(Receiver, Return, Args) = @ptrCast(
+        abi.trampoline(Return, to_super),
+    );
 
     var c_args: CArgs(Receiver, Args) = undefined;
     c_args[0] = receiver;

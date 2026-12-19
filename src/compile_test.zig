@@ -1,8 +1,8 @@
 //! Zig analyses only what is used, so a wrapper that no test calls can be
 //! broken without anyone knowing. This names every one of them.
-
-// P8 exception (this file): this test MAY reflect on the package, because a declaration it has to be
-// told about is one it can miss. It MUST NOT be used outside a test.
+//!
+//! R8 exception: this test MAY reflect on the package, because a declaration it has to be
+//! told about is one it can miss. It MUST NOT be used outside a test.
 
 const std = @import("std");
 const mac = @import("mac.zig");

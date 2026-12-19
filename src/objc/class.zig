@@ -1,9 +1,9 @@
 //! Classes: looking them up, sending them messages, and defining new ones
 //! from Zig.
-
-// P8 exception (this file): this module MAY reflect on types, because a method's C signature is read from
-// the Zig function's.
-// It MUST run at compile time, and reject a function that is not shaped like a method.
+//!
+//! R8 exception: this module MAY reflect on types, because a method's C signature is read from
+//! the Zig function's. It MUST run at compile time, and reject a function that is not shaped like a
+//! method.
 
 const std = @import("std");
 const raw = @import("mac_raw");
@@ -98,7 +98,10 @@ pub const Class = extern struct {
     /// True when instances respond to `selector`. This asks the class, so
     /// it works before any instance exists.
     pub inline fn respondsTo(self: Class, selector: anytype) bool {
-        return abi.fromAbi(bool, raw.class_respondsToSelector(self.value, sel.from(selector).value));
+        return abi.fromAbi(
+            bool,
+            raw.class_respondsToSelector(self.value, sel.from(selector).value),
+        );
     }
 
     /// True when this class, or a superclass, adopts `protocol`.
@@ -106,7 +109,9 @@ pub const Class = extern struct {
         var current: ?Class = self;
         for (0..depth_max) |_| {
             const class = current orelse return false;
-            if (abi.fromAbi(bool, raw.class_conformsToProtocol(class.value, protocol.value))) return true;
+            if (abi.fromAbi(bool, raw.class_conformsToProtocol(class.value, protocol.value))) {
+                return true;
+            }
             current = class.superclass();
         }
         @panic("a class with more superclasses than depth_max");
@@ -151,8 +156,8 @@ pub const Class = extern struct {
         const added = raw.class_addMethod(
             self.value,
             s.value,
-            // P9 exception: this MAY cast the function to `IMP`, because the runtime stores every method as
-            // one type. The encoding next to it MUST be made from the same `imp`.
+            // R9 exception: this MAY cast the function to `IMP`, because the runtime stores every
+            // method as one type. The encoding next to it MUST be made from the same `imp`.
             @ptrCast(abi.adapt(imp)),
             encoding.method(@TypeOf(imp)),
         );
@@ -168,8 +173,8 @@ pub const Class = extern struct {
         _ = raw.class_replaceMethod(
             self.value,
             s.value,
-            // P9 exception: this MAY cast the function to `IMP`, because the runtime stores every method as
-            // one type. The encoding next to it MUST be made from the same `imp`.
+            // R9 exception: this MAY cast the function to `IMP`, because the runtime stores every
+            // method as one type. The encoding next to it MUST be made from the same `imp`.
             @ptrCast(abi.adapt(imp)),
             encoding.method(@TypeOf(imp)),
         );
@@ -186,6 +191,7 @@ pub const Class = extern struct {
     /// struct's default field values are *not* applied. Make zero the
     /// starting state, or set the variable in an `init` override.
     pub fn addIvar(self: Class, comptime T: type, ivar_name: [:0]const u8) Error!void {
+        std.debug.assert(ivar_name.len > 0);
         const added = raw.class_addIvar(
             self.value,
             ivar_name.ptr,
@@ -199,7 +205,9 @@ pub const Class = extern struct {
     /// Declares that this class adopts `protocol`. Fails when it already
     /// does. The methods themselves still have to be added.
     pub fn addProtocol(self: Class, protocol: Protocol) Error!void {
-        if (!abi.fromAbi(bool, raw.class_addProtocol(self.value, protocol.value))) return Error.Failed;
+        if (!abi.fromAbi(bool, raw.class_addProtocol(self.value, protocol.value))) {
+            return Error.Failed;
+        }
     }
 };
 

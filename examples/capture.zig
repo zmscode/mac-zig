@@ -9,9 +9,13 @@
 //! Needs Screen Recording permission for the terminal it runs in (System
 //! Settings > Privacy & Security > Screen & System Audio Recording). The
 //! first run asks.
-
-// P3 exception (this file): this example MAY allocate as it runs, because it captures for a moment and
-// exits. Its waits finish on ScreenCaptureKit's threads, so `gpa` MUST be safe to free from any thread.
+//!
+//! R3 exception: this example MAY allocate as it runs, because it captures for a moment and
+//! exits. Its waits finish on ScreenCaptureKit's threads, so `gpa` MUST be safe to free from any
+//! thread.
+//!
+//! R5 exception: an example MAY have no assertion, because it only shows the calls, and what
+//! they return is outside data. It MUST stop with an error when one fails.
 
 const std = @import("std");
 const mac = @import("mac");
@@ -42,7 +46,8 @@ const Options = struct {
                 i += 1;
                 options.seconds = try std.fmt.parseFloat(f64, args[i]);
                 // Written so that NaN is refused as well.
-                if (!(options.seconds > 0 and options.seconds <= seconds_max)) return error.SecondsOutOfRange;
+                if (!(options.seconds > 0 and options.seconds <= seconds_max))
+                    return error.SecondsOutOfRange;
             } else if (std.mem.eql(u8, args[i], "--screenshot")) {
                 i += 1;
                 options.screenshot_path = args[i];
@@ -59,7 +64,10 @@ const Gpu = struct {
 
     fn init() !Gpu {
         if (comptime !mac.features.metal) return .{ .device = {}, .cache = null };
-        const device = metal.createSystemDefaultDevice() orelse return .{ .device = null, .cache = null };
+        const device = metal.createSystemDefaultDevice() orelse return .{
+            .device = null,
+            .cache = null,
+        };
         errdefer device.release();
         return .{ .device = device, .cache = try corevideo.MetalTextureCache.init(device) };
     }
@@ -142,7 +150,10 @@ pub fn main(init: std.process.Init) !void {
         displays.count(), content.windows().count(), content.applications().count(),
     });
     const display = displays.first() orelse return;
-    print("capturing display {d}: {d}x{d} points\n", .{ display.displayID(), display.width(), display.height() });
+    print(
+        "capturing display {d}: {d}x{d} points\n",
+        .{ display.displayID(), display.width(), display.height() },
+    );
 
     const filter = sck.ContentFilter.alloc().initWithDisplayExcludingWindows(display, .init(&.{}));
     defer filter.release();
@@ -159,7 +170,12 @@ pub fn main(init: std.process.Init) !void {
     return stream(io, filter, config, options.seconds);
 }
 
-fn saveScreenshot(io: std.Io, filter: sck.ContentFilter, config: sck.StreamConfiguration, path: []const u8) !void {
+fn saveScreenshot(
+    io: std.Io,
+    filter: sck.ContentFilter,
+    config: sck.StreamConfiguration,
+    path: []const u8,
+) !void {
     var details: mac.foundation.ErrorObject = undefined;
     const image = sck.screenshot(gpa, io, filter, config, &details) catch |err| {
         if (err == error.Failed) {
@@ -170,12 +186,19 @@ fn saveScreenshot(io: std.Io, filter: sck.ContentFilter, config: sck.StreamConfi
         return err;
     };
     defer image.deinit();
-    if (!mac.features.imageio) return std.debug.print("built without -Dimageio: not writing {s}\n", .{path});
+    if (!mac.features.imageio) {
+        return std.debug.print("built without -Dimageio: not writing {s}\n", .{path});
+    }
     try cg.imageio.writeImage(image, path, .png, .{});
     print("wrote {s}: {d}x{d}\n", .{ path, image.width(), image.height() });
 }
 
-fn stream(io: std.Io, filter: sck.ContentFilter, config: sck.StreamConfiguration, seconds: f64) !void {
+fn stream(
+    io: std.Io,
+    filter: sck.ContentFilter,
+    config: sck.StreamConfiguration,
+    seconds: f64,
+) !void {
     const gpu = try Gpu.init();
     defer gpu.deinit();
 
@@ -195,7 +218,10 @@ fn stream(io: std.Io, filter: sck.ContentFilter, config: sck.StreamConfiguration
     try capture.start(gpa, io, null);
     try io.sleep(.fromNanoseconds(@intFromFloat(seconds * std.time.ns_per_s)), .awake);
     try capture.stop(gpa, io, null);
-    const elapsed = @as(f64, @floatFromInt(started.durationTo(std.Io.Clock.awake.now(io)).nanoseconds)) / std.time.ns_per_s;
+    const elapsed = @as(
+        f64,
+        @floatFromInt(started.durationTo(std.Io.Clock.awake.now(io)).nanoseconds),
+    ) / std.time.ns_per_s;
 
     const frames = recorder.frames.load(.monotonic);
     print("{d} frames of {d}x{d} in {d:.2}s: {d:.1} fps, {d} as Metal textures\n", .{

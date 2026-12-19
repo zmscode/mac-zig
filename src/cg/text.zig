@@ -30,6 +30,10 @@
 //!
 //! In an unflipped context the text matrix should be the identity, which is
 //! what a fresh context already has.
+//!
+//! R5 exception: a function MAY have no assertion, because most of them only convert their
+//! arguments and call Apple's API. What comes back is outside data, so it MUST be handled as
+//! an error or a null, not asserted. A function with a contract of its own MUST assert it.
 
 const std = @import("std");
 const raw = @import("mac_raw");
@@ -72,7 +76,9 @@ pub const Font = struct {
     /// The system UI font, which is what matches the rest of the platform.
     pub fn initSystem(points: Float) Error!Font {
         return .{
-            .handle = try errors.checkPtr(CTFontCreateUIFontForLanguage(ui_font_system, points, null)),
+            .handle = try errors.checkPtr(
+                CTFontCreateUIFontForLanguage(ui_font_system, points, null),
+            ),
         };
     }
 
@@ -123,7 +129,7 @@ pub const Font = struct {
 
     /// The font's full name, in memory the caller owns. Worth checking
     /// after `init`, since an unknown name substitutes silently.
-    // P3 exception: this MAY allocate outside setup, because the length is known only once the
+    // R3 exception: this MAY allocate outside setup, because the length is known only once the
     // string exists. It MUST use only the allocator it is given, and free on every failure.
     pub fn fullName(self: Font, allocator: std.mem.Allocator) CopyError![]u8 {
         const name = cf.String.fromRaw(CTFontCopyFullName(self.handle)) orelse
@@ -293,7 +299,7 @@ pub const Glyph = struct {
 /// outline: what an animation tool needs to draw, morph or write text as
 /// shapes. Characters the font lacks come from the font CoreText falls back
 /// to, so every glyph uses its own run's font. Free with `freeGlyphs`.
-// P3 exception: this MAY allocate outside setup, because the glyph count is known only once the
+// R3 exception: this MAY allocate outside setup, because the glyph count is known only once the
 // text is laid out. It MUST use only the allocator it is given, and free on every failure.
 pub fn glyphs(allocator: std.mem.Allocator, text: []const u8, font: Font) CopyError![]Glyph {
     const line = try Line.init(text, font, null);
@@ -307,7 +313,7 @@ pub fn glyphs(allocator: std.mem.Allocator, text: []const u8, font: Font) CopyEr
         return out.toOwnedSlice(allocator);
     var it = runs.iterator();
     while (it.next()) |run| {
-        // P9 exception: this MAY cast an array's item, because a CFArray has no static type.
+        // R9 exception: this MAY cast an array's item, because a CFArray has no static type.
         // `runs` MUST come from CTLineGetGlyphRuns, whose items are documented as CTRun.
         try appendRun(allocator, &out, @ptrCast(@constCast(run.handle)), font);
     }
@@ -315,6 +321,8 @@ pub fn glyphs(allocator: std.mem.Allocator, text: []const u8, font: Font) CopyEr
 }
 
 /// Adds one run's glyphs to `out`, or, when it fails, none of them.
+// R3 exception: this MAY take an allocator outside setup, because it is part of `glyphs`, which
+// copies out a result whose length only the system knows. It MUST free on every failure.
 fn appendRun(
     allocator: std.mem.Allocator,
     out: *std.ArrayList(Glyph),
@@ -353,7 +361,7 @@ fn appendRun(
 fn fontOf(run: *CTRun) ?*CTFont {
     const attributes = CTRunGetAttributes(run) orelse return null;
     const value = raw.CFDictionaryGetValue(attributes, kCTFontAttributeName) orelse return null;
-    // P9 exception: this MAY cast a dictionary's value, because a CFDictionary has no static type.
+    // R9 exception: this MAY cast a dictionary's value, because a CFDictionary has no static type.
     // The key MUST be kCTFontAttributeName, whose value is documented as a CTFont.
     return @ptrCast(@constCast(value));
 }
@@ -364,6 +372,8 @@ fn deinitGlyphs(allocator: std.mem.Allocator, list: *std.ArrayList(Glyph)) void 
     list.deinit(allocator);
 }
 
+// R3 exception: this MAY take an allocator outside setup, because it frees what `glyphs` allocated,
+// with the allocator `glyphs` was given. It MUST free nothing else.
 pub fn freeGlyphs(allocator: std.mem.Allocator, list: []Glyph) void {
     for (list) |g| if (g.path) |p| p.deinit();
     allocator.free(list);
@@ -376,7 +386,11 @@ extern fn CTRunGetGlyphs(run: *CTRun, range: raw.CFRange, buffer: [*c]raw.CGGlyp
 extern fn CTRunGetPositions(run: *CTRun, range: raw.CFRange, buffer: [*c]raw.CGPoint) void;
 extern fn CTRunGetStringIndices(run: *CTRun, range: raw.CFRange, buffer: [*c]raw.CFIndex) void;
 extern fn CTRunGetAttributes(run: *CTRun) raw.CFDictionaryRef;
-extern fn CTFontCreatePathForGlyph(font: *CTFont, glyph: raw.CGGlyph, matrix: ?*const raw.CGAffineTransform) ?*const raw.struct_CGPath;
+extern fn CTFontCreatePathForGlyph(
+    font: *CTFont,
+    glyph: raw.CGGlyph,
+    matrix: ?*const raw.CGAffineTransform,
+) ?*const raw.struct_CGPath;
 
 pub const CTFont = opaque {};
 pub const CTLine = opaque {};
@@ -519,14 +533,14 @@ test "glyph outlines for a word" {
     try std.testing.expect(count.n > 4);
 }
 
-fn copyGlyphs(allocator: std.mem.Allocator, font: Font) !void {
+fn testCopyGlyphs(allocator: std.mem.Allocator, font: Font) !void {
     freeGlyphs(allocator, try glyphs(allocator, "Hi x", font));
 }
 
 test "glyphs leaks nothing when any allocation fails" {
     const font = try Font.init("Helvetica", 12);
     defer font.deinit();
-    try std.testing.checkAllAllocationFailures(std.testing.allocator, copyGlyphs, .{font});
+    try std.testing.checkAllAllocationFailures(std.testing.allocator, testCopyGlyphs, .{font});
 }
 
 test "an empty string has no glyphs" {

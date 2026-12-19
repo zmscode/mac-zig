@@ -1,4 +1,8 @@
 //! `NSData`.
+//!
+//! R5 exception: a function MAY have no assertion, because most of them only convert their
+//! arguments and call Apple's API. What comes back is outside data, so it MUST be handled as
+//! an error or a null, not asserted. A function with a contract of its own MUST assert it.
 
 const std = @import("std");
 const objc = @import("../objc/objc.zig");
@@ -34,7 +38,11 @@ pub const Data = extern struct {
         defer path_string.deinit();
 
         var slot: error_object.Slot = .{};
-        const data = class().msgSend(Object, "alloc", .{}).msgSend(?Data, "initWithContentsOfFile:options:error:", .{
+        const data = class().msgSend(
+            Object,
+            "alloc",
+            .{},
+        ).msgSend(?Data, "initWithContentsOfFile:options:error:", .{
             path_string,
             @as(objc.UInteger, 0),
             &slot.id,
@@ -50,7 +58,11 @@ pub const Data = extern struct {
 
         var slot: error_object.Slot = .{};
         // NSDataWritingAtomic
-        const ok = self.object.msgSend(bool, "writeToFile:options:error:", .{ path_string, @as(objc.UInteger, 1), &slot.id });
+        const ok = self.object.msgSend(
+            bool,
+            "writeToFile:options:error:",
+            .{ path_string, @as(objc.UInteger, 1), &slot.id },
+        );
         try slot.finish(ok, details);
     }
 
@@ -101,7 +113,11 @@ test "data holds a copy" {
 test "data through a file" {
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
-    const path = try std.fmt.allocPrint(std.testing.allocator, ".zig-cache/tmp/{s}/data.bin", .{tmp.sub_path});
+    const path = try std.fmt.allocPrint(
+        std.testing.allocator,
+        ".zig-cache/tmp/{s}/data.bin",
+        .{tmp.sub_path},
+    );
     defer std.testing.allocator.free(path);
 
     const written = Data.init("\x00\x01\x02");

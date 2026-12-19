@@ -623,8 +623,8 @@ zig build bindings                  # inspect the translated C API
 zig build generate                  # after changing tools/objc_gen; commit the result
 ```
 
-The code follows the Power of Ten rules. A break needs a `P<n> exception:` comment on it and a row in
-[docs/exceptions.md](docs/exceptions.md).
+The code follows guardian's rules (R1 to R25). A break needs an `R<n> exception:` comment on it and a
+row in [docs/exceptions.md](docs/exceptions.md).
 
 Drawing tests assert on real pixels — make a small bitmap context, draw, and read
 `bitmapData()` indexed by `bitmapBytesPerRow()`. Do not write tests that post events: they

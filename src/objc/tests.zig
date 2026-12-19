@@ -163,7 +163,10 @@ test "a block called by Foundation" {
         @as(UInteger, values.len),
     });
 
-    const Visit = objc.Block(struct { total: *i64, visits: *usize }, fn (Object, UInteger, *bool) void);
+    const Visit = objc.Block(
+        struct { total: *i64, visits: *usize },
+        fn (Object, UInteger, *bool) void,
+    );
     var total: i64 = 0;
     var visits: usize = 0;
     var block = Visit.init(.{ .total = &total, .visits = &visits }, struct {
@@ -212,7 +215,11 @@ test "a block kept by Foundation outlives the stack block, and holds its objects
         const pool = objc.AutoreleasePool.init();
         defer pool.deinit();
 
-        const label = class("NSMutableString").msgSend(Object, "stringWithUTF8String:", .{"kept".ptr});
+        const label = class("NSMutableString").msgSend(
+            Object,
+            "stringWithUTF8String:",
+            .{"kept".ptr},
+        );
         var block = Run.init(.{ .label = label, .seen = &seen }, struct {
             fn body(captures: *const Run.Captures) void {
                 captures.seen.* = captures.label.msgSend(UInteger, "length", .{});
@@ -236,8 +243,8 @@ test "a block kept by Foundation outlives the stack block, and holds its objects
 const Counter = struct {
     object: Object,
 
-    // P6 exception: this MAY be a mutable global, because a class can be defined once in a process and
-    // several tests share it. It MUST be used only from the test runner's one thread.
+    // R6 exception: this MAY be a mutable global, because a class can be defined once in a process
+    // and several tests share it. It MUST be used only from the test runner's one thread.
     var class_: ?objc.Class = null;
 
     /// Defined once per process; classes cannot be defined twice.
@@ -327,7 +334,10 @@ test "a class defined in Zig" {
     try std.testing.expect(counter.object.msgSend(bool, "isZero", .{}));
     counter.object.msgSend(void, "increment", .{});
     counter.object.msgSend(void, "increment", .{});
-    try std.testing.expectEqual(@as(Integer, 12), counter.object.msgSend(Integer, "add:", .{@as(Integer, 10)}));
+    try std.testing.expectEqual(
+        @as(Integer, 12),
+        counter.object.msgSend(Integer, "add:", .{@as(Integer, 10)}),
+    );
     try std.testing.expectEqual(@as(Integer, 12), counter.object.msgSend(Integer, "count", .{}));
     try std.testing.expect(!counter.object.msgSend(bool, "isZero", .{}));
 
@@ -363,7 +373,11 @@ test "a Zig block handed to a Zig method, through Objective-C" {
     const pool = objc.AutoreleasePool.init();
     defer pool.deinit();
 
-    const counter = (try Counter.define()).msgSend(Counter, "counterStartingAt:", .{@as(Integer, 4)});
+    const counter = (try Counter.define()).msgSend(
+        Counter,
+        "counterStartingAt:",
+        .{@as(Integer, 4)},
+    );
 
     const Sum = objc.Block(struct { total: *Integer }, fn (Integer) void);
     var total: Integer = 0;
@@ -417,7 +431,10 @@ test "an unrecognised selector is an error, not a crash" {
         string("x").tryMsgSend(void, objc.sel("noSuchMethodAnywhere"), .{}, null),
     );
     // And the happy path still answers.
-    try std.testing.expectEqual(@as(UInteger, 1), try string("x").tryMsgSend(UInteger, "length", .{}, null));
+    try std.testing.expectEqual(
+        @as(UInteger, 1),
+        try string("x").tryMsgSend(UInteger, "length", .{}, null),
+    );
 }
 
 test "tryCall catches across several messages, and passes results through" {
@@ -449,16 +466,27 @@ test "an exception thrown through a method implemented in Zig" {
     defer pool.deinit();
 
     // Counter's `each:` calls back into a block; this block throws.
-    const counter = (try Counter.define()).msgSend(Counter, "counterStartingAt:", .{@as(Integer, 2)});
+    const counter = (try Counter.define()).msgSend(
+        Counter,
+        "counterStartingAt:",
+        .{@as(Integer, 2)},
+    );
     const Throw = objc.Block(struct {}, fn (Integer) void);
     var block = Throw.init(.{}, struct {
         fn body(_: *const Throw.Captures, _: Integer) void {
-            _ = class("NSArray").msgSend(Object, "array", .{}).msgSend(Object, "objectAtIndex:", .{@as(UInteger, 0)});
+            _ = class("NSArray").msgSend(Object, "array", .{}).msgSend(
+                Object,
+                "objectAtIndex:",
+                .{@as(UInteger, 0)},
+            );
         }
     }.body);
 
     var caught: objc.Exception = undefined;
-    try std.testing.expectError(error.ObjcException, counter.object.tryMsgSend(void, "each:", .{&block}, &caught));
+    try std.testing.expectError(
+        error.ObjcException,
+        counter.object.tryMsgSend(void, "each:", .{&block}, &caught),
+    );
     defer caught.deinit();
 
     var buffer: [256]u8 = undefined;
@@ -468,8 +496,8 @@ test "an exception thrown through a method implemented in Zig" {
 
 // -- Subclass ------------------------------------------------------------
 
-// P6 exception: this MAY be a mutable global, because the object that counts is gone by the time the
-// count is read. It MUST be used only from the test runner's one thread.
+// R6 exception: this MAY be a mutable global, because the object that counts is gone by the time
+// the count is read. It MUST be used only from the test runner's one thread.
 var tally_deinits: usize = 0;
 
 const Tally = objc.Subclass(.{ .name = "MacZigTestTally", .protocols = &.{"NSCopying"} }, struct {
@@ -537,7 +565,10 @@ test "Subclass: defaults, methods, and state" {
     try std.testing.expectEqual(@as(Integer, 0), tally.state().total);
 
     tally.msgSend(void, "increment", .{});
-    try std.testing.expectEqual(@as(Integer, 6), tally.msgSend(Integer, "add:", .{@as(Integer, 5)}));
+    try std.testing.expectEqual(
+        @as(Integer, 6),
+        tally.msgSend(Integer, "add:", .{@as(Integer, 5)}),
+    );
     try std.testing.expectEqual(@as(Integer, 6), tally.msgSend(Integer, "count", .{}));
     try std.testing.expectEqual(@as(Integer, 12), tally.msgSend(Integer, "doubled", .{}));
     try std.testing.expectEqualSlices(Integer, &.{5}, tally.state().history.items);
@@ -573,7 +604,10 @@ test "Subclass: deinit runs when the instance is freed" {
     try std.testing.expectEqual(before + 1, tally_deinits);
 }
 
-const Loud = objc.Subclass(.{ .name = "MacZigTestLoudTally", .superclass = "MacZigTestTally" }, struct {
+const Loud = objc.Subclass(.{
+    .name = "MacZigTestLoudTally",
+    .superclass = "MacZigTestTally",
+}, struct {
     volume: u8 = 11,
 
     pub fn increment(self: Loud) void {

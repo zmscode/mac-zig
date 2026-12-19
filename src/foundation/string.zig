@@ -1,4 +1,8 @@
 //! `NSString`.
+//!
+//! R5 exception: a function MAY have no assertion, because most of them only convert their
+//! arguments and call Apple's API. What comes back is outside data, so it MUST be handled as
+//! an error or a null, not asserted. A function with a contract of its own MUST assert it.
 
 const std = @import("std");
 const objc = @import("../objc/objc.zig");
@@ -31,7 +35,11 @@ pub const String = extern struct {
 
     /// A copy of `text`, which must be valid UTF-8. Yours.
     pub fn init(text: []const u8) Error!String {
-        const string = class().msgSend(Object, "alloc", .{}).msgSend(?String, "initWithBytes:length:encoding:", .{
+        const string = class().msgSend(
+            Object,
+            "alloc",
+            .{},
+        ).msgSend(?String, "initWithBytes:length:encoding:", .{
             text.ptr,
             @as(objc.UInteger, text.len),
             utf8_encoding,
@@ -45,17 +53,20 @@ pub const String = extern struct {
     pub fn literal(comptime text: [:0]const u8) String {
         const Cache = struct {
             const key = text;
-            // P6 exception: this MAY be a mutable global, because a literal is made once and kept for
-            // the life of the process. It MUST be read and written only with atomics.
+            // R6 exception: this MAY be a mutable global, because a literal is made once and kept
+            // for the life of the process. It MUST be read and written only with atomics.
             var value: objc.abi.Id = null;
         };
-        if (@atomicLoad(objc.abi.Id, &Cache.value, .acquire)) |value| return .{ .object = .{ .value = value } };
+        if (@atomicLoad(objc.abi.Id, &Cache.value, .acquire)) |value| {
+            return .{ .object = .{ .value = value } };
+        }
         if (comptime !std.unicode.utf8ValidateSlice(text)) @compileError("not UTF-8: " ++ text);
         // Valid UTF-8 cannot fail, short of running out of memory.
         // There is nothing a caller could do about that, so it stops here.
         const made = init(Cache.key) catch @panic("out of memory");
         // Two threads may both get here; the loser's copy is released.
-        if (@cmpxchgStrong(objc.abi.Id, &Cache.value, null, made.object.value, .acq_rel, .acquire)) |winner| {
+        const made_id = made.object.value;
+        if (@cmpxchgStrong(objc.abi.Id, &Cache.value, null, made_id, .acq_rel, .acquire)) |winner| {
             made.deinit();
             return .{ .object = .{ .value = winner.? } };
         }
@@ -68,7 +79,11 @@ pub const String = extern struct {
         defer path_string.deinit();
 
         var slot: error_object.Slot = .{};
-        const string = class().msgSend(Object, "alloc", .{}).msgSend(?String, "initWithContentsOfFile:encoding:error:", .{
+        const string = class().msgSend(
+            Object,
+            "alloc",
+            .{},
+        ).msgSend(?String, "initWithContentsOfFile:encoding:error:", .{
             path_string,
             utf8_encoding,
             &slot.id,
@@ -132,12 +147,14 @@ pub const String = extern struct {
     /// Empty when the string has no UTF-8 form, because it holds half of a
     /// surrogate pair; `toOwnedSlice` reports that as an error.
     pub fn utf8(self: String) [:0]const u8 {
-        return std.mem.span(self.object.msgSend(?[*:0]const u8, "UTF8String", .{}) orelse return "");
+        return std.mem.span(
+            self.object.msgSend(?[*:0]const u8, "UTF8String", .{}) orelse return "",
+        );
     }
 
     /// A UTF-8 copy in memory the caller owns.
-    // P3 exception: this MAY allocate outside setup, because the length is known only once the value
-    // exists. It MUST use only the allocator it is given, and free on every failure.
+    // R3 exception: this MAY allocate outside setup, because the length is known only once the
+    // value exists. It MUST use only the allocator it is given, and free on every failure.
     pub fn toOwnedSlice(self: String, allocator: std.mem.Allocator) CopyError![]u8 {
         return self.asCf().toOwnedSlice(allocator);
     }
@@ -209,7 +226,10 @@ test "searching and joining" {
     const text = String.literal("objective zig");
     try std.testing.expect(text.hasPrefix(.literal("obj")));
     try std.testing.expect(text.hasSuffix(.literal("zig")));
-    try std.testing.expectEqual(objc.Range{ .location = 10, .length = 3 }, text.find(.literal("zig")).?);
+    try std.testing.expectEqual(
+        objc.Range{ .location = 10, .length = 3 },
+        text.find(.literal("zig")).?,
+    );
     try std.testing.expect(text.find(.literal("swift")) == null);
 
     var buffer: [64]u8 = undefined;

@@ -126,6 +126,8 @@ pub const Path = struct {
         corner_width: Float,
         corner_height: Float,
     ) Error!Path {
+        std.debug.assert(corner_width >= 0);
+        std.debug.assert(corner_height >= 0);
         const created = raw.CGPathCreateWithRoundedRect(
             area.toRaw(),
             corner_width,
@@ -223,6 +225,8 @@ pub const Path = struct {
     /// The outline this path would have if it were stroked -- a shape that
     /// can then be filled. This is how a stroke becomes a clip region.
     pub fn stroked(self: Path, options: StrokeOptions) Error!Path {
+        std.debug.assert(options.line_width >= 0);
+        std.debug.assert(options.miter_limit >= 0);
         const created = raw.CGPathCreateCopyByStrokingPath(
             self.handle,
             null,
@@ -237,6 +241,7 @@ pub const Path = struct {
     /// This path cut into dashes. `lengths` alternates on and off, starting
     /// with on; `phase` is how far into that pattern to start.
     pub fn dashed(self: Path, phase: Float, lengths: []const Float) Error!Path {
+        for (lengths) |length| std.debug.assert(length >= 0);
         const created = raw.CGPathCreateCopyByDashingPath(
             self.handle,
             null,
@@ -250,6 +255,7 @@ pub const Path = struct {
     /// Curves replaced by line segments within `threshold` of them.
     /// macOS 13 and later.
     pub fn flattened(self: Path, threshold: Float) Error!Path {
+        std.debug.assert(threshold >= 0);
         const created = raw.CGPathCreateCopyByFlattening(self.handle, threshold);
         return .{ .handle = try errors.checkPtr(created) };
     }
@@ -297,7 +303,7 @@ pub const Path = struct {
     /// unchanged, which is how state gets in and out of the walk. The
     /// handler runs on this thread before `apply` returns, so pointing at a
     /// local is fine.
-    // P8 exception: `context` MAY be `anytype`, because the caller's state can be any type.
+    // R8 exception: `context` MAY be `anytype`, because the caller's state can be any type.
     // It MUST be a pointer to one item, which `cast.checkPointer` checks.
     pub fn apply(
         self: Path,
@@ -308,7 +314,10 @@ pub const Path = struct {
         comptime cast.checkPointer(Context);
 
         const trampoline = struct {
-            fn call(info: ?*anyopaque, element: [*c]const raw.struct_CGPathElement) callconv(.c) void {
+            fn call(
+                info: ?*anyopaque,
+                element: [*c]const raw.struct_CGPathElement,
+            ) callconv(.c) void {
                 handler(cast.restore(Context, info), Element.fromRaw(element));
             }
         };
@@ -317,7 +326,7 @@ pub const Path = struct {
     }
 
     /// Every element of the path, in memory the caller owns.
-    // P3 exception: this MAY allocate outside setup, because a path's length is known only by
+    // R3 exception: this MAY allocate outside setup, because a path's length is known only by
     // walking it. It MUST use only the allocator it is given, and free on every failure.
     pub fn toOwnedElements(
         self: Path,
@@ -436,6 +445,8 @@ pub const MutablePath = struct {
         corner_width: Float,
         corner_height: Float,
     ) void {
+        std.debug.assert(corner_width >= 0);
+        std.debug.assert(corner_height >= 0);
         raw.CGPathAddRoundedRect(self.handle, null, area.toRaw(), corner_width, corner_height);
     }
 
@@ -454,6 +465,7 @@ pub const MutablePath = struct {
         end_angle: Float,
         clockwise: bool,
     ) void {
+        std.debug.assert(radius >= 0);
         raw.CGPathAddArc(
             self.handle,
             null,
@@ -475,6 +487,7 @@ pub const MutablePath = struct {
         start_angle: Float,
         delta: Float,
     ) void {
+        std.debug.assert(radius >= 0);
         raw.CGPathAddRelativeArc(
             self.handle,
             null,
@@ -490,6 +503,7 @@ pub const MutablePath = struct {
     /// current point to `corner` and the line from `corner` to `end`. This
     /// is how a rounded corner is drawn between two known segments.
     pub fn addArcToPoint(self: MutablePath, corner: Point, end: Point, radius: Float) void {
+        std.debug.assert(radius >= 0);
         raw.CGPathAddArcToPoint(self.handle, null, corner.x, corner.y, end.x, end.y, radius);
     }
 

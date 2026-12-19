@@ -8,6 +8,10 @@
 //!
 //! These calls take `id<MTLDevice>` and so are declared to Objective-C
 //! only; the C translator never sees them, and they are declared here.
+//!
+//! R5 exception: a function MAY have no assertion, because most of them only convert their
+//! arguments and call Apple's API. What comes back is outside data, so it MUST be handled as
+//! an error or a null, not asserted. A function with a contract of its own MUST assert it.
 
 const std = @import("std");
 const raw = @import("mac_raw");
@@ -69,7 +73,11 @@ pub const MetalTextureCache = struct {
     /// A texture over `buffer`'s memory. Yours to `deinit`; hold it for as
     /// long as the GPU may read the texture, since the buffer is only
     /// recycled once nobody does.
-    pub fn texture(self: MetalTextureCache, buffer: PixelBuffer, options: TextureOptions) Error!MetalTexture {
+    pub fn texture(
+        self: MetalTextureCache,
+        buffer: PixelBuffer,
+        options: TextureOptions,
+    ) Error!MetalTexture {
         // CoreVideo answers 0 by 0 for a plane that is not there, and then
         // refuses to make the texture.
         const w, const h = if (buffer.isPlanar()) .{
@@ -158,7 +166,9 @@ test "a pixel buffer drawn by the CPU, read back through a Metal texture" {
 test "a plane the buffer does not have is an error" {
     const device = metal.createSystemDefaultDevice() orelse return error.SkipZigTest;
     defer device.object.release();
-    const buffer = try PixelBuffer.init(.{ .width = 16, .height = 8, .pixel_format = .ycbcr420_video });
+    const buffer = try PixelBuffer.init(
+        .{ .width = 16, .height = 8, .pixel_format = .ycbcr420_video },
+    );
     defer buffer.deinit();
     const cache = try MetalTextureCache.init(device);
     defer cache.deinit();

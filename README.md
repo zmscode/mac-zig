@@ -1047,7 +1047,7 @@ dependent can check `mac.features.imageio` rather than failing to compile.
 | `tools/objc_gen/screencapturekit.zig` | What the generator wraps from ScreenCaptureKit                        |
 | `vendor/mac_objc_exception.m`         | The `@try` that `tryMsgSend` runs under                               |
 | `vendor/mac_translate.h`              | The umbrella header, and the header workarounds                       |
-| `docs/exceptions.md`                  | Where the code breaks the Power of Ten rules it follows, and why      |
+| `docs/exceptions.md`                  | Where the code breaks guardian's rules, and why                       |
 
 ## Where the frameworks come from
 

@@ -19,6 +19,10 @@
 //!
 //! Nothing here needs a permission, and nothing here fails on a desktop
 //! with no battery -- the source list is simply empty.
+//!
+//! R5 exception: a function MAY have no assertion, because most of them only convert their
+//! arguments and call Apple's API. What comes back is outside data, so it MUST be handled as
+//! an error or a null, not asserted. A function with a contract of its own MUST assert it.
 
 const std = @import("std");
 const raw = @import("mac_raw");
@@ -115,7 +119,7 @@ pub const Snapshot = struct {
 ///
 /// On a machine with no battery this returns a snapshot with no sources and
 /// `providing` of `.ac`, rather than failing.
-// P3 exception: this MAY allocate outside setup, because only the system knows how many sources
+// R3 exception: this MAY allocate outside setup, because only the system knows how many sources
 // there are. It MUST use only the allocator it is given, and free on every failure.
 pub fn snapshot(allocator: std.mem.Allocator) CopyError!Snapshot {
     const blob = raw.IOPSCopyPowerSourcesInfo();
@@ -150,6 +154,8 @@ pub fn snapshot(allocator: std.mem.Allocator) CopyError!Snapshot {
     };
 }
 
+// R3 exception: this MAY take an allocator outside setup, because it frees what `snapshot`
+// allocated, with the allocator `snapshot` was given. It MUST free nothing else.
 fn freeStrings(allocator: std.mem.Allocator, source: Source) void {
     allocator.free(source.name);
     if (source.health) |h| allocator.free(h);
@@ -162,8 +168,13 @@ fn deinitSources(allocator: std.mem.Allocator, sources: *std.ArrayList(Source)) 
 }
 
 /// The source's own assessment, or null when it reports none.
+// R3 exception: this MAY take an allocator outside setup, because it is part of `snapshot`, which
+// copies out a result whose length only the system knows. It MUST free on every failure.
 fn healthOf(allocator: std.mem.Allocator, description: cf.Dictionary) CopyError!?[]const u8 {
-    const reported = try description.lookup(cf.String, raw.kIOPSBatteryHealthKey) orelse return null;
+    const reported = try description.lookup(
+        cf.String,
+        raw.kIOPSBatteryHealthKey,
+    ) orelse return null;
     return try reported.toOwnedSlice(allocator);
 }
 
@@ -175,6 +186,8 @@ fn kindOf(description: cf.Dictionary) Error!Kind {
     return .unknown;
 }
 
+// R3 exception: this MAY take an allocator outside setup, because it is part of `snapshot`, which
+// copies out a result whose length only the system knows. It MUST free on every failure.
 fn parse(allocator: std.mem.Allocator, description: cf.Dictionary) CopyError!Source {
     // The strings come last, so that nothing after `name` but `health` can fail.
     const kind = try kindOf(description);
@@ -232,9 +245,8 @@ fn sourceState(description: cf.Dictionary) Error!State {
     if (try description.lookupStringEquals(raw.kIOPSPowerSourceStateKey, raw.kIOPSACPowerValue)) {
         return .ac;
     }
-    if (try description.lookupStringEquals(raw.kIOPSPowerSourceStateKey, raw.kIOPSBatteryPowerValue)) {
-        return .battery;
-    }
+    const key = raw.kIOPSPowerSourceStateKey;
+    if (try description.lookupStringEquals(key, raw.kIOPSBatteryPowerValue)) return .battery;
     if (try description.lookupStringEquals(raw.kIOPSPowerSourceStateKey, raw.kIOPSOffLineValue)) {
         return .off_line;
     }
@@ -351,7 +363,7 @@ test "an estimate in seconds becomes whole minutes, whatever it is" {
     try std.testing.expectEqual(@as(?u32, std.math.maxInt(u32)), wholeMinutes(std.math.inf(f64)));
 }
 
-fn parseAndFree(allocator: std.mem.Allocator, description: cf.Dictionary) !void {
+fn testParseAndFree(allocator: std.mem.Allocator, description: cf.Dictionary) !void {
     freeStrings(allocator, try parse(allocator, description));
 }
 
@@ -367,7 +379,11 @@ test "parsing a source leaks nothing when any allocation fails" {
         .{ .key = health_key.asType(), .value = good.asType() },
     });
     defer description.deinit();
-    try std.testing.checkAllAllocationFailures(std.testing.allocator, parseAndFree, .{description});
+    try std.testing.checkAllAllocationFailures(
+        std.testing.allocator,
+        testParseAndFree,
+        .{description},
+    );
 
     const source = try parse(std.testing.allocator, description);
     defer freeStrings(std.testing.allocator, source);

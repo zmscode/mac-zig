@@ -20,6 +20,10 @@
 //!
 //! The sample buffers those frames arrive in are CoreMedia's, in
 //! `mac.coremedia`.
+//!
+//! R5 exception: a function MAY have no assertion, because most of them only convert their
+//! arguments and call Apple's API. What comes back is outside data, so it MUST be handled as
+//! an error or a null, not asserted. A function with a contract of its own MUST assert it.
 
 const std = @import("std");
 const raw = @import("mac_raw");
@@ -45,7 +49,7 @@ pub const DisplayLink = display_link.DisplayLink;
 pub const Tick = display_link.Tick;
 pub const TimeStamp = display_link.TimeStamp;
 
-// P8 exception: the feature flags MAY choose what is compiled, because a dependent links only
+// R8 exception: the feature flags MAY choose what is compiled, because a dependent links only
 // the frameworks it asks for. Each flag MUST also be listed in README's "Build options".
 const metal_enabled = @import("mac_build_options").metal;
 const metal_texture_cache = if (metal_enabled) @import("metal_texture_cache.zig") else struct {};

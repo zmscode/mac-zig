@@ -12,6 +12,10 @@
 //! CoreGraphics document and example wrong, so it is kept -- and
 //! `pageCount` bounds are checked so that an off-by-one is a `null` rather
 //! than a crash.
+//!
+//! R5 exception: a function MAY have no assertion, because most of them only convert their
+//! arguments and call Apple's API. What comes back is outside data, so it MUST be handled as
+//! an error or a null, not asserted. A function with a contract of its own MUST assert it.
 
 const std = @import("std");
 const raw = @import("mac_raw");

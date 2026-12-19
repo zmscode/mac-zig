@@ -265,6 +265,7 @@ pub const Rect = extern struct {
     /// `CGRectDivide`, which in C writes two rectangles through out
     /// parameters. `amount` is measured from `edge`.
     pub fn divide(self: Rect, amount: Float, edge: Edge) Division {
+        std.debug.assert(!std.math.isNan(amount));
         var slice: raw.CGRect = undefined;
         var remainder: raw.CGRect = undefined;
         raw.CGRectDivide(self.toRaw(), &slice, &remainder, amount, @backingInt(edge));
@@ -411,7 +412,9 @@ comptime {
     std.debug.assert(@sizeOf(Vector) == @sizeOf(raw.CGVector));
     std.debug.assert(@sizeOf(Rect) == @sizeOf(raw.CGRect));
     std.debug.assert(@sizeOf(AffineTransform) == @sizeOf(raw.CGAffineTransform));
-    std.debug.assert(@sizeOf(AffineTransform.Components) == @sizeOf(raw.CGAffineTransformComponents));
+    std.debug.assert(
+        @sizeOf(AffineTransform.Components) == @sizeOf(raw.CGAffineTransformComponents),
+    );
     std.debug.assert(@offsetOf(Rect, "size") == @offsetOf(raw.CGRect, "size"));
     std.debug.assert(@offsetOf(AffineTransform, "tx") == @offsetOf(raw.CGAffineTransform, "tx"));
 }
