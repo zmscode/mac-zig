@@ -501,6 +501,33 @@ pub const Context = struct {
         raw.CGContextSetShouldAntialias(self.handle, enabled);
     }
 
+    /// How glyphs meet the pixels. The defaults of this struct draw each
+    /// glyph the same way wherever it goes and whatever its colour, which is
+    /// what a glyph that is drawn once and reused needs.
+    pub const GlyphQuality = struct {
+        antialias: bool = true,
+        /// Thickens glyphs by an amount that depends on their colour.
+        smoothing: bool = false,
+        /// Puts glyphs between pixels, rather than on whole ones.
+        subpixel_positions: bool = true,
+        /// Rounds those positions to the few that CoreGraphics caches.
+        quantized: bool = false,
+    };
+
+    /// Sets how glyphs are drawn from here on. Each setting has two halves,
+    /// whether the context allows it and whether it is wanted, and `save`
+    /// keeps only the second. Call this once, before any drawing.
+    pub fn setGlyphQuality(self: Context, quality: GlyphQuality) void {
+        raw.CGContextSetAllowsAntialiasing(self.handle, quality.antialias);
+        raw.CGContextSetShouldAntialias(self.handle, quality.antialias);
+        raw.CGContextSetAllowsFontSmoothing(self.handle, quality.smoothing);
+        raw.CGContextSetShouldSmoothFonts(self.handle, quality.smoothing);
+        raw.CGContextSetAllowsFontSubpixelPositioning(self.handle, quality.subpixel_positions);
+        raw.CGContextSetShouldSubpixelPositionFonts(self.handle, quality.subpixel_positions);
+        raw.CGContextSetAllowsFontSubpixelQuantization(self.handle, quality.quantized);
+        raw.CGContextSetShouldSubpixelQuantizeFonts(self.handle, quality.quantized);
+    }
+
     pub fn setInterpolationQuality(self: Context, quality: InterpolationQuality) void {
         raw.CGContextSetInterpolationQuality(self.handle, @backingInt(quality));
     }

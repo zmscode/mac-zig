@@ -512,6 +512,36 @@ test "the foreground colour can be bound to the line instead of the context" {
     try std.testing.expect(saw_red);
 }
 
+/// Draws "l" a little way into a pixel, and answers how many pixels are partly covered, with the
+/// sum of all the coverage.
+fn testCoverage(quality: Context.GlyphQuality, x: Float) Error![2]u32 {
+    const ctx = try Context.initBitmap(.{ .width = 32, .height = 32, .bitmap_info = .mask8 });
+    defer ctx.deinit();
+    const font = try Font.init("Helvetica", 24);
+    defer font.deinit();
+    ctx.setGlyphQuality(quality);
+    try draw(ctx, "l", font, .init(x, 8), null);
+    var result: [2]u32 = .{ 0, 0 };
+    for (ctx.bitmapData().?) |value| { // It is a bitmap.
+        if (value > 0 and value < 255) result[0] += 1;
+        result[1] += value;
+    }
+    return result;
+}
+
+test "glyphs are drawn between pixels only when asked to" {
+    const hard = try testCoverage(.{ .antialias = false }, 4.5);
+    try std.testing.expectEqual(0, hard[0]);
+    try std.testing.expect(hard[1] > 0);
+
+    const between = try testCoverage(.{}, 4.3);
+    try std.testing.expect(between[0] > 0);
+    try std.testing.expect(!std.meta.eql(between, try testCoverage(.{}, 4)));
+
+    const whole: Context.GlyphQuality = .{ .subpixel_positions = false };
+    try std.testing.expectEqual(try testCoverage(whole, 4), try testCoverage(whole, 4.3));
+}
+
 test "glyph outlines for a word" {
     const font = try Font.init("Helvetica", 100);
     defer font.deinit();
