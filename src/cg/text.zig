@@ -6,11 +6,11 @@
 //! macOS 10.9 and never handled anything beyond Latin-1. Turning characters
 //! into positioned glyphs is CoreText's job.
 //!
-//! This is a bridge, not a CoreText binding. It covers one line of text in
-//! one font -- enough to label a chart, stamp a caption or measure a
-//! string -- and deliberately stops short of paragraphs, wrapping and
-//! rich text. For those, use CoreText directly; the handles here convert
-//! with `toRaw`.
+//! This is a bridge, not a CoreText binding. It covers one line of text --
+//! enough to label a chart, stamp a caption or measure a string -- and the
+//! glyphs of a line in several fonts, for a renderer that keeps its own
+//! pictures of them. It stops short of paragraphs and wrapping. For
+//! those, use CoreText directly; the handles here convert with `toRaw`.
 //!
 //! CoreText's own headers cannot be run through Zig's C translator (they
 //! are full of blocks), so the handful of functions used here are declared
@@ -305,6 +305,51 @@ pub const Line = struct {
         return .{ .handle = try errors.checkPtr(CTLineCreateWithAttributedString(checked)) };
     }
 
+    /// Part of a line in one font.
+    pub const Span = struct {
+        text: []const u8,
+        font: Font,
+        /// null is the context's fill colour, as in `init`. Either every
+        /// span has a colour or none has: CoreText leaves the colour of one
+        /// behind for the next, which would otherwise take it.
+        color: ?Color = null,
+    };
+
+    /// Lays out the texts of `spans`, joined in order, as one line. Spans
+    /// in the same font and colour are shaped together, so that letters
+    /// join and kern across them.
+    pub fn initSpans(spans: []const Span) Error!Line {
+        const string = try errors.checkPtr(raw.CFAttributedStringCreateMutable(null, 0));
+        defer raw.CFRelease(string);
+        var end: raw.CFIndex = 0;
+        const has_colors = spans.len > 0 and spans[0].color != null;
+        raw.CFAttributedStringBeginEditing(string);
+        for (spans) |span| {
+            std.debug.assert((span.color != null) == has_colors);
+            const text = try cf.String.init(span.text);
+            defer text.deinit();
+            const at: raw.CFRange = .{ .location = end, .length = 0 };
+            raw.CFAttributedStringReplaceString(string, at, text.toRaw());
+            const range: raw.CFRange = .{ .location = end, .length = @intCast(text.length()) };
+            setAttribute(string, range, kCTFontAttributeName, .{ .handle = span.font.handle });
+            if (span.color) |color| {
+                const value: cf.Type = .{ .handle = color.toRaw().? }; // It was made.
+                setAttribute(string, range, kCTForegroundColorAttributeName, value);
+            } else {
+                const name = kCTForegroundColorFromContextAttributeName;
+                setAttribute(string, range, name, cf.Boolean.of(true).asType());
+            }
+            end += range.length;
+        }
+        raw.CFAttributedStringEndEditing(string);
+        return .{ .handle = try errors.checkPtr(CTLineCreateWithAttributedString(string)) };
+    }
+
+    /// The line's runs, from left to right. They belong to the line.
+    pub fn runs(self: Line) RunIterator {
+        return .{ .array = cf.Array.fromRaw(CTLineGetGlyphRuns(self.handle)) };
+    }
+
     pub fn deinit(self: Line) void {
         raw.CFRelease(self.handle);
     }
@@ -366,6 +411,87 @@ pub const Line = struct {
         CTLineDraw(self.handle, ctx.toRaw());
     }
 };
+
+/// Sets an attribute of part of a string.
+fn setAttribute(
+    string: raw.CFMutableAttributedStringRef,
+    range: raw.CFRange,
+    name: raw.CFStringRef,
+    value: cf.Type,
+) void {
+    if (range.length == 0) return;
+    raw.CFAttributedStringSetAttribute(string, range, name, value.handle);
+}
+
+pub const RunIterator = struct {
+    array: ?cf.Array,
+    index: usize = 0,
+
+    pub fn next(self: *RunIterator) ?Run {
+        const array = self.array orelse return null;
+        const item = array.at(self.index) orelse return null;
+        self.index += 1;
+        // R9 exception: this MAY cast an array's item, because a CFArray has no static type.
+        // `array` MUST come from CTLineGetGlyphRuns, whose items are documented as CTRun.
+        return .{ .handle = @ptrCast(@constCast(item.handle)) };
+    }
+};
+
+/// Glyphs next to each other on a line, all in one font. The line owns it.
+pub const Run = struct {
+    handle: *CTRun,
+
+    pub fn glyphCount(self: Run) usize {
+        const count = CTRunGetGlyphCount(self.handle);
+        return if (count < 0) 0 else @intCast(count);
+    }
+
+    /// The font the glyphs are from, which the line owns. It is not always
+    /// the one the text was given: CoreText picks another for characters
+    /// that one lacks.
+    pub fn font(self: Run) ?Font {
+        return .{ .handle = fontOf(self.handle) orelse return null };
+    }
+
+    /// Whether the run is of text read from right to left. Its glyphs are
+    /// still in order from left to right, so their indices count down.
+    pub fn isRightToLeft(self: Run) bool {
+        return CTRunGetStatus(self.handle) & run_right_to_left != 0;
+    }
+
+    /// Whether the glyphs need a matrix of their own to be drawn as the
+    /// line would draw them.
+    pub fn hasMatrix(self: Run) bool {
+        return CTRunGetStatus(self.handle) & run_has_matrix != 0;
+    }
+
+    /// Copies the glyphs into `out`, which has room for `glyphCount`, as
+    /// the two below do with their part.
+    pub fn copyGlyphs(self: Run, out: []raw.CGGlyph) void {
+        std.debug.assert(out.len == self.glyphCount());
+        if (out.len > 0) CTRunGetGlyphs(self.handle, whole_run, out.ptr);
+    }
+
+    /// Where each glyph's origin is, from the line's origin, with y up.
+    pub fn copyPositions(self: Run, out: []Point) void {
+        std.debug.assert(out.len == self.glyphCount());
+        // R9 exception: this MAY cast, because `Point` is laid out as a CGPoint, which
+        // `geometry.zig` asserts. The length MUST be the run's, as asserted above.
+        if (out.len > 0) CTRunGetPositions(self.handle, whole_run, @ptrCast(out.ptr));
+    }
+
+    /// Where each glyph's character begins in the line's text, in UTF-16
+    /// units.
+    pub fn copyIndices(self: Run, out: []raw.CFIndex) void {
+        std.debug.assert(out.len == self.glyphCount());
+        if (out.len > 0) CTRunGetStringIndices(self.handle, whole_run, out.ptr);
+    }
+};
+
+/// A length of 0 means all of it.
+const whole_run: raw.CFRange = .{ .location = 0, .length = 0 };
+const run_right_to_left: u32 = 1 << 0;
+const run_has_matrix: u32 = 1 << 2;
 
 /// Lays a string out and draws it in one call, for text that is drawn once.
 /// Keep a `Line` instead when the same string is drawn repeatedly.
@@ -498,6 +624,7 @@ pub fn freeGlyphs(allocator: std.mem.Allocator, list: []Glyph) void {
 pub const CTRun = opaque {};
 extern fn CTLineGetGlyphRuns(line: *CTLine) raw.CFArrayRef;
 extern fn CTRunGetGlyphCount(run: *CTRun) raw.CFIndex;
+extern fn CTRunGetStatus(run: *CTRun) u32;
 extern fn CTRunGetGlyphs(run: *CTRun, range: raw.CFRange, buffer: [*c]raw.CGGlyph) void;
 extern fn CTRunGetPositions(run: *CTRun, range: raw.CFRange, buffer: [*c]raw.CGPoint) void;
 extern fn CTRunGetStringIndices(run: *CTRun, range: raw.CFRange, buffer: [*c]raw.CFIndex) void;
@@ -816,6 +943,105 @@ test "glyphs leaks nothing when any allocation fails" {
     const font = try Font.init("Helvetica", 12);
     defer font.deinit();
     try std.testing.checkAllAllocationFailures(std.testing.allocator, testCopyGlyphs, .{font});
+}
+
+test "a line in several fonts gives its glyphs" {
+    const font = try Font.init("Helvetica", 20);
+    defer font.deinit();
+    const bold = try Font.init("Helvetica-Bold", 20);
+    defer bold.deinit();
+    const line = try Line.initSpans(&.{
+        .{ .text = "ab", .font = font },
+        .{ .text = "", .font = bold },
+        .{ .text = "cd", .font = bold },
+        .{ .text = "\u{1f600}e", .font = font },
+    });
+    defer line.deinit();
+
+    const expected = [_]struct { count: usize, font: ?Font, first: raw.CFIndex }{
+        .{ .count = 2, .font = font, .first = 0 },
+        .{ .count = 2, .font = bold, .first = 2 },
+        .{ .count = 1, .font = null, .first = 4 }, // From another font, two units long.
+        .{ .count = 1, .font = font, .first = 6 },
+    };
+    var runs = line.runs();
+    var x: Float = -1;
+    for (expected) |want| {
+        const run = runs.next().?; // As many as expected.
+        try std.testing.expectEqual(want.count, run.glyphCount());
+        try std.testing.expect(!run.hasMatrix());
+        try std.testing.expect(!run.isRightToLeft());
+        const used = run.font().?; // Every run has one.
+        if (want.font) |f| try std.testing.expect(used.eql(f));
+        try std.testing.expectEqual(want.font == null, used.hasColorGlyphs());
+
+        var ids: [2]raw.CGGlyph = undefined;
+        var positions: [2]Point = undefined;
+        var indices: [2]raw.CFIndex = undefined;
+        run.copyGlyphs(ids[0..want.count]);
+        run.copyPositions(positions[0..want.count]);
+        run.copyIndices(indices[0..want.count]);
+        try std.testing.expectEqual(want.first, indices[0]);
+        for (ids[0..want.count], positions[0..want.count]) |id, position| {
+            try std.testing.expect(id != 0);
+            try std.testing.expect(position.x > x);
+            x = position.x;
+        }
+    }
+    try std.testing.expectEqual(null, runs.next());
+}
+
+test "text from right to left counts down" {
+    const font = try Font.initSystem(20);
+    defer font.deinit();
+    const line = try Line.initSpans(&.{.{ .text = "\u{5d0}\u{5d1}\u{5d2}", .font = font }});
+    defer line.deinit();
+    var runs = line.runs();
+    const run = runs.next().?; // The line has text.
+    try std.testing.expect(run.isRightToLeft());
+    var indices: [3]raw.CFIndex = undefined;
+    run.copyIndices(&indices);
+    try std.testing.expectEqual([3]raw.CFIndex{ 2, 1, 0 }, indices);
+}
+
+test "each span keeps its own colour" {
+    const font = try Font.init("Helvetica", 24);
+    defer font.deinit();
+    const red = try Color.initSrgb(.rgb(1, 0, 0));
+    defer red.deinit();
+    const ctx = try Context.initBitmap(.{ .width = 64, .height = 32 });
+    defer ctx.deinit();
+    const green = try Color.initSrgb(.rgb(0, 1, 0));
+    defer green.deinit();
+    const line = try Line.initSpans(&.{
+        .{ .text = "W", .font = font, .color = red },
+        .{ .text = "W", .font = font, .color = green },
+    });
+    defer line.deinit();
+    line.drawAt(ctx, .init(4, 8));
+    const middle: usize = @trunc(4 + line.metrics().width / 2);
+    const pixels = ctx.bitmapData().?; // It is a bitmap.
+    const stride = ctx.bitmapBytesPerRow();
+    var reds: [2]usize = .{ 0, 0 };
+    var greens: [2]usize = .{ 0, 0 };
+    for (0..32) |y| for (0..64) |x| {
+        const pixel = pixels[y * stride + x * 4 ..][0..4]; // B, G, R, A
+        const side: usize = if (x < middle) 0 else 1;
+        if (pixel[2] > 200 and pixel[1] < 50) reds[side] += 1;
+        if (pixel[1] > 200 and pixel[2] < 50) greens[side] += 1;
+    };
+    try std.testing.expect(reds[0] > 10);
+    try std.testing.expect(greens[1] > 10);
+    try std.testing.expectEqual(0, greens[0]);
+    try std.testing.expectEqual(0, reds[1]);
+}
+
+test "a line without text has no runs" {
+    const line = try Line.initSpans(&.{});
+    defer line.deinit();
+    var runs = line.runs();
+    try std.testing.expectEqual(null, runs.next());
+    try std.testing.expectEqual(0, line.glyphCount());
 }
 
 test "an empty string has no glyphs" {

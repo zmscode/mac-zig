@@ -310,8 +310,8 @@ prompts — once only, since a process that has been refused is never re-prompte
 ## Text
 
 Under `-Dcoretext` (on by default). CoreGraphics cannot lay text out — the calls that took a
-string were deprecated in macOS 10.9 — so this is a thin CoreText bridge covering one line in
-one font, which is enough to label, caption and measure:
+string were deprecated in macOS 10.9 — so this is a thin CoreText bridge covering one line,
+which is enough to label, caption and measure:
 
 ```zig
 const font = try cg.text.Font.initSystem(24);
@@ -320,6 +320,29 @@ defer font.deinit();
 const metrics = try cg.text.measure("mac-zig", font);   // for alignment
 ctx.setFillColor(.white);
 try cg.text.draw(ctx, "mac-zig", font, .init(40, 40), null);
+```
+
+A renderer that keeps its own pictures of glyphs can have a line in several fonts, read where each
+glyph goes, and draw them one at a time. Nothing here allocates:
+
+```zig
+const bold = try cg.text.Font.initChoice(.{ .family = "Helvetica Neue", .points = 24, .weight = 0.4 });
+defer bold.deinit();
+const line = try cg.text.Line.initSpans(&.{
+    .{ .text = "mac-", .font = font },
+    .{ .text = "zig", .font = bold },
+});
+defer line.deinit();
+
+ctx.setGlyphQuality(.{});   // smooth edges, between pixels, the same in every colour
+var runs = line.runs();
+while (runs.next()) |run| {
+    const count = run.glyphCount();   // no more than the buffers hold, for a line this short
+    run.copyGlyphs(ids[0..count]);
+    run.copyPositions(positions[0..count]);
+    const from = run.font().?;        // another font, for characters the line's own ones lack
+    for (ids[0..count], positions[0..count]) |id, at| from.drawGlyph(ctx, id, at);
+}
 ```
 
 ## Objective-C
