@@ -8,9 +8,9 @@
 //!
 //! This is a bridge, not a CoreText binding. It covers one line of text in
 //! one font -- enough to label a chart, stamp a caption or measure a
-//! string -- and deliberately stops short of paragraphs, wrapping, rich
-//! text and font descriptors. For those, use CoreText directly; the
-//! handles here convert with `toRaw`.
+//! string -- and deliberately stops short of paragraphs, wrapping and
+//! rich text. For those, use CoreText directly; the handles here convert
+//! with `toRaw`.
 //!
 //! CoreText's own headers cannot be run through Zig's C translator (they
 //! are full of blocks), so the handful of functions used here are declared
@@ -70,6 +70,53 @@ pub const Font = struct {
         const cf_name = try cf.String.init(name);
         defer cf_name.deinit();
         const created = CTFontCreateWithName(cf_name.toRaw(), points, null);
+        return .{ .handle = try errors.checkPtr(created) };
+    }
+
+    /// What to look for when choosing a font by what it looks like.
+    pub const Choice = struct {
+        /// Such as `"Helvetica Neue"`. null is the system UI font.
+        family: ?[]const u8 = null,
+        points: Float,
+        /// From -1 to 1: 0 is regular, and 0.4 is bold.
+        weight: Float = 0,
+        italic: bool = false,
+    };
+
+    /// The nearest font there is to `choice`. Like `init`, it substitutes
+    /// another family rather than failing when there is none of that name.
+    pub fn initChoice(choice: Choice) Error!Font {
+        std.debug.assert(choice.weight >= -1);
+        std.debug.assert(choice.weight <= 1);
+        const weight = try cf.Number.initFloat(choice.weight);
+        defer weight.deinit();
+        const slant = try cf.Number.initFloat(if (choice.italic) italic_slant else 0);
+        defer slant.deinit();
+        const traits = try cf.Dictionary.initFixed(.{
+            .{ .key = cf.Type{ .handle = kCTFontWeightTrait.? }, .value = weight.asType() },
+            .{ .key = cf.Type{ .handle = kCTFontSlantTrait.? }, .value = slant.asType() },
+        });
+        defer traits.deinit();
+
+        const family = choice.family orelse {
+            // The system's font has no public family name, so start from it and change its traits.
+            const system = try initSystem(choice.points);
+            defer system.deinit();
+            const wanted = try createDescriptor(traits, null);
+            defer raw.CFRelease(wanted);
+            const created = CTFontCreateCopyWithAttributes(
+                system.handle,
+                choice.points,
+                null,
+                wanted,
+            );
+            return .{ .handle = try errors.checkPtr(created) };
+        };
+        const name = try cf.String.init(family);
+        defer name.deinit();
+        const wanted = try createDescriptor(traits, name);
+        defer raw.CFRelease(wanted);
+        const created = CTFontCreateWithFontDescriptor(wanted, choice.points, null);
         return .{ .handle = try errors.checkPtr(created) };
     }
 
@@ -138,6 +185,26 @@ pub const Font = struct {
         return name.toOwnedSlice(allocator);
     }
 };
+
+/// The slant that finds a family's italic, on CoreText's scale from -1 to 1.
+const italic_slant: Float = 0.07;
+
+/// What to look for. The caller releases it.
+fn createDescriptor(traits: cf.Dictionary, family: ?cf.String) Error!*CTFontDescriptor {
+    const traits_key = cf.Type{ .handle = kCTFontTraitsAttribute.? };
+    const attributes = if (family) |name|
+        try cf.Dictionary.initFixed(.{
+            .{ .key = traits_key, .value = traits.asType() },
+            .{
+                .key = cf.Type{ .handle = kCTFontFamilyNameAttribute.? },
+                .value = name.asType(),
+            },
+        })
+    else
+        try cf.Dictionary.initFixed(.{.{ .key = traits_key, .value = traits.asType() }});
+    defer attributes.deinit();
+    return errors.checkPtr(CTFontDescriptorCreateWithAttributes(attributes.toRaw()));
+}
 
 /// One laid-out line of text. Laying out costs something, so a label drawn
 /// every frame is worth keeping rather than rebuilding.
@@ -393,6 +460,7 @@ extern fn CTFontCreatePathForGlyph(
 ) ?*const raw.struct_CGPath;
 
 pub const CTFont = opaque {};
+pub const CTFontDescriptor = opaque {};
 pub const CTLine = opaque {};
 
 const ui_font_user_fixed_pitch: u32 = 1;
@@ -407,6 +475,20 @@ extern fn CTFontCreateUIFontForLanguage(
     ui_type: u32,
     points: raw.CGFloat,
     language: raw.CFStringRef,
+) ?*CTFont;
+extern fn CTFontDescriptorCreateWithAttributes(
+    attributes: raw.CFDictionaryRef,
+) ?*CTFontDescriptor;
+extern fn CTFontCreateWithFontDescriptor(
+    descriptor: *CTFontDescriptor,
+    points: raw.CGFloat,
+    matrix: ?*const raw.CGAffineTransform,
+) ?*CTFont;
+extern fn CTFontCreateCopyWithAttributes(
+    font: *CTFont,
+    points: raw.CGFloat,
+    matrix: ?*const raw.CGAffineTransform,
+    descriptor: ?*CTFontDescriptor,
 ) ?*CTFont;
 extern fn CTFontGetSize(font: *CTFont) raw.CGFloat;
 extern fn CTFontGetAscent(font: *CTFont) raw.CGFloat;
@@ -426,6 +508,10 @@ extern fn CTLineGetTypographicBounds(
 extern fn CTLineGetImageBounds(line: *CTLine, context: raw.CGContextRef) raw.CGRect;
 
 extern const kCTFontAttributeName: raw.CFStringRef;
+extern const kCTFontFamilyNameAttribute: raw.CFStringRef;
+extern const kCTFontTraitsAttribute: raw.CFStringRef;
+extern const kCTFontWeightTrait: raw.CFStringRef;
+extern const kCTFontSlantTrait: raw.CFStringRef;
 extern const kCTForegroundColorAttributeName: raw.CFStringRef;
 extern const kCTForegroundColorFromContextAttributeName: raw.CFStringRef;
 
@@ -441,6 +527,50 @@ test "a font reports the metrics it was asked for" {
     const name = try font.fullName(std.testing.allocator);
     defer std.testing.allocator.free(name);
     try std.testing.expect(name.len > 0);
+}
+
+fn testExpectName(choice: Font.Choice, expected: []const u8) !void {
+    const font = try Font.initChoice(choice);
+    defer font.deinit();
+    try std.testing.expectEqual(choice.points, font.size());
+    const name = try font.fullName(std.testing.allocator);
+    defer std.testing.allocator.free(name);
+    try std.testing.expectEqualStrings(expected, name);
+}
+
+test "a font is chosen by family, weight and slant" {
+    const family = "Helvetica Neue";
+    try testExpectName(.{ .family = family, .points = 13 }, "Helvetica Neue");
+    try testExpectName(.{ .family = family, .points = 13, .weight = 0.4 }, "Helvetica Neue Bold");
+    const italic: Font.Choice = .{ .family = family, .points = 13, .italic = true };
+    try testExpectName(italic, "Helvetica Neue Italic");
+    try testExpectName(
+        .{ .family = family, .points = 13, .weight = 0.4, .italic = true },
+        "Helvetica Neue Bold Italic",
+    );
+}
+
+test "the system font comes in weights and italic" {
+    var widths: [3]Float = undefined;
+    for (&widths, [_]Float{ -0.4, 0, 0.4 }) |*width, weight| {
+        const font = try Font.initChoice(.{ .points = 13, .weight = weight });
+        defer font.deinit();
+        width.* = (try measure("Hamburgefonts", font)).width;
+    }
+    try std.testing.expect(widths[0] != widths[1]);
+    try std.testing.expect(widths[2] > widths[1]);
+
+    const italic = try Font.initChoice(.{ .points = 13, .italic = true });
+    defer italic.deinit();
+    const name = try italic.fullName(std.testing.allocator);
+    defer std.testing.allocator.free(name);
+    try std.testing.expect(std.mem.indexOf(u8, name, "Italic") != null);
+}
+
+test "an unknown family still gives a font" {
+    const font = try Font.initChoice(.{ .family = "No Such Family", .points = 9 });
+    defer font.deinit();
+    try std.testing.expectEqual(9, font.size());
 }
 
 test "measuring gives a width that grows with the text" {
