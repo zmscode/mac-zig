@@ -174,6 +174,55 @@ pub const Font = struct {
         return self.ascent() + self.descent() + self.leading();
     }
 
+    /// Whether two handles are the same font, at the same size. CoreText
+    /// gives out several handles to one font.
+    pub fn eql(self: Font, other: Font) bool {
+        return raw.CFEqual(self.handle, other.handle) != 0;
+    }
+
+    /// The same for fonts that are `eql`, to look one up in a table.
+    pub fn hash(self: Font) usize {
+        return raw.CFHash(self.handle);
+    }
+
+    /// Whether the font's glyphs are pictures in their own colours, as
+    /// emoji are, rather than shapes to fill.
+    pub fn hasColorGlyphs(self: Font) bool {
+        return CTFontGetSymbolicTraits(self.handle) & trait_color_glyphs != 0;
+    }
+
+    /// The glyph for one character, or null if the font has none.
+    pub fn glyphFor(self: Font, character: u21) ?raw.CGGlyph {
+        var units: [2]u16 = undefined;
+        var count: raw.CFIndex = 1;
+        if (character < 0x10000) {
+            units[0] = @intCast(character);
+        } else {
+            const above = character - 0x10000;
+            units[0] = @intCast(0xd800 + (above >> 10)); // The high surrogate.
+            units[1] = @intCast(0xdc00 + (above & 0x3ff));
+            count = 2;
+        }
+        var found: [2]raw.CGGlyph = .{ 0, 0 };
+        if (!CTFontGetGlyphsForCharacters(self.handle, &units, &found, count)) return null;
+        return found[0];
+    }
+
+    /// What a glyph covers around its origin, with y up. Pixels at the edge
+    /// can reach a little further.
+    pub fn glyphBounds(self: Font, glyph: raw.CGGlyph) Rect {
+        const glyph_list = [1]raw.CGGlyph{glyph};
+        return .fromRaw(CTFontGetBoundingRectsForGlyphs(self.handle, 0, &glyph_list, null, 1));
+    }
+
+    /// Draws one glyph with its origin at `origin`, in the fill colour
+    /// unless the font has its own.
+    pub fn drawGlyph(self: Font, ctx: Context, glyph: raw.CGGlyph, origin: Point) void {
+        const glyph_list = [1]raw.CGGlyph{glyph};
+        const positions = [1]raw.CGPoint{origin.toRaw()};
+        CTFontDrawGlyphs(self.handle, &glyph_list, &positions, 1, ctx.toRaw());
+    }
+
     /// The font's full name, in memory the caller owns. Worth checking
     /// after `init`, since an unknown name substitutes silently.
     // R3 exception: this MAY allocate outside setup, because the length is known only once the
@@ -465,6 +514,7 @@ pub const CTLine = opaque {};
 
 const ui_font_user_fixed_pitch: u32 = 1;
 const ui_font_system: u32 = 2;
+const trait_color_glyphs: u32 = 1 << 13;
 
 extern fn CTFontCreateWithName(
     name: raw.CFStringRef,
@@ -494,6 +544,27 @@ extern fn CTFontGetSize(font: *CTFont) raw.CGFloat;
 extern fn CTFontGetAscent(font: *CTFont) raw.CGFloat;
 extern fn CTFontGetDescent(font: *CTFont) raw.CGFloat;
 extern fn CTFontGetLeading(font: *CTFont) raw.CGFloat;
+extern fn CTFontGetSymbolicTraits(font: *CTFont) u32;
+extern fn CTFontGetGlyphsForCharacters(
+    font: *CTFont,
+    characters: [*c]const u16,
+    glyphs: [*c]raw.CGGlyph,
+    count: raw.CFIndex,
+) bool;
+extern fn CTFontGetBoundingRectsForGlyphs(
+    font: *CTFont,
+    orientation: u32,
+    glyphs: [*c]const raw.CGGlyph,
+    rects: [*c]raw.CGRect,
+    count: raw.CFIndex,
+) raw.CGRect;
+extern fn CTFontDrawGlyphs(
+    font: *CTFont,
+    glyphs: [*c]const raw.CGGlyph,
+    positions: [*c]const raw.CGPoint,
+    count: usize,
+    context: raw.CGContextRef,
+) void;
 extern fn CTFontCopyFullName(font: *CTFont) raw.CFStringRef;
 
 extern fn CTLineCreateWithAttributedString(string: *const anyopaque) ?*CTLine;
@@ -571,6 +642,50 @@ test "an unknown family still gives a font" {
     const font = try Font.initChoice(.{ .family = "No Such Family", .points = 9 });
     defer font.deinit();
     try std.testing.expectEqual(9, font.size());
+}
+
+test "a glyph is drawn where it says it is" {
+    const font = try Font.init("Helvetica", 20);
+    defer font.deinit();
+    const ctx = try Context.initBitmap(.{ .width = 32, .height = 32, .bitmap_info = .mask8 });
+    defer ctx.deinit();
+    const glyph = font.glyphFor('L').?; // Helvetica has the Latin letters.
+    const bounds = font.glyphBounds(glyph);
+    try std.testing.expect(bounds.size.width > 5);
+    try std.testing.expect(bounds.size.height > 10);
+    font.drawGlyph(ctx, glyph, .init(8, 6));
+
+    const stride = ctx.bitmapBytesPerRow();
+    const pixels = ctx.bitmapData().?; // It is a bitmap.
+    var left: usize = 32;
+    var top: usize = 32;
+    for (0..32) |y| for (0..32) |x| {
+        if (pixels[y * stride + x] == 0) continue;
+        left = @min(left, x);
+        top = @min(top, y);
+    };
+    const bounds_left: usize = @floor(8 + bounds.origin.x);
+    const bounds_top: usize = @floor(32 - (6 + bounds.origin.y + bounds.size.height));
+    try std.testing.expectEqual(bounds_left, left);
+    try std.testing.expectEqual(bounds_top, top);
+}
+
+test "fonts say whether they are the same, and whether they have colours" {
+    const a = try Font.init("Helvetica", 20);
+    defer a.deinit();
+    const b = try Font.init("Helvetica", 20);
+    defer b.deinit();
+    const larger = try Font.init("Helvetica", 21);
+    defer larger.deinit();
+    const emoji = try Font.init("Apple Color Emoji", 20);
+    defer emoji.deinit();
+    try std.testing.expect(a.eql(b));
+    try std.testing.expectEqual(a.hash(), b.hash());
+    try std.testing.expect(!a.eql(larger));
+    try std.testing.expect(!a.hasColorGlyphs());
+    try std.testing.expect(emoji.hasColorGlyphs());
+    try std.testing.expectEqual(null, a.glyphFor(0x1f600));
+    try std.testing.expect(emoji.glyphFor(0x1f600) != null);
 }
 
 test "measuring gives a width that grows with the text" {
