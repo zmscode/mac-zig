@@ -173,8 +173,10 @@ pub const Context = struct {
         width: usize,
         height: usize,
 
-        /// null creates an sRGB space for the duration of this call and
-        /// releases it afterwards -- the context keeps its own reference.
+        /// null creates a space for the duration of this call and releases
+        /// it afterwards -- the context keeps its own reference. It is sRGB,
+        /// or device grey for the layouts with a single channel (`.gray8` and
+        /// `.mask8`), which CoreGraphics refuses to pair with a colour space.
         space: ?ColorSpace = null,
 
         /// Bits per component. 8 is the ordinary case; 16 and 32 need a
@@ -206,7 +208,12 @@ pub const Context = struct {
         if (options.width == 0 or options.height == 0) return Error.IllegalArgument;
         if (!options.bitmap_info.isDrawable()) return Error.IllegalArgument;
 
-        const space = if (options.space) |given| given.retain() else try ColorSpace.named(.srgb);
+        const space = if (options.space) |given|
+            given.retain()
+        else switch (options.bitmap_info.alpha) {
+            .none, .alpha_only => try ColorSpace.deviceGray(),
+            else => try ColorSpace.named(.srgb),
+        };
         defer space.deinit();
 
         if (options.pixels) |buffer| {
@@ -1366,6 +1373,19 @@ test "a supplied buffer has to hold every row, even when the size overflows" {
     try std.testing.expectError(Error.RangeCheck, Context.initBitmap(
         .{ .width = 4, .height = 4, .bytes_per_row = std.math.maxInt(usize), .pixels = &pixels },
     ));
+}
+
+test "a bitmap with a single channel needs no colour space" {
+    for ([_]BitmapInfo{ .gray8, .mask8 }) |info| {
+        const ctx = try Context.initBitmap(.{ .width = 4, .height = 2, .bitmap_info = info });
+        defer ctx.deinit();
+        try std.testing.expectEqual(8, ctx.bitmapBitsPerPixel());
+        ctx.setFillGray(.{ .level = 1 });
+        ctx.fillRect(.init(0, 0, 1, 2));
+        const pixels = ctx.bitmapData().?; // It is a bitmap.
+        try std.testing.expectEqual(255, pixels[0]);
+        try std.testing.expectEqual(0, pixels[1]);
+    }
 }
 
 fn testWriteTitledPdf(allocator: std.mem.Allocator) !void {
