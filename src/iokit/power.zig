@@ -253,6 +253,8 @@ fn sourceState(description: cf.Dictionary) Error!State {
     return .unknown;
 }
 
+// R9 exception: `blob` MAY be untyped, because IOKit's power-source blob is a `CFTypeRef`
+// with no type of its own. It MUST come from `IOPSCopyPowerSourcesInfo`.
 fn providingState(blob: *const anyopaque) State {
     const reported = cf.String.fromRaw(raw.IOPSGetProvidingPowerSourceType(blob)) orelse
         return .unknown;

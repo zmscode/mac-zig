@@ -26,6 +26,7 @@ fn checkElement(comptime T: type) void {
         // it. It MUST run at compile time, and reject anything that is not laid out as one object
         // pointer.
         @typeInfo(T).@"struct".layout == .@"extern");
+    // R8 exception: this MAY name `T`, because the error has to say which type was refused.
     if (!ok) @compileError(@typeName(T) ++ " cannot be a collection element: use objc.Object, " ++
         "or an `extern struct` whose only field is an objc.Object");
     std.debug.assert(@sizeOf(T) == @sizeOf(Object)); // A slice of them is a C array of objects.
@@ -58,10 +59,14 @@ pub fn Array(comptime T: type) type {
 
         /// An array holding `items`, each retained. Yours.
         pub fn init(items: []const T) Self {
-            return class().msgSend(Object, "alloc", .{}).msgSend(Self, "initWithObjects:count:", .{
-                items.ptr,
-                @as(objc.UInteger, items.len),
-            });
+            const array = class().msgSend(Object, "alloc", .{}).msgSend(
+                Self,
+                "initWithObjects:count:",
+                .{ items.ptr, @as(objc.UInteger, items.len) },
+            );
+            std.debug.assert(array.count() == items.len);
+            std.debug.assert(array.object.isKindOf(class()));
+            return array;
         }
 
         /// An array that came from elsewhere, taken to hold `T`.
@@ -108,7 +113,10 @@ pub fn Array(comptime T: type) type {
         /// The index of the first element `isEqual:` to `item`.
         pub fn indexOf(self: Self, item: T) ?usize {
             const index = self.object.msgSend(objc.UInteger, "indexOfObject:", .{raw(T, item)});
-            return if (index == objc.Range.not_found) null else index;
+            if (index == objc.Range.not_found) return null;
+            std.debug.assert(index < self.count());
+            std.debug.assert(self.contains(item));
+            return index;
         }
 
         /// The elements, copied into memory the caller owns. The objects
@@ -117,10 +125,14 @@ pub fn Array(comptime T: type) type {
         // value exists. It MUST use only the allocator it is given, and free on every failure.
         pub fn toOwnedSlice(self: Self, allocator: std.mem.Allocator) std.mem.Allocator.Error![]T {
             const items = try allocator.alloc(T, self.count());
+            // One pointer each: what `getObjects:range:` writes.
+            comptime std.debug.assert(@sizeOf(T) == @sizeOf(Object));
             self.object.msgSend(void, "getObjects:range:", .{
                 items.ptr,
                 objc.Range{ .location = 0, .length = items.len },
             });
+            // `getObjects:range:` raises past the end: the array must not have shrunk meanwhile.
+            std.debug.assert(self.count() >= items.len);
             return items;
         }
 
@@ -136,7 +148,12 @@ pub fn Array(comptime T: type) type {
                     };
                 }
             }.body);
-            return self.object.msgSend(Self, "sortedArrayUsingComparator:", .{&comparator});
+            const result = self.object.msgSend(Self, "sortedArrayUsingComparator:", .{&comparator});
+            std.debug.assert(result.count() == self.count());
+            if (result.count() > 1) {
+                std.debug.assert(order(result.first().?, result.last().?) != .gt);
+            }
+            return result;
         }
 
         pub fn iterator(self: Self) Iterator {
@@ -150,6 +167,8 @@ pub fn Array(comptime T: type) type {
 
             pub fn next(it: *Iterator) ?T {
                 std.debug.assert(it.index <= it.end);
+                // Changing an array while walking it is a mistake Foundation does not catch here.
+                if (std.debug.runtime_safety) std.debug.assert(it.array.count() == it.end);
                 if (it.index >= it.end) return null;
                 defer it.index += 1;
                 return it.array.object.msgSend(
@@ -184,8 +203,11 @@ pub fn MutableArray(comptime T: type) type {
 
         /// An empty array with room for `capacity` without growing. Yours.
         pub fn init(capacity: usize) Self {
-            return class().msgSend(Object, "alloc", .{})
+            const array = class().msgSend(Object, "alloc", .{})
                 .msgSend(Self, "initWithCapacity:", .{@as(objc.UInteger, capacity)});
+            std.debug.assert(array.count() == 0);
+            std.debug.assert(array.object.isKindOf(class()));
+            return array;
         }
 
         pub fn from(object: Object) Self {
@@ -220,17 +242,22 @@ pub fn MutableArray(comptime T: type) type {
 
         /// Adds `item` at the end, retaining it.
         pub fn append(self: Self, item: T) void {
+            const before = self.count();
             self.object.msgSend(void, "addObject:", .{raw(T, item)});
+            std.debug.assert(self.count() == before + 1);
+            std.debug.assert(self.asArray().contains(item));
         }
 
         /// Adds `item` at `index`, which is at most `count()`.
         pub fn insert(self: Self, index: usize, item: T) void {
-            std.debug.assert(index <= self.count());
+            const before = self.count();
+            std.debug.assert(index <= before);
             self.object.msgSend(
                 void,
                 "insertObject:atIndex:",
                 .{ raw(T, item), @as(objc.UInteger, index) },
             );
+            std.debug.assert(self.count() == before + 1);
         }
 
         /// Removes the element at `index`, which is less than `count()`.
@@ -241,6 +268,7 @@ pub fn MutableArray(comptime T: type) type {
 
         pub fn clearRetainingCapacity(self: Self) void {
             self.object.msgSend(void, "removeAllObjects", .{});
+            std.debug.assert(self.count() == 0);
         }
     };
 }
@@ -271,7 +299,7 @@ pub fn Dictionary(comptime K: type, comptime V: type) type {
         /// must be the same length. Yours.
         pub fn init(key_items: []const K, value_items: []const V) Self {
             std.debug.assert(key_items.len == value_items.len);
-            return class().msgSend(
+            const dictionary = class().msgSend(
                 Object,
                 "alloc",
                 .{},
@@ -280,6 +308,10 @@ pub fn Dictionary(comptime K: type, comptime V: type) type {
                 key_items.ptr,
                 @as(objc.UInteger, key_items.len),
             });
+            // A key given twice is kept once.
+            std.debug.assert(dictionary.count() <= key_items.len);
+            std.debug.assert(dictionary.count() > 0 or key_items.len == 0);
+            return dictionary;
         }
 
         pub fn from(object: Object) Self {
@@ -330,8 +362,14 @@ pub fn Dictionary(comptime K: type, comptime V: type) type {
             keys: Array(K).Iterator,
 
             pub fn next(it: *Iterator) ?Entry {
+                // Changing a dictionary while walking it is a mistake Foundation does not catch.
+                if (std.debug.runtime_safety) {
+                    std.debug.assert(it.dictionary.count() == it.keys.end);
+                }
                 const key = it.keys.next() orelse return null;
-                return .{ .key = key, .value = it.dictionary.get(key).? };
+                const value = it.dictionary.get(key);
+                std.debug.assert(value != null); // a key from `allKeys` has a value
+                return .{ .key = key, .value = value.? };
             }
         };
     };
@@ -358,8 +396,11 @@ pub fn MutableDictionary(comptime K: type, comptime V: type) type {
 
         /// An empty dictionary. Yours.
         pub fn init(capacity: usize) Self {
-            return class().msgSend(Object, "alloc", .{})
+            const dictionary = class().msgSend(Object, "alloc", .{})
                 .msgSend(Self, "initWithCapacity:", .{@as(objc.UInteger, capacity)});
+            std.debug.assert(dictionary.count() == 0);
+            std.debug.assert(dictionary.object.isKindOf(class()));
+            return dictionary;
         }
 
         pub fn from(object: Object) Self {
@@ -386,11 +427,14 @@ pub fn MutableDictionary(comptime K: type, comptime V: type) type {
         /// copied and the value retained.
         pub fn put(self: Self, key: K, value: V) void {
             self.object.msgSend(void, "setObject:forKey:", .{ raw(V, value), raw(K, key) });
+            std.debug.assert(self.count() > 0);
+            std.debug.assert(self.get(key) != null);
         }
 
         /// Removes `key`, if it is there.
         pub fn remove(self: Self, key: K) void {
             self.object.msgSend(void, "removeObjectForKey:", .{raw(K, key)});
+            std.debug.assert(self.get(key) == null);
         }
     };
 }

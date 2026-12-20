@@ -155,6 +155,7 @@ pub const DisplayLink = struct {
 };
 
 test "a display link ticks, with output times that move forward" {
+    // R10 exception: this MAY skip with no display to link to. It runs on any Mac with one.
     const link = DisplayLink.init() catch return error.SkipZigTest; // no display
     defer link.deinit();
 

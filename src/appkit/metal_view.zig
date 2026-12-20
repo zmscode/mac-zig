@@ -127,16 +127,14 @@ pub const MetalView = struct {
     pub fn init(options: Options, context: anytype, comptime Handlers: type) Error!MetalView {
         const C = @TypeOf(context);
         comptime cast.checkPointer(C);
-        if (!@hasDecl(Handlers, "draw")) {
-            @compileError(@typeName(Handlers) ++ " needs a draw(context, Frame) function");
-        }
+        comptime cast.requireHandler(Handlers, "draw", "draw(context, Frame)");
 
         const Erased = struct {
-            fn draw(pointer: ?*anyopaque, frame: Frame) void {
+            fn draw(pointer: cast.Context, frame: Frame) void {
                 Handlers.draw(cast.restore(C, pointer), frame);
             }
-            fn resized(pointer: ?*anyopaque, pixels: cg.Size) void {
-                if (@hasDecl(Handlers, "resized")) {
+            fn resized(pointer: cast.Context, pixels: cg.Size) void {
+                if (comptime cast.hasHandler(Handlers, "resized")) {
                     Handlers.resized(cast.restore(C, pointer), pixels);
                 }
             }
@@ -204,15 +202,15 @@ const Instance = objc.Subclass(.{
     .name = "MacZigMetalView",
     .superclass = generated.View,
 }, struct {
-    context: ?*anyopaque = null,
+    context: cast.Context = null,
     // R9 exception: this MAY be a stored function pointer, because it is the handler of one event,
     // set once and called at one place. It MUST NOT grow into a table that code is dispatched
     // through.
-    draw: *const fn (?*anyopaque, MetalView.Frame) void = noDraw,
+    draw: *const fn (cast.Context, MetalView.Frame) void = noDraw,
     // R9 exception: this MAY be a stored function pointer, because it is the handler of one event,
     // set once and called at one place. It MUST NOT grow into a table that code is dispatched
     // through.
-    resized: *const fn (?*anyopaque, cg.Size) void = noResize,
+    resized: *const fn (cast.Context, cg.Size) void = noResize,
     device: ?metal.Device = null,
     queue: ?metal.CommandQueue = null,
     layer: ?metal.MetalLayer = null,
@@ -226,8 +224,8 @@ const Instance = objc.Subclass(.{
 
     const Self = @This();
 
-    fn noDraw(_: ?*anyopaque, _: MetalView.Frame) void {}
-    fn noResize(_: ?*anyopaque, _: cg.Size) void {}
+    fn noDraw(_: cast.Context, _: MetalView.Frame) void {}
+    fn noResize(_: cast.Context, _: cg.Size) void {}
 
     // -- NSView overrides, checked against the SDK -------------------------
 
@@ -367,6 +365,7 @@ const Instance = objc.Subclass(.{
             std.debug.assert(dispatch.isMainThread());
             // Every failure here means the same: the timer stands in.
             const link = corevideo.DisplayLink.init() catch return null;
+            // R3 exception: the global `allocator` above, for the reason given there.
             const forwarder = allocator.create(Forwarder) catch {
                 link.deinit();
                 return null;

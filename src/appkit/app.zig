@@ -85,20 +85,24 @@ pub fn run(options: Options, context: anytype, comptime Handlers: type) void {
     if (!dispatch.isMainThread()) @panic("appkit.app.run must be called on the main thread");
 
     const Erased = struct {
-        fn launched(pointer: ?*anyopaque) void {
-            if (@hasDecl(Handlers, "launched")) Handlers.launched(cast.restore(C, pointer));
+        fn launched(pointer: cast.Context) void {
+            if (comptime cast.hasHandler(Handlers, "launched")) {
+                Handlers.launched(cast.restore(C, pointer));
+            }
         }
-        fn shouldQuit(pointer: ?*anyopaque) bool {
-            return if (@hasDecl(Handlers, "shouldQuit"))
+        fn shouldQuit(pointer: cast.Context) bool {
+            return if (comptime cast.hasHandler(Handlers, "shouldQuit"))
                 Handlers.shouldQuit(cast.restore(C, pointer))
             else
                 true;
         }
-        fn willQuit(pointer: ?*anyopaque) void {
-            if (@hasDecl(Handlers, "willQuit")) Handlers.willQuit(cast.restore(C, pointer));
+        fn willQuit(pointer: cast.Context) void {
+            if (comptime cast.hasHandler(Handlers, "willQuit")) {
+                Handlers.willQuit(cast.restore(C, pointer));
+            }
         }
-        fn reopened(pointer: ?*anyopaque, visible: bool) bool {
-            return if (@hasDecl(Handlers, "reopened"))
+        fn reopened(pointer: cast.Context, visible: bool) bool {
+            return if (comptime cast.hasHandler(Handlers, "reopened"))
                 Handlers.reopened(cast.restore(C, pointer), visible)
             else
                 true;
@@ -197,31 +201,31 @@ const Delegate = objc.Subclass(.{
     // As a type, so that each method below is checked against the SDK's.
     .protocols = .{generated.ApplicationDelegate},
 }, struct {
-    context: ?*anyopaque = null,
+    context: cast.Context = null,
     // R9 exception: this MAY be a stored function pointer, because it is the handler of one event,
     // set once and called at one place. It MUST NOT grow into a table that code is dispatched
     // through.
-    launched: *const fn (?*anyopaque) void = noLaunch,
+    launched: *const fn (cast.Context) void = noLaunch,
     // R9 exception: this MAY be a stored function pointer, because it is the handler of one event,
     // set once and called at one place. It MUST NOT grow into a table that code is dispatched
     // through.
-    should_quit: *const fn (?*anyopaque) bool = alwaysQuit,
+    should_quit: *const fn (cast.Context) bool = alwaysQuit,
     // R9 exception: this MAY be a stored function pointer, because it is the handler of one event,
     // set once and called at one place. It MUST NOT grow into a table that code is dispatched
     // through.
-    will_quit: *const fn (?*anyopaque) void = noLaunch,
+    will_quit: *const fn (cast.Context) void = noLaunch,
     // R9 exception: this MAY be a stored function pointer, because it is the handler of one event,
     // set once and called at one place. It MUST NOT grow into a table that code is dispatched
     // through.
-    reopened: *const fn (?*anyopaque, bool) bool = alwaysReopen,
+    reopened: *const fn (cast.Context, bool) bool = alwaysReopen,
     quit_after_last_window_closes: bool = true,
     activate: bool = true,
 
-    fn noLaunch(_: ?*anyopaque) void {}
-    fn alwaysQuit(_: ?*anyopaque) bool {
+    fn noLaunch(_: cast.Context) void {}
+    fn alwaysQuit(_: cast.Context) bool {
         return true;
     }
-    fn alwaysReopen(_: ?*anyopaque, _: bool) bool {
+    fn alwaysReopen(_: cast.Context, _: bool) bool {
         return true;
     }
 

@@ -8,62 +8,76 @@ const std = @import("std");
 const mac = @import("mac.zig");
 
 /// References everything in the namespace `Space`, and everything in each
-/// type declared there. The translated and generated files are left out:
-/// the first has declarations that do not compile until they are used, and
-/// the second have tests of their own.
-fn referenceAll(comptime Space: type) void {
+/// type declared there, and answers how many functions it made the compiler
+/// analyse. The translated and generated files are left out: the first has
+/// declarations that do not compile until they are used, and the second have
+/// tests of their own.
+fn referenceAll(comptime Space: type) usize {
     @setEvalBranchQuota(1_000_000);
+    comptime var functions: usize = 0;
     inline for (@typeInfo(Space).@"struct".decl_names) |name| {
         if (comptime isSkipped(name)) continue;
         const member = @field(Space, name);
-        reference(&member);
-        if (@TypeOf(member) == type) referenceType(member);
+        functions += reference(&member);
+        if (@TypeOf(member) == type) functions += referenceType(member);
     }
+    return functions;
 }
 
 fn isSkipped(comptime name: []const u8) bool {
     return std.mem.eql(u8, name, "raw") or std.mem.eql(u8, name, "all");
 }
 
-fn referenceType(comptime T: type) void {
+fn referenceType(comptime T: type) usize {
     const names = switch (@typeInfo(T)) {
         .@"struct" => |s| s.decl_names,
         .@"enum" => |e| e.decl_names,
         .@"union" => |u| u.decl_names,
-        else => return,
+        else => return 0,
     };
-    inline for (names) |name| reference(&@field(T, name));
+    comptime var functions: usize = 0;
+    inline for (names) |name| functions += reference(&@field(T, name));
+    return functions;
 }
 
 /// Makes the compiler analyse a function's body, which its name alone does
-/// not.
-fn reference(comptime pointer: anytype) void {
+/// not. Answers 1 for a function it did that to, else 0.
+fn reference(comptime pointer: anytype) usize {
     const info = @typeInfo(@TypeOf(pointer.*));
-    if (info == .@"fn" and !info.@"fn".is_generic) std.mem.doNotOptimizeAway(pointer);
+    if (info != .@"fn" or info.@"fn".is_generic) return 0;
+    std.mem.doNotOptimizeAway(pointer);
+    return 1;
+}
+
+/// Fails the test when `Space` gave the compiler no function to analyse:
+/// a namespace that comes back empty is one this file no longer reaches.
+fn expectFunctions(comptime Space: type) !void {
+    const functions = comptime referenceAll(Space);
+    try std.testing.expect(functions > 0);
 }
 
 test "every hand-written wrapper compiles, whether or not a test calls it" {
-    referenceAll(mac.cf);
-    referenceAll(mac.cg);
-    referenceAll(mac.cg.geometry);
-    referenceAll(mac.cg.color);
-    referenceAll(mac.cg.image);
-    referenceAll(mac.cg.path);
-    referenceAll(mac.cg.context);
-    referenceAll(mac.cg.pdf);
-    referenceAll(mac.cg.display);
-    referenceAll(mac.cg.window);
-    referenceAll(mac.cg.event);
-    referenceAll(mac.dispatch);
-    if (mac.features.imageio) referenceAll(mac.cg.imageio);
-    if (mac.features.coretext) referenceAll(mac.cg.text);
-    if (mac.features.iokit) referenceAll(mac.iokit.power);
-    if (mac.features.iosurface) referenceAll(mac.iosurface);
-    if (mac.features.corevideo) referenceAll(mac.corevideo);
-    if (mac.features.corevideo) referenceAll(mac.coremedia);
-    if (mac.features.objc) referenceAll(mac.objc);
-    if (mac.features.objc) referenceAll(mac.foundation);
-    if (mac.features.metal) referenceAll(mac.metal);
-    if (mac.features.appkit) referenceAll(mac.appkit.app);
-    if (mac.features.screencapturekit) referenceAll(mac.screencapturekit);
+    try expectFunctions(mac.cf);
+    try expectFunctions(mac.cg);
+    try expectFunctions(mac.cg.geometry);
+    try expectFunctions(mac.cg.color);
+    try expectFunctions(mac.cg.image);
+    try expectFunctions(mac.cg.path);
+    try expectFunctions(mac.cg.context);
+    try expectFunctions(mac.cg.pdf);
+    try expectFunctions(mac.cg.display);
+    try expectFunctions(mac.cg.window);
+    try expectFunctions(mac.cg.event);
+    try expectFunctions(mac.dispatch);
+    if (mac.features.imageio) try expectFunctions(mac.cg.imageio);
+    if (mac.features.coretext) try expectFunctions(mac.cg.text);
+    if (mac.features.iokit) try expectFunctions(mac.iokit.power);
+    if (mac.features.iosurface) try expectFunctions(mac.iosurface);
+    if (mac.features.corevideo) try expectFunctions(mac.corevideo);
+    if (mac.features.corevideo) try expectFunctions(mac.coremedia);
+    if (mac.features.objc) try expectFunctions(mac.objc);
+    if (mac.features.objc) try expectFunctions(mac.foundation);
+    if (mac.features.metal) try expectFunctions(mac.metal);
+    if (mac.features.appkit) try expectFunctions(mac.appkit.app);
+    if (mac.features.screencapturekit) try expectFunctions(mac.screencapturekit);
 }

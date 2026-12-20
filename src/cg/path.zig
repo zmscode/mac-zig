@@ -73,6 +73,7 @@ pub const Element = union(enum) {
     close_subpath,
 
     fn fromRaw(element: *const raw.struct_CGPathElement) Element {
+        std.debug.assert(element.type <= raw.kCGPathElementCloseSubpath);
         const points = element.points;
         return switch (element.type) {
             raw.kCGPathElementMoveToPoint => .{ .move_to = Point.fromRaw(points[0]) },
@@ -86,19 +87,26 @@ pub const Element = union(enum) {
                 .control2 = Point.fromRaw(points[1]),
                 .end = Point.fromRaw(points[2]),
             } },
-            else => .close_subpath,
+            else => blk: {
+                // The one kind left: a new kind would otherwise read as a close.
+                std.debug.assert(element.type == raw.kCGPathElementCloseSubpath);
+                break :blk .close_subpath;
+            },
         };
     }
 
     /// The point the path is left at after this element, or null for
     /// `close_subpath`, which returns to the start of the subpath.
     pub fn endPoint(self: Element) ?Point {
-        return switch (self) {
+        const end: Point = switch (self) {
             .move_to, .line_to => |p| p,
             .quad_curve_to => |c| c.end,
             .curve_to => |c| c.end,
-            .close_subpath => null,
+            .close_subpath => return null,
         };
+        std.debug.assert(!std.math.isNan(end.x));
+        std.debug.assert(!std.math.isNan(end.y));
+        return end;
     }
 };
 
@@ -241,6 +249,7 @@ pub const Path = struct {
     /// This path cut into dashes. `lengths` alternates on and off, starting
     /// with on; `phase` is how far into that pattern to start.
     pub fn dashed(self: Path, phase: Float, lengths: []const Float) Error!Path {
+        std.debug.assert(lengths.len > 0); // a pattern of nothing has no dashes
         for (lengths) |length| std.debug.assert(length >= 0);
         const created = raw.CGPathCreateCopyByDashingPath(
             self.handle,
@@ -256,6 +265,7 @@ pub const Path = struct {
     /// macOS 13 and later.
     pub fn flattened(self: Path, threshold: Float) Error!Path {
         std.debug.assert(threshold >= 0);
+        std.debug.assert(!std.math.isNan(threshold));
         const created = raw.CGPathCreateCopyByFlattening(self.handle, threshold);
         return .{ .handle = try errors.checkPtr(created) };
     }
@@ -312,12 +322,16 @@ pub const Path = struct {
     ) void {
         const Context = @TypeOf(context);
         comptime cast.checkPointer(Context);
+        // `erase` carries it as one word.
+        comptime std.debug.assert(@sizeOf(Context) == @sizeOf(usize));
 
         const trampoline = struct {
             fn call(
                 info: ?*anyopaque,
                 element: [*c]const raw.struct_CGPathElement,
             ) callconv(.c) void {
+                std.debug.assert(info != null);
+                std.debug.assert(element != null);
                 handler(cast.restore(Context, info), Element.fromRaw(element));
             }
         };
@@ -338,7 +352,10 @@ pub const Path = struct {
         self.apply(&collector, Collector.push);
         if (collector.failed) return error.OutOfMemory;
 
-        return collector.list.toOwnedSlice(allocator);
+        const elements = try collector.list.toOwnedSlice(allocator);
+        // CoreGraphics starts every path it holds with a move.
+        if (elements.len > 0) std.debug.assert(elements[0] == .move_to);
+        return elements;
     }
 
     const Collector = struct {
@@ -351,6 +368,8 @@ pub const Path = struct {
 
         fn push(self: *Collector, element: Element) void {
             if (self.failed) return;
+            // CoreGraphics starts every path it holds with a move.
+            if (self.list.items.len == 0) std.debug.assert(element == .move_to);
             self.list.append(self.allocator, element) catch {
                 self.failed = true;
             };
@@ -379,7 +398,11 @@ pub const MutablePath = struct {
 
     /// An immutable snapshot that is independent of further changes.
     pub fn toOwnedPath(self: MutablePath) Error!Path {
-        return self.asPath().copy();
+        const copied = try self.asPath().copy();
+        // A snapshot: a new object, which later changes to this one do not reach.
+        std.debug.assert(copied.handle != self.handle);
+        std.debug.assert(copied.isEmpty() == self.isEmpty());
+        return copied;
     }
 
     pub inline fn toRaw(self: MutablePath) raw.CGMutablePathRef {
@@ -391,18 +414,24 @@ pub const MutablePath = struct {
     /// Starts a new subpath at `point`. A path must begin with one of
     /// these; a `lineTo` before any `moveTo` is ignored.
     pub fn moveTo(self: MutablePath, point: Point) void {
+        std.debug.assert(!std.math.isNan(point.x + point.y));
         raw.CGPathMoveToPoint(self.handle, null, point.x, point.y);
     }
 
     pub fn lineTo(self: MutablePath, point: Point) void {
+        std.debug.assert(!std.math.isNan(point.x + point.y));
         raw.CGPathAddLineToPoint(self.handle, null, point.x, point.y);
     }
 
     pub fn quadCurveTo(self: MutablePath, control: Point, end: Point) void {
+        std.debug.assert(!std.math.isNan(control.x + control.y));
+        std.debug.assert(!std.math.isNan(end.x + end.y));
         raw.CGPathAddQuadCurveToPoint(self.handle, null, control.x, control.y, end.x, end.y);
     }
 
     pub fn curveTo(self: MutablePath, control1: Point, control2: Point, end: Point) void {
+        std.debug.assert(!std.math.isNan(control1.x + control1.y + control2.x + control2.y));
+        std.debug.assert(!std.math.isNan(end.x + end.y));
         raw.CGPathAddCurveToPoint(
             self.handle,
             null,
@@ -466,6 +495,7 @@ pub const MutablePath = struct {
         clockwise: bool,
     ) void {
         std.debug.assert(radius >= 0);
+        std.debug.assert(!std.math.isNan(start_angle + end_angle));
         raw.CGPathAddArc(
             self.handle,
             null,
@@ -488,6 +518,7 @@ pub const MutablePath = struct {
         delta: Float,
     ) void {
         std.debug.assert(radius >= 0);
+        std.debug.assert(!std.math.isNan(start_angle + delta));
         raw.CGPathAddRelativeArc(
             self.handle,
             null,
@@ -504,6 +535,7 @@ pub const MutablePath = struct {
     /// is how a rounded corner is drawn between two known segments.
     pub fn addArcToPoint(self: MutablePath, corner: Point, end: Point, radius: Float) void {
         std.debug.assert(radius >= 0);
+        std.debug.assert(!std.math.isNan(corner.x + corner.y + end.x + end.y));
         raw.CGPathAddArcToPoint(self.handle, null, corner.x, corner.y, end.x, end.y, radius);
     }
 
@@ -518,6 +550,7 @@ pub const MutablePath = struct {
         other: Path,
         transform: AffineTransform,
     ) void {
+        std.debug.assert(!std.math.isNan(transform.a * transform.d - transform.b * transform.c));
         var matrix = transform.toRaw();
         raw.CGPathAddPath(self.handle, &matrix, other.handle);
     }

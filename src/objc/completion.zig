@@ -51,6 +51,9 @@ const Object = @import("object.zig").Object;
 // type's methods counts towards it. Every function inside it MUST be 60 lines or fewer.
 pub fn Completion(comptime Signature_: type) type {
     const info = @typeInfo(Signature_).@"fn";
+    // A block's parameters are fixed: neither generic nor C varargs.
+    std.debug.assert(!info.is_generic);
+    std.debug.assert(!info.attrs.varargs);
     if (info.return_type.? != void) {
         @compileError("a completion handler returns void; found " ++ @typeName(Signature_));
     }
@@ -95,8 +98,12 @@ pub fn Completion(comptime Signature_: type) type {
             fn drop(state: *State) void {
                 const claims = state.claims.fetchSub(1, .acq_rel);
                 std.debug.assert(claims == 1 or claims == claims_max);
+                // A second claim is the handler's, which exists once the block is handed out.
+                std.debug.assert(state.handed_out or claims == 1);
                 if (claims != 1) return;
-                if (state.fired) releaseObjects(&state.result);
+                // The last claim: a handed-out handler has run and dropped its own.
+                std.debug.assert(state.fired or !state.handed_out);
+                if (state.fired) releaseObjects(state);
                 state.allocator.destroy(state);
             }
         };
@@ -105,6 +112,9 @@ pub fn Completion(comptime Signature_: type) type {
             const state = try allocator.create(State);
             state.* = .{ .allocator = allocator, .io = io };
             state.handler = Handler.initTuple(.{ .state = state }, Body.run);
+            // Only the waiter's claim until `handler` hands the block out.
+            std.debug.assert(state.claims.load(.monotonic) == 1);
+            std.debug.assert(!state.event.isSet());
             return .{ .state = state };
         }
 
@@ -122,13 +132,16 @@ pub fn Completion(comptime Signature_: type) type {
         pub fn wait(self: Self) Io.Cancelable!Result {
             std.debug.assert(self.state.handed_out);
             try self.state.event.wait(self.state.io);
+            std.debug.assert(self.state.fired);
             return self.state.result;
         }
 
         /// `wait`, giving up after `timeout` with `error.Timeout`. The
         /// handler may still run afterwards; see the note on giving up.
         pub fn waitTimeout(self: Self, timeout: Io.Timeout) Io.Event.WaitTimeoutError!Result {
+            std.debug.assert(self.state.handed_out);
             try self.state.event.waitTimeout(self.state.io, timeout);
+            std.debug.assert(self.state.fired);
             return self.state.result;
         }
 
@@ -146,7 +159,10 @@ pub fn Completion(comptime Signature_: type) type {
         const Body = struct {
             fn run(captures: *const Handler.Captures, args: Handler.Arguments) void {
                 const state = captures.state;
+                std.debug.assert(state.handed_out);
                 if (state.fired) return; // called twice: not a completion handler
+                // The handler's own claim is still held: it drops it below.
+                std.debug.assert(state.claims.load(.acquire) >= 1);
                 inline for (0..Args.len) |i| retainObject(Args[i], args[i]);
                 state.result = switch (Args.len) {
                     0 => {},
@@ -155,15 +171,18 @@ pub fn Completion(comptime Signature_: type) type {
                 };
                 state.fired = true;
                 state.event.set(state.io);
+                std.debug.assert(state.event.isSet());
                 state.drop();
             }
         };
 
-        fn releaseObjects(result: *Result) void {
+        fn releaseObjects(state: *State) void {
+            // Only what the handler retained, which it did when it ran.
+            std.debug.assert(state.fired);
             switch (Args.len) {
                 0 => {},
-                1 => releaseObject(Args[0], result.*),
-                else => inline for (0..Args.len) |i| releaseObject(Args[i], result[i]),
+                1 => releaseObject(Args[0], state.result),
+                else => inline for (0..Args.len) |i| releaseObject(Args[i], state.result[i]),
             }
         }
     };
@@ -177,9 +196,16 @@ pub fn Completion(comptime Signature_: type) type {
 /// to be optional; the depth is settled at compile time.
 // R1 exception: this MAY call itself once, because an optional handle is retained as the handle is.
 // The child MUST be an object or a handle, which is checked, and neither is an optional.
+// R9 exception: this MAY answer `const void *`, because `CFRetain` and `CFRelease` take one
+// for objects and handles alike.
 fn retainedPointer(comptime T: type, value: T) ?*const anyopaque {
+    // An optional of an optional would be followed twice, past the one call R1 allows.
+    if (@typeInfo(T) == .optional) {
+        comptime std.debug.assert(@typeInfo(@typeInfo(T).optional.child) != .optional);
+    }
     if (comptime abi.isObject(T)) return abi.unwrap(value).value;
     if (comptime abi.handleField(T)) |field| {
+        comptime std.debug.assert(@typeInfo(@FieldType(T, field)) == .pointer);
         // R9 exception: this MAY forget the handle's type, because CFRetain takes any. `field` MUST
         // come from `handleField`, and the handle MUST be a CoreFoundation type.
         return @ptrCast(@field(value, field));
@@ -195,13 +221,17 @@ fn retainedPointer(comptime T: type, value: T) ?*const anyopaque {
 
 fn retainObject(comptime T: type, value: T) void {
     if (retainedPointer(T, value)) |pointer| {
-        // Returns its argument.
-        _ = raw.CFRetain(pointer);
+        const retained = raw.CFRetain(pointer);
+        std.debug.assert(retained == pointer); // `CFRetain` returns its argument.
+        std.debug.assert(raw.CFGetRetainCount(pointer) > 1);
     }
 }
 
 fn releaseObject(comptime T: type, value: T) void {
-    if (retainedPointer(T, value)) |pointer| raw.CFRelease(pointer);
+    if (retainedPointer(T, value)) |pointer| {
+        std.debug.assert(raw.CFGetRetainCount(pointer) > 0);
+        raw.CFRelease(pointer);
+    }
 }
 
 // The handler may free the state on its own thread, so these use a
@@ -220,6 +250,8 @@ test "a completion waited on, with the handler run from another thread" {
     // Stands in for an Apple API: keeps the block, calls it later, elsewhere.
     const handler = try done.handler().copy();
     dispatch.Queue.global(.default).after(0.02, handler.object.value, struct {
+        // R9 exception: the test MAY take `void *`, because that is the context a dispatch work
+        // function is given.
         fn later(pointer: *anyopaque) void {
             const kept: block.BlockRef(fn (i64, bool) void) = .{ .object = .{ .value = pointer } };
             kept.call(.{ 42, true });
@@ -247,6 +279,8 @@ test "giving up before the handler runs leaves it safe to run later" {
         var done = try Completion(fn () void).init(std.heap.smp_allocator, io);
         defer done.deinit(); // before the handler runs: the handler frees the state
 
+        // R9 exception: the test MAY hold the block as `void *`, because it is handed to dispatch,
+        // which carries it as one.
         const Late = struct { handler: *anyopaque, finished: *dispatch.Semaphore };
         var late: Late = .{
             .handler = (try done.handler().copy()).object.value,

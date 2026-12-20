@@ -84,6 +84,9 @@ pub const Exception = struct {
         allocator: std.mem.Allocator,
         comptime property: [:0]const u8,
     ) errors.CopyError![]u8 {
+        // A getter, which takes nothing.
+        comptime std.debug.assert(property.len > 0);
+        comptime std.debug.assert(std.mem.indexOfScalar(u8, property, ':') == null);
         if (!self.object.respondsTo(property)) return allocator.alloc(u8, 0);
         const text = self.object.msgSend(
             ?Object,
@@ -91,7 +94,9 @@ pub const Exception = struct {
             .{},
         ) orelse return allocator.alloc(u8, 0);
         const string = text.asCf(cf.String) orelse return allocator.alloc(u8, 0);
-        return string.toOwnedSlice(allocator);
+        const copied = try string.toOwnedSlice(allocator);
+        std.debug.assert(std.unicode.utf8ValidateSlice(copied));
+        return copied;
     }
 
     /// `name: reason`, for `{f}`. Written without allocating, through a
@@ -105,6 +110,7 @@ pub const Exception = struct {
         // What does not fit is left out: this is for a log line.
         const n = self.name(allocator) catch "";
         const r = self.reason(allocator) catch "";
+        std.debug.assert(n.len + r.len <= buffer.len);
         try writer.print("{s}: {s}", .{ n, r });
     }
 };
@@ -119,6 +125,9 @@ pub fn tryCall(
     caught: ?*Exception,
 ) errors.Error!abi.ReturnOf(@TypeOf(f)) {
     const R = abi.ReturnOf(@TypeOf(f));
+    // The `@try` is in C: an error cannot cross it, so `f` answers a plain value.
+    comptime std.debug.assert(@typeInfo(R) != .error_union);
+    comptime std.debug.assert(!@typeInfo(@TypeOf(f)).@"fn".is_generic);
     const Context = struct {
         args: std.meta.ArgsTuple(@TypeOf(f)),
         result: R = undefined,
@@ -141,6 +150,9 @@ pub fn trySend(
     args: anytype,
     caught: ?*Exception,
 ) errors.Error!Return {
+    std.debug.assert(receiver != null);
+    comptime std.debug.assert(@typeInfo(Return) != .error_union);
+    comptime std.debug.assert(@typeInfo(@TypeOf(args)).@"struct".is_tuple);
     const Context = struct {
         receiver: abi.Id,
         selector: sel.Sel,
@@ -164,6 +176,7 @@ fn run(
     context: ?*anyopaque,
     caught: ?*Exception,
 ) errors.Error!void {
+    std.debug.assert(context != null);
     const thrown = mac_zig_objc_try(body, context) orelse return;
     const exception: Exception = .{ .object = .{ .value = thrown } };
     if (caught) |slot| slot.* = exception else exception.deinit();

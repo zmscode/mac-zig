@@ -44,6 +44,9 @@ pub const Class = extern struct {
         selector: anytype,
         args: anytype,
     ) Return {
+        comptime std.debug.assert(@typeInfo(@TypeOf(args)) == .@"struct");
+        // A class message goes to the class; its metaclass only answers for the class.
+        if (std.debug.runtime_safety) std.debug.assert(!self.isMetaclass());
         return message.send(self.value, Return, selector, args);
     }
 
@@ -56,6 +59,8 @@ pub const Class = extern struct {
         args: anytype,
         caught: ?*exception.Exception,
     ) Error!Return {
+        comptime std.debug.assert(@typeInfo(@TypeOf(args)) == .@"struct");
+        if (std.debug.runtime_safety) std.debug.assert(!self.isMetaclass());
         return self.asObject().tryMsgSend(Return, selector, args, caught);
     }
 
@@ -86,11 +91,14 @@ pub const Class = extern struct {
 
     /// True when this is `other` or inherits from it.
     pub fn isSubclassOf(self: Class, other: Class) bool {
+        // A metaclass's superclasses are metaclasses: the two never mix.
+        std.debug.assert(self.isMetaclass() == other.isMetaclass());
         var current: ?Class = self;
         for (0..depth_max) |_| {
             const class = current orelse return false;
             if (class.value == other.value) return true;
             current = class.superclass();
+            std.debug.assert(current == null or current.?.value != class.value);
         }
         @panic("a class with more superclasses than depth_max");
     }
@@ -98,6 +106,8 @@ pub const Class = extern struct {
     /// True when instances respond to `selector`. This asks the class, so
     /// it works before any instance exists.
     pub inline fn respondsTo(self: Class, selector: anytype) bool {
+        // Asking a metaclass asks about class methods, which `Object.respondsTo` is for.
+        std.debug.assert(!self.isMetaclass());
         return abi.fromAbi(
             bool,
             raw.class_respondsToSelector(self.value, sel.from(selector).value),
@@ -106,6 +116,7 @@ pub const Class = extern struct {
 
     /// True when this class, or a superclass, adopts `protocol`.
     pub fn conformsTo(self: Class, protocol: Protocol) bool {
+        std.debug.assert(!self.isMetaclass());
         var current: ?Class = self;
         for (0..depth_max) |_| {
             const class = current orelse return false;
@@ -113,6 +124,7 @@ pub const Class = extern struct {
                 return true;
             }
             current = class.superclass();
+            std.debug.assert(current == null or current.?.value != class.value);
         }
         @panic("a class with more superclasses than depth_max");
     }
@@ -127,7 +139,10 @@ pub const Class = extern struct {
     pub inline fn methodEncoding(self: Class, selector: anytype) ?[:0]const u8 {
         const method = raw.class_getInstanceMethod(self.value, sel.from(selector).value) orelse
             return null;
-        return std.mem.span(raw.method_getTypeEncoding(method));
+        const encoded = std.mem.span(raw.method_getTypeEncoding(method));
+        // At least the result, the receiver and the selector.
+        std.debug.assert(encoded.len >= 3);
+        return encoded;
     }
 
     // -- defining ------------------------------------------------------
@@ -153,6 +168,7 @@ pub const Class = extern struct {
     /// for one to go. Handle it inside.
     pub inline fn addMethod(self: Class, selector: anytype, comptime imp: anytype) Error!void {
         const s = resolveFor(selector, imp);
+        std.debug.assert(s.argumentCount() + 2 == @typeInfo(@TypeOf(imp)).@"fn".param_types.len);
         const added = raw.class_addMethod(
             self.value,
             s.value,
@@ -162,6 +178,7 @@ pub const Class = extern struct {
             encoding.method(@TypeOf(imp)),
         );
         if (!abi.fromAbi(bool, added)) return Error.Failed;
+        std.debug.assert(raw.class_getInstanceMethod(self.value, s.value) != null);
     }
 
     /// Sets the implementation of `selector`, adding the method if it is
@@ -169,6 +186,7 @@ pub const Class = extern struct {
     /// the failure, for when replacing is the point.
     pub inline fn replaceMethod(self: Class, selector: anytype, comptime imp: anytype) void {
         const s = resolveFor(selector, imp);
+        std.debug.assert(s.argumentCount() + 2 == @typeInfo(@TypeOf(imp)).@"fn".param_types.len);
         // The implementation it had, if any, which is not wanted.
         _ = raw.class_replaceMethod(
             self.value,
@@ -178,6 +196,7 @@ pub const Class = extern struct {
             @ptrCast(abi.adapt(imp)),
             encoding.method(@TypeOf(imp)),
         );
+        std.debug.assert(raw.class_getInstanceMethod(self.value, s.value) != null);
     }
 
     /// Declares an instance variable of type `T`. Only possible between
@@ -192,6 +211,8 @@ pub const Class = extern struct {
     /// starting state, or set the variable in an `init` override.
     pub fn addIvar(self: Class, comptime T: type, ivar_name: [:0]const u8) Error!void {
         std.debug.assert(ivar_name.len > 0);
+        // Instances have variables; a metaclass's instance is the class itself.
+        std.debug.assert(!self.isMetaclass());
         const added = raw.class_addIvar(
             self.value,
             ivar_name.ptr,
@@ -200,6 +221,7 @@ pub const Class = extern struct {
             encoding.encode(T),
         );
         if (!abi.fromAbi(bool, added)) return Error.Failed;
+        std.debug.assert(raw.class_getInstanceVariable(self.value, ivar_name.ptr) != null);
     }
 
     /// Declares that this class adopts `protocol`. Fails when it already
@@ -208,12 +230,14 @@ pub const Class = extern struct {
         if (!abi.fromAbi(bool, raw.class_addProtocol(self.value, protocol.value))) {
             return Error.Failed;
         }
+        std.debug.assert(self.conformsTo(protocol));
     }
 };
 
 inline fn resolveFor(selector: anytype, comptime imp: anytype) Sel {
     const F = @TypeOf(imp);
     const params = @typeInfo(F).@"fn".param_types;
+    comptime std.debug.assert(!@typeInfo(F).@"fn".is_generic);
     if (params.len < 2 or params[1] != Sel) @compileError(
         "a method implementation takes the receiver and an objc.Sel first; found " ++ @typeName(F),
     );
@@ -221,6 +245,7 @@ inline fn resolveFor(selector: anytype, comptime imp: anytype) Sel {
         return selector;
     } else {
         comptime sel.checkArity(selector, params.len - 2, "the implementation");
+        comptime std.debug.assert(selector.len > 0);
         return Sel.cached(selector);
     }
 }
@@ -239,6 +264,8 @@ pub fn getClass(name: [:0]const u8) ?Class {
 /// Fails when a class called `name` already exists. Class names are
 /// process-wide, so pick a prefix that will not collide.
 pub fn allocateClassPair(superclass: ?Class, name: [:0]const u8) Error!Class {
+    std.debug.assert(name.len > 0);
+    if (superclass) |class| std.debug.assert(!class.isMetaclass());
     const parent: raw.Class = if (superclass) |class| class.value else null;
     return Class.fromRaw(raw.objc_allocateClassPair(parent, name.ptr, 0)) orelse Error.Failed;
 }
@@ -246,12 +273,16 @@ pub fn allocateClassPair(superclass: ?Class, name: [:0]const u8) Error!Class {
 /// Finishes defining `class`. Its instance variables are fixed from here
 /// on; methods can still be added.
 pub fn registerClassPair(class: Class) void {
+    // The pair is named by its class, not by the metaclass made with it.
+    std.debug.assert(!class.isMetaclass());
     raw.objc_registerClassPair(class.value);
 }
 
 /// Destroys a class made with `allocateClassPair`. Not safe while an
 /// instance of it, or a subclass of it, still exists.
 pub fn disposeClassPair(class: Class) void {
+    // The pair is named by its class, not by the metaclass made with it.
+    std.debug.assert(!class.isMetaclass());
     raw.objc_disposeClassPair(class.value);
 }
 

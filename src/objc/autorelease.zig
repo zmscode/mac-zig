@@ -18,6 +18,8 @@ const abi = @import("abi.zig");
 /// Pools nest, and must be drained in the reverse of the order they were
 /// made -- which `defer` does for free.
 pub const AutoreleasePool = struct {
+    // R9 exception: the handle MAY be untyped, because the runtime's pool token is `void *`.
+    // It MUST go back to `objc_autoreleasePoolPop` unchanged.
     handle: ?*anyopaque,
 
     pub fn init() AutoreleasePool {

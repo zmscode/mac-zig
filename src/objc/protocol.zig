@@ -13,12 +13,11 @@ const abi = @import("abi.zig");
 pub const Protocol = extern struct {
     value: *raw.Protocol,
 
-    pub fn fromRaw(value: [*c]raw.Protocol) ?Protocol {
-        if (value == null) return null;
-        return .{ .value = value };
+    pub fn fromRaw(value: ?*raw.Protocol) ?Protocol {
+        return .{ .value = value orelse return null };
     }
 
-    pub inline fn toRaw(self: Protocol) [*c]raw.Protocol {
+    pub inline fn toRaw(self: Protocol) *raw.Protocol {
         return self.value;
     }
 

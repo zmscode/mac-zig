@@ -44,6 +44,8 @@ const default_allocator: raw.CFAllocatorRef = null;
 /// pointers that `CFArrayCreate` wants, which is what lets `Array.init`
 /// avoid a temporary allocation.
 pub const Type = extern struct {
+    // R9 exception: the handle MAY be untyped, because `CFTypeRef` is: the typed wrappers above
+    // it narrow it. It MUST be a live CoreFoundation object.
     handle: *const anyopaque,
 
     pub fn fromRaw(value: raw.CFTypeRef) ?Type {
@@ -422,7 +424,7 @@ pub const Dictionary = struct {
         allocator: std.mem.Allocator,
         pairs: []const Pair,
     ) CopyError!Dictionary {
-        const scratch = try allocator.alloc(?*const anyopaque, pairs.len * 2);
+        const scratch = try allocator.alloc(raw.CFTypeRef, pairs.len * 2);
         defer allocator.free(scratch);
 
         const keys = scratch[0..pairs.len];
@@ -455,8 +457,8 @@ pub const Dictionary = struct {
         // R8 exception: this MAY reflect on `pairs`, because the arrays are on the stack and need a
         // length known at compile time. It MUST read nothing but the number of fields.
         const n = @typeInfo(@TypeOf(pairs)).@"struct".field_names.len;
-        var keys: [n]?*const anyopaque = undefined;
-        var values: [n]?*const anyopaque = undefined;
+        var keys: [n]raw.CFTypeRef = undefined;
+        var values: [n]raw.CFTypeRef = undefined;
 
         inline for (pairs, 0..) |pair, i| {
             keys[i] = pair.key.handle;

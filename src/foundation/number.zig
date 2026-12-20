@@ -67,6 +67,8 @@ pub const Number = extern struct {
 
     /// True when the value was stored as a float or double.
     pub fn isFloat(self: Number) bool {
+        // R9 exception: this MAY take a C string, because `-objCType` answers one. It MUST be read
+        // only at [0], which every encoding has.
         const kind = self.object.msgSend([*:0]const u8, "objCType", .{})[0];
         return kind == 'f' or kind == 'd';
     }

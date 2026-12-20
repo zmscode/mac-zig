@@ -144,7 +144,7 @@ pub const Surface = struct {
         const count: usize = if (options.name == null) properties_max - 1 else properties_max;
 
         // Exactly what `Dictionary.init` asks for: a key and a value a pair.
-        var buffer: [properties_max * 2]?*const anyopaque = undefined;
+        var buffer: [properties_max * 2]raw.CFTypeRef = undefined;
         var fixed = std.heap.FixedBufferAllocator.init(std.mem.asBytes(&buffer));
         const properties = cf.Dictionary.init(
             fixed.allocator(),

@@ -17,6 +17,8 @@ pub const Sel = extern struct {
 
     /// Registers `name` if it is new, and returns its selector either way.
     pub fn init(text: [:0]const u8) Sel {
+        std.debug.assert(text.len > 0);
+        // `sel_registerName` aborts rather than answer null.
         return .{ .value = raw.sel_registerName(text.ptr).? };
     }
 
@@ -25,6 +27,7 @@ pub const Sel = extern struct {
     /// becomes, and it is the equivalent of the selector references a C
     /// compiler emits.
     pub fn cached(comptime text: [:0]const u8) Sel {
+        comptime std.debug.assert(text.len > 0);
         const Cache = struct {
             // Referenced so that each name gets its own `Cache` -- a
             // struct that does not mention `text` is shared between them.
@@ -37,6 +40,8 @@ pub const Sel = extern struct {
             return .{ .value = value };
         }
         const selector = init(Cache.key);
+        // Registering a name twice answers the same selector, so a race stores one value.
+        std.debug.assert(std.mem.eql(u8, selector.name(), text));
         @atomicStore(?*raw.struct_objc_selector, &Cache.value, selector.value, .monotonic);
         return selector;
     }
@@ -95,6 +100,8 @@ pub inline fn from(selector: anytype) Sel {
 
 /// `from`, with a string checked against `arg_count`.
 pub inline fn resolve(selector: anytype, comptime arg_count: usize) Sel {
+    // A `Sel`, or a string literal, which is a pointer to its bytes.
+    comptime std.debug.assert(@TypeOf(selector) == Sel or @typeInfo(@TypeOf(selector)) == .pointer);
     if (@TypeOf(selector) == Sel) {
         return selector;
     } else {

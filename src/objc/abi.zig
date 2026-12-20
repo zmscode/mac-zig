@@ -31,6 +31,10 @@
 //! R8 exception: this module MAY reflect on types, because turning Zig types into C ones
 //! is what it is for.
 //! It MUST run at compile time, and reject a type it does not know how to pass.
+//!
+//! R5 exception: the arity table (`Arity0To7` to `Arity15To16`, and the `f` of each arity) MAY go
+//! without assertions, because each only passes its C arguments on as a tuple. Everything else
+//! here MUST assert what it relies on, and nothing MUST be added to the table but arities.
 
 const std = @import("std");
 const builtin = @import("builtin");
@@ -43,6 +47,8 @@ const Protocol = @import("protocol.zig").Protocol;
 
 /// An object pointer as the runtime sees it, at alignment 1 so a tagged
 /// pointer is representable. See the note at the top of this file.
+// R9 exception: `id` MAY be untyped, because an object pointer can be tagged and has no
+// layout to name. Every wrapper MUST hold one through `Object`.
 pub const Id = ?*anyopaque;
 
 // The runtime calls that take or return `id`, re-declared with `Id`. The
@@ -85,6 +91,8 @@ pub inline fn objectField(comptime T: type) ?[:0]const u8 {
         else => return null,
     };
     if (info.field_types.len != 1 or info.field_types[0] != Object) return null;
+    // A wrapper is exactly the object it holds, so it crosses as one.
+    std.debug.assert(@sizeOf(T) == @sizeOf(Object));
     return info.field_names[0];
 }
 
@@ -98,6 +106,8 @@ pub inline fn handleField(comptime T: type) ?[:0]const u8 {
         else => return null,
     };
     if (info.field_types.len != 1) return null;
+    // One field: the struct is no bigger than what it holds.
+    std.debug.assert(@sizeOf(T) == @sizeOf(info.field_types[0]));
     return switch (@typeInfo(info.field_types[0])) {
         .pointer => |p| if (p.size == .one) info.field_names[0] else null,
         else => null,
@@ -117,6 +127,7 @@ pub inline fn wrap(comptime T: type, object: Object) T {
     } else {
         var wrapped: T = undefined;
         @field(wrapped, objectField(T).?) = object;
+        std.debug.assert(unwrap(wrapped).value == object.value);
         return wrapped;
     }
 }
@@ -134,8 +145,11 @@ pub fn Abi(comptime T: type) type {
     switch (@typeInfo(T)) {
         .optional => |optional| {
             const C = optional.child;
-            if (isObject(C) or C == Protocol or C == Class or C == Sel or handleField(C) != null)
+            if (isObject(C) or C == Protocol or C == Class or C == Sel or handleField(C) != null) {
+                // The one call R1 allows: none of those is an optional.
+                std.debug.assert(@typeInfo(C) != .optional);
                 return Abi(C);
+            }
             return T;
         },
         .comptime_int => @compileError(
@@ -153,7 +167,11 @@ pub fn Abi(comptime T: type) type {
         .error_union, .error_set => @compileError(
             "a Zig error cannot cross into Objective-C; handle it inside the function",
         ),
-        else => return T,
+        else => {
+            // A function crosses as a pointer to one; a bare function type has no C form.
+            std.debug.assert(@typeInfo(T) != .@"fn");
+            return T;
+        },
     }
 }
 
@@ -167,10 +185,13 @@ pub inline fn toAbi(comptime T: type, value: T) Abi(T) {
     } else if (T == Protocol or T == Class or T == Sel) {
         return value.value;
     } else if (handleField(T)) |field| {
+        comptime std.debug.assert(@sizeOf(T) == @sizeOf(Id));
         // R9 exception: this MAY cast a handle to `id`, because the runtime takes every object as
         // one. `field` MUST come from `handleField`, so that it is a pointer to one item.
         return @ptrCast(@constCast(@field(value, field)));
     } else if (@typeInfo(T) == .optional and Abi(T) != T) {
+        // The one call R1 allows: `Abi` maps only an optional of a non-optional.
+        comptime std.debug.assert(@typeInfo(@typeInfo(T).optional.child) != .optional);
         return if (value) |present| toAbi(@TypeOf(present), present) else null;
     } else {
         return value;
@@ -185,6 +206,7 @@ pub inline fn fromAbi(comptime T: type, value: Abi(T)) T {
     if (T == bool) {
         return if (raw.BOOL == bool) value else value != 0;
     } else if (isObject(T)) {
+        std.debug.assert(value != null); // nil, where `?T` should have been asked for
         return wrap(T, .{ .value = value.? });
     } else if (T == Protocol) {
         // R9 exception: this MAY cast an `id` to a protocol, because a protocol is an object. The
@@ -199,6 +221,7 @@ pub inline fn fromAbi(comptime T: type, value: Abi(T)) T {
         @field(handle, field) = @ptrCast(@alignCast(value.?));
         return handle;
     } else if (@typeInfo(T) == .optional and Abi(T) != T) {
+        comptime std.debug.assert(@typeInfo(@typeInfo(T).optional.child) != .optional);
         return if (value == null) null else fromAbi(@typeInfo(T).optional.child, value);
     } else {
         return value;
@@ -212,6 +235,9 @@ pub fn CFn(comptime params: []const type, comptime Return: type) type {
 
 /// The C-ABI form of each parameter of `F`, a function type.
 pub fn abiParams(comptime F: type) []const type {
+    // C has no generic functions, and a callback's varargs would read garbage.
+    std.debug.assert(!@typeInfo(F).@"fn".is_generic);
+    std.debug.assert(!@typeInfo(F).@"fn".attrs.varargs);
     const params = @typeInfo(F).@"fn".param_types;
     var out: [params.len]type = undefined;
     for (params, &out) |P, *slot| slot.* = Abi(P orelse
@@ -233,6 +259,7 @@ pub fn cFunction(
     comptime body: anytype,
 ) *const CFn(params, Return) {
     comptime std.debug.assert(params.len <= 16);
+    comptime std.debug.assert(@typeInfo(@TypeOf(body)) == .@"fn");
     const Wrapper = switch (params.len) {
         0...7 => Arity0To7,
         8...10 => Arity8To10,
@@ -509,9 +536,11 @@ pub fn adapt(comptime f: anytype) *const CFn(abiParams(@TypeOf(f)), Abi(ReturnOf
     const F = @TypeOf(f);
     const params = @typeInfo(F).@"fn".param_types;
     const R = ReturnOf(F);
+    comptime std.debug.assert(params.len <= 16); // what `cFunction` spells out
 
     const Body = struct {
         fn call(c_args: anytype) Abi(R) {
+            comptime std.debug.assert(c_args.len == params.len);
             var args: std.meta.ArgsTuple(F) = undefined;
             inline for (params, 0..) |P, i| args[i] = fromAbi(P.?, c_args[i]);
             return toAbi(R, @call(.auto, f, args));
@@ -524,6 +553,8 @@ pub fn ReturnOf(comptime F: type) type {
     const info = @typeInfo(F);
     if (info != .@"fn") @compileError("expected a function, found " ++ @typeName(F));
     if (info.@"fn".is_generic) @compileError("an Objective-C callback cannot be generic");
+    // Not generic, so the result's type is known.
+    std.debug.assert(info.@"fn".return_type != null);
     return info.@"fn".return_type.?;
 }
 
@@ -536,7 +567,10 @@ pub fn ReturnOf(comptime F: type) type {
 // functions. The caller MUST cast it to the method's own type before calling it.
 pub fn trampoline(comptime Return: type, comptime to_super: bool) *const fn () callconv(.c) void {
     const R = Abi(Return);
-    if (builtin.target.cpu.arch == .x86_64) {
+    const arch = builtin.target.cpu.arch;
+    // The two targets this package builds for.
+    comptime std.debug.assert(arch == .x86_64 or arch == .aarch64);
+    if (arch == .x86_64) {
         const in_memory = switch (@typeInfo(R)) {
             .@"struct", .@"union", .array => @sizeOf(R) > 16,
             else => false,

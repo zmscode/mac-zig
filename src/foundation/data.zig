@@ -89,6 +89,8 @@ pub const Data = extern struct {
         const len = self.object.msgSend(objc.UInteger, "length", .{});
         if (len == 0) return &.{};
         // As C hands it over: a pointer, with the length asked for above.
+        // R9 exception: this MAY take a many-item pointer, because `-bytes` answers one. It MUST be
+        // sliced to `len`, which `-length` gave.
         const base = self.object.msgSend([*]const u8, "bytes", .{});
         return base[0..len];
     }

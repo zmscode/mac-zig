@@ -23,6 +23,9 @@ const Class = @import("class.zig").Class;
 /// The C type of a send taking `Args` and returning `Return`, with the
 /// receiver passed as `Receiver`.
 fn SendFn(comptime Receiver: type, comptime Return: type, comptime Args: type) type {
+    // The receiver goes in the first argument register, as a pointer.
+    std.debug.assert(@sizeOf(Receiver) == @sizeOf(usize));
+    std.debug.assert(@typeInfo(Args).@"struct".is_tuple);
     const fields = @typeInfo(Args).@"struct".field_types;
     var params: [fields.len + 2]type = undefined;
     params[0] = Receiver;
@@ -33,6 +36,8 @@ fn SendFn(comptime Receiver: type, comptime Return: type, comptime Args: type) t
 }
 
 fn CArgs(comptime Receiver: type, comptime Args: type) type {
+    std.debug.assert(@sizeOf(Receiver) == @sizeOf(usize));
+    std.debug.assert(@typeInfo(Args).@"struct".is_tuple);
     const fields = @typeInfo(Args).@"struct".field_types;
     var types: [fields.len + 2]type = undefined;
     types[0] = Receiver;
@@ -49,6 +54,9 @@ pub inline fn send(
     selector: anytype,
     args: anytype,
 ) Return {
+    // A wrapper is never nil: `Nullable` and `?Object` unwrap before they send.
+    std.debug.assert(receiver != null);
+    comptime std.debug.assert(@typeInfo(@TypeOf(args)) == .@"struct");
     return call(abi.Id, receiver, false, Return, selector, args);
 }
 
@@ -64,6 +72,11 @@ pub inline fn sendSuper(
     selector: anytype,
     args: anytype,
 ) Return {
+    std.debug.assert(receiver != null);
+    // The receiver's own class is below `superclass`, never it: the mistake above.
+    if (std.debug.runtime_safety) {
+        std.debug.assert(abi.object_getClass(receiver) != superclass.value);
+    }
     var target: abi.Super = .{ .receiver = receiver, .super_class = superclass.value };
     return call(*abi.Super, &target, true, Return, selector, args);
 }
@@ -77,11 +90,17 @@ inline fn call(
     args: anytype,
 ) Return {
     const Args = @TypeOf(args);
+    // `objc_msgSendSuper` takes the `objc_super` it is given, and `objc_msgSend` the object.
+    comptime std.debug.assert(to_super == (Receiver == *abi.Super));
     if (@typeInfo(Args) != .@"struct" or !@typeInfo(Args).@"struct".is_tuple) {
         @compileError("the arguments to a message are a tuple, e.g. .{ a, b }; found " ++
             @typeName(Args));
     }
     const s = sel.resolve(selector, @typeInfo(Args).@"struct".field_types.len);
+    // A string was checked at compile time; a `Sel` made at run time is checked here.
+    if (std.debug.runtime_safety and @TypeOf(selector) == Sel) {
+        std.debug.assert(s.argumentCount() == @typeInfo(Args).@"struct".field_types.len);
+    }
 
     // R9 exception: this MAY cast the trampoline, because objc_msgSend must be called as the
     // method's own type. `Return` and `args` MUST match what the method is declared to take and

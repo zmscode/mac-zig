@@ -100,6 +100,8 @@ test "flipping the context flips images, and drawImageUpright undoes it" {
 }
 
 test "a drawing round-trips through a PNG file" {
+    // R10 exception: this MAY skip when the build leaves ImageIO out. `zig build test`
+    // links every framework by default, so it runs there.
     if (!mac.features.imageio) return error.SkipZigTest;
 
     var tmp = std.testing.tmpDir(.{});
@@ -194,6 +196,8 @@ test "a PDF page renders back into a bitmap" {
 }
 
 test "text measures and draws through the public API" {
+    // R10 exception: this MAY skip when the build leaves CoreText out. `zig build test`
+    // links every framework by default, so it runs there.
     if (!mac.features.coretext) return error.SkipZigTest;
 
     const font = try cg.text.Font.initSystem(16);
@@ -212,6 +216,8 @@ test "text measures and draws through the public API" {
 }
 
 test "power reads through the public API" {
+    // R10 exception: this MAY skip when the build leaves IOKit out. `zig build test`
+    // links every framework by default, so it runs there.
     if (!mac.features.iokit) return error.SkipZigTest;
 
     const state = try mac.iokit.power.snapshot(std.testing.allocator);
@@ -229,6 +235,8 @@ test "power reads through the public API" {
 }
 
 test "objc: CoreGraphics geometry goes through a message unchanged" {
+    // R10 exception: this MAY skip when the build leaves the Objective-C runtime out.
+    // `zig build test` links every framework by default, so it runs there.
     if (!mac.features.objc) return error.SkipZigTest;
     const objc = mac.objc;
 
@@ -242,6 +250,8 @@ test "objc: CoreGraphics geometry goes through a message unchanged" {
 }
 
 test "objc: a cf.String is an NSString" {
+    // R10 exception: this MAY skip when the build leaves the Objective-C runtime out.
+    // `zig build test` links every framework by default, so it runs there.
     if (!mac.features.objc) return error.SkipZigTest;
     const objc = mac.objc;
 

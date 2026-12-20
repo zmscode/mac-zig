@@ -78,6 +78,7 @@ pub fn Block(comptime Captures_: type, comptime Signature_: type) type {
     const Args = paramsOf(Signature_);
     const Return = returnOf(Signature_);
     return extern struct {
+        // R9 exception: `isa` MAY be untyped, because the Block ABI declares it as `void *`.
         isa: ?*anyopaque,
         flags: c_int,
         reserved: c_int = 0,
@@ -106,6 +107,8 @@ pub fn Block(comptime Captures_: type, comptime Signature_: type) type {
             copy_helper: *const fn (dst: *Self, src: *const Self) callconv(.c) void,
             // R9 exception: see above; the Block ABI puts the dispose helper here.
             dispose_helper: *const fn (block: *const Self) callconv(.c) void,
+            // R9 exception: the signature MAY be a C string, because the Block ABI puts one
+            // here. It MUST be a literal from `encoding`.
             signature: [*:0]const u8,
         };
 
@@ -135,6 +138,10 @@ pub fn Block(comptime Captures_: type, comptime Signature_: type) type {
                 std.debug.assert(@offsetOf(Self, "invoke") == 16);
                 std.debug.assert(@offsetOf(Self, "descriptor") == 24);
             }
+            // The Block ABI's header is 32 bytes, with the captures after it, and a heap copy is
+            // from malloc, which aligns to 16.
+            comptime std.debug.assert(@offsetOf(Self, "captured") == 32);
+            comptime std.debug.assert(@alignOf(Captures) <= 16);
             var self: Self = .{
                 // R9 exception: this MAY cast the class symbol's address, because the Block ABI
                 // calls that address the `isa`. It MUST stay `_NSConcreteStackBlock` until a copy
@@ -157,6 +164,10 @@ pub fn Block(comptime Captures_: type, comptime Signature_: type) type {
             captures_value: Captures,
             comptime body: fn (*const Captures, Arguments) Return,
         ) Self {
+            // The Block ABI's header is 32 bytes, with the captures after it, and a heap copy is
+            // from malloc, which aligns to 16.
+            comptime std.debug.assert(@offsetOf(Self, "captured") == 32);
+            comptime std.debug.assert(@alignOf(Captures) <= 16);
             var self: Self = .{
                 // R9 exception: this MAY cast the class symbol's address, because the Block ABI
                 // calls that address the `isa`. It MUST stay `_NSConcreteStackBlock` until a copy
@@ -175,8 +186,14 @@ pub fn Block(comptime Captures_: type, comptime Signature_: type) type {
         pub const Arguments = @Tuple(Args);
 
         fn invokeTupleFor(comptime body: fn (*const Captures, Arguments) Return) *const Invoke {
+            // The runtime calls the block from C: a Zig error has nowhere to go.
+            comptime std.debug.assert(@typeInfo(Return) != .error_union);
+            comptime std.debug.assert(@typeInfo(Arguments).@"struct".field_types.len == Args.len);
             const Body = struct {
                 fn run(c_args: anytype) abi.Abi(Return) {
+                    // The block, then its arguments.
+                    comptime std.debug.assert(c_args.len == Args.len + 1);
+                    std.debug.assert(c_args[0].isa != null);
                     var args: Arguments = undefined;
                     inline for (Args, 1..) |A, i| args[i - 1] = abi.fromAbi(A, c_args[i]);
                     return abi.toAbi(Return, body(c_args[0].captures(), args));
@@ -188,6 +205,7 @@ pub fn Block(comptime Captures_: type, comptime Signature_: type) type {
         /// This block, for a method that takes a `BlockRef` of its
         /// signature. A stack block is copied by the method if it keeps it.
         pub fn ref(self: *const Self) Ref {
+            std.debug.assert(self.isa != null);
             // R9 exception: this MAY cast a block to `id`, because a block is an object. `isa` MUST
             // be the first field of `Self`, as the Block ABI has it.
             return .{ .object = .{ .value = @ptrCast(@constCast(self)) } };
@@ -201,6 +219,8 @@ pub fn Block(comptime Captures_: type, comptime Signature_: type) type {
 
         /// Calls the block, as Objective-C would.
         pub fn call(self: *Self, args: @Tuple(Args)) Return {
+            std.debug.assert(self.isa != null);
+            std.debug.assert(self.descriptor == &block_descriptor);
             return callBlock(*Self, self, self.invoke, Args, Return, args);
         }
 
@@ -209,7 +229,12 @@ pub fn Block(comptime Captures_: type, comptime Signature_: type) type {
         pub fn copy(self: *const Self) Error!*Self {
             // R9 exception: this MAY cast what _Block_copy returns, because C has it as `void *`.
             // The argument MUST be a `Self`, so that the copy is one too.
-            return @ptrCast(@alignCast(raw._Block_copy(self) orelse return Error.Failed));
+            const copied: *Self = @ptrCast(@alignCast(raw._Block_copy(self) orelse
+                return Error.Failed));
+            // The same code and layout, now on the heap.
+            std.debug.assert(copied.invoke == self.invoke);
+            std.debug.assert(copied.descriptor == self.descriptor);
+            return copied;
         }
 
         /// Gives up a heap copy from `copy`. Never call this on a stack
@@ -220,6 +245,8 @@ pub fn Block(comptime Captures_: type, comptime Signature_: type) type {
 
         fn invokeFor(comptime body: anytype) *const Invoke {
             const F = @TypeOf(body);
+            comptime std.debug.assert(!@typeInfo(F).@"fn".is_generic);
+            comptime std.debug.assert(@typeInfo(Return) != .error_union);
             const params = @typeInfo(F).@"fn".param_types;
             if (params.len != Args.len + 1) @compileError(std.fmt.comptimePrint(
                 "a block body takes a pointer to the captures and then {d} argument(s); found {s}",
@@ -231,6 +258,8 @@ pub fn Block(comptime Captures_: type, comptime Signature_: type) type {
 
             const Body = struct {
                 fn run(c_args: anytype) abi.Abi(Return) {
+                    comptime std.debug.assert(c_args.len == Args.len + 1);
+                    std.debug.assert(c_args[0].isa != null);
                     var args: std.meta.ArgsTuple(F) = undefined;
                     args[0] = c_args[0].captures();
                     inline for (Args, 1..) |A, i| args[i] = abi.fromAbi(A, c_args[i]);
@@ -242,11 +271,14 @@ pub fn Block(comptime Captures_: type, comptime Signature_: type) type {
 
         fn copyHelper(dst: *Self, src: *const Self) callconv(.c) void {
             // The runtime has already copied the bytes; only the counts are left.
-            _ = src;
+            std.debug.assert(dst.invoke == src.invoke);
+            std.debug.assert(dst.descriptor == &block_descriptor);
             forEachObject(dst.captures(), Object.retain);
         }
 
         fn disposeHelper(block: *const Self) callconv(.c) void {
+            std.debug.assert(block.descriptor == &block_descriptor);
+            std.debug.assert(block.isa != null);
             // R9 exception: this MAY drop the const, because the runtime passes a block it is about
             // to free, and nothing else reads it. Only the captures' counts MUST change.
             forEachObject(@constCast(block).captures(), Object.release);
@@ -280,11 +312,14 @@ pub fn BlockRef(comptime Signature_: type) type {
         pub const is_objc_block = {};
         pub const Signature = Signature_;
 
+        // R9 exception: the block MAY be passed as `void *`, because that is the first argument the
+        // Block ABI gives its invoke function.
         const Invoke = abi.CFn(invokeParams(*anyopaque, Args), abi.Abi(Return));
 
         // R9 exception: this MAY hold a function pointer, because the Block ABI puts the block's
         // code there. It MUST be called only through `callBlock`, with the block first.
         const Header = extern struct {
+            // R9 exception: `isa` MAY be untyped, because the Block ABI declares it as `void *`.
             isa: ?*anyopaque,
             flags: c_int,
             reserved: c_int,
@@ -295,20 +330,31 @@ pub fn BlockRef(comptime Signature_: type) type {
         pub fn call(self: Self, args: @Tuple(Args)) Return {
             // Where the Block ABI puts it.
             comptime std.debug.assert(@offsetOf(Header, "invoke") == 16);
-            // R9 exception: this MAY read an object as a block's header, because the Block ABI
-            // fixes how every block begins. `object` MUST be a block of this signature.
-            const header: *const Header = @ptrCast(@alignCast(self.object.value));
-            return callBlock(*anyopaque, self.object.value, header.invoke, Args, Return, args);
+            const head = self.header();
+            std.debug.assert(head.isa != null);
+            // R9 exception: the block MAY be passed as `void *`, because that is the first
+            // argument the Block ABI gives its invoke function.
+            return callBlock(*anyopaque, self.object.value, head.invoke, Args, Return, args);
         }
 
         /// A heap copy that outlives the call it arrived in. Yours to
         /// `release`.
         pub fn copy(self: Self) Error!Self {
             const copied = raw._Block_copy(self.object.value) orelse return Error.Failed;
-            return .{ .object = .{ .value = copied } };
+            const result: Self = .{ .object = .{ .value = copied } };
+            // A copy runs the same code.
+            std.debug.assert(result.header().invoke == self.header().invoke);
+            return result;
+        }
+
+        fn header(self: Self) *const Header {
+            // R9 exception: this MAY read an object as a block's header, because the Block ABI
+            // fixes how every block begins. `object` MUST be a block.
+            return @ptrCast(@alignCast(self.object.value));
         }
 
         pub fn release(self: Self) void {
+            std.debug.assert(self.header().isa != null);
             raw._Block_release(self.object.value);
         }
     };
@@ -324,6 +370,9 @@ fn paramsOf(comptime Signature: type) []const type {
                 ),
         ),
     };
+    // A block's parameters are fixed: neither generic nor C varargs.
+    std.debug.assert(!info.is_generic);
+    std.debug.assert(!info.attrs.varargs);
     var params: [info.param_types.len]type = undefined;
     for (info.param_types, &params) |P, *slot| slot.* = P orelse @compileError(
         "a block cannot take anytype",
@@ -333,10 +382,13 @@ fn paramsOf(comptime Signature: type) []const type {
 }
 
 fn returnOf(comptime Signature: type) type {
+    std.debug.assert(@typeInfo(Signature) == .@"fn");
     return @typeInfo(Signature).@"fn".return_type.?;
 }
 
 fn invokeParams(comptime Receiver: type, comptime Args: []const type) []const type {
+    // The block goes in the first argument register, as a pointer.
+    std.debug.assert(@sizeOf(Receiver) == @sizeOf(usize));
     var params: [Args.len + 1]type = undefined;
     params[0] = Receiver;
     for (Args, params[1..]) |A, *slot| slot.* = abi.Abi(A);
@@ -352,6 +404,8 @@ fn callBlock(
     comptime Return: type,
     args: @Tuple(Args),
 ) Return {
+    comptime std.debug.assert(@TypeOf(receiver) == Receiver);
+    comptime std.debug.assert(@typeInfo(@TypeOf(invoke)) == .pointer);
     var c_args: @Tuple(invokeParams(Receiver, Args)) = undefined;
     c_args[0] = receiver;
     inline for (Args, 1..) |A, i| c_args[i] = abi.toAbi(A, args[i - 1]);
@@ -361,7 +415,10 @@ fn callBlock(
 /// Whether a block returning `Return` returns it through memory, which
 /// the block's flags must say on Intel.
 fn usesStret(comptime Return: type) bool {
-    if (builtin.target.cpu.arch != .x86_64) return false;
+    // The two targets this package builds for.
+    const arch = builtin.target.cpu.arch;
+    comptime std.debug.assert(arch == .x86_64 or arch == .aarch64);
+    if (arch != .x86_64) return false;
     const R = abi.Abi(Return);
     return switch (@typeInfo(R)) {
         .@"struct", .@"union", .array => @sizeOf(R) > 16,
@@ -373,6 +430,8 @@ fn usesStret(comptime Return: type) bool {
 /// it is an object, or each field of a struct that is one. `action` is
 /// `retain` or `release`; what `retain` returns is the same object.
 fn forEachObject(captures: anytype, comptime action: anytype) void {
+    comptime std.debug.assert(@typeInfo(@TypeOf(captures)).pointer.size == .one);
+    comptime std.debug.assert(@typeInfo(@TypeOf(action)) == .@"fn");
     const T = @typeInfo(@TypeOf(captures)).pointer.child;
     if (abi.isObject(T)) {
         _ = action(abi.unwrap(captures.*));

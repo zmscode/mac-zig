@@ -142,6 +142,8 @@ const adopt_tries_max = 10_000_000;
 // type's methods counts towards it. Every function inside it MUST be 60 lines or fewer.
 pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
     const options = comptime Options.read(options_);
+    comptime std.debug.assert(options.name.len > 0);
+    comptime std.debug.assert(options.superclass_name.len > 0);
     // `extern` so that a slice of them is a C array of object pointers,
     // which is what lets one go in a `foundation.Array`.
     return extern struct {
@@ -178,12 +180,21 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
         // time.
         var state_offset: usize = undefined;
 
+        /// The class, once `publish` has set it.
+        fn published() ?*raw.struct_objc_class {
+            return @atomicLoad(?*raw.struct_objc_class, &registered, .acquire);
+        }
+
         /// The class, registered with the runtime on first use.
         pub fn class() Class {
             if (@atomicLoad(?*raw.struct_objc_class, &registered, .acquire)) |value| {
+                // Published after the offset, which is the state's place in an instance.
+                std.debug.assert(state_offset % @alignOf(State) == 0);
                 return .{ .value = value };
             }
-            return register();
+            const cls = register();
+            std.debug.assert(published() == cls.value);
+            return cls;
         }
 
         /// An uninitialised instance, for an `init...` message --
@@ -201,6 +212,9 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
 
         /// The instance's Zig state, inside the object.
         pub fn state(self: Self) *State {
+            // `state_offset` is set only once the class is, and is past the `isa` pointer.
+            std.debug.assert(published() != null);
+            std.debug.assert(state_offset >= @sizeOf(usize));
             // R9 exception: this MAY do arithmetic on the address, because the runtime gives a
             // variable's place only as an offset. `object` MUST be an instance of this class.
             return @ptrFromInt(@intFromPtr(self.object.value) + state_offset);
@@ -208,6 +222,8 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
 
         /// The instance whose state this is.
         pub fn fromState(state_pointer: *const State) Self {
+            std.debug.assert(published() != null);
+            std.debug.assert(state_offset >= @sizeOf(usize));
             return .{
                 // R9 exception: this MAY do arithmetic on the address, because it undoes `state`.
                 // `state_pointer` MUST have come from `state`, not from a `State` of the caller's
@@ -228,10 +244,15 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
             if (!comptime isA(T)) @compileError(options.name ++ " is not declared to be a " ++
                 @typeName(T) ++
                 ": give it as .superclass or in .protocols, as a type");
-            return abi.wrap(T, self.object);
+            comptime std.debug.assert(abi.isObject(T));
+            const result = abi.wrap(T, self.object);
+            std.debug.assert(abi.unwrap(result).value == self.object.value);
+            return result;
         }
 
         fn isA(comptime T: type) bool {
+            // A wrapper: `Object`, or a struct around one.
+            std.debug.assert(abi.isObject(T));
             if (T == Object or T == Self) return true;
             const roots = (if (options.superclass) |S| &[_]type{S} else &[_]type{}) ++
                 options.protocols;
@@ -252,6 +273,8 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
             selector: anytype,
             args: anytype,
         ) Return {
+            comptime std.debug.assert(@typeInfo(@TypeOf(args)) == .@"struct");
+            comptime std.debug.assert(@typeInfo(Return) != .error_union);
             return self.object.msgSend(Return, selector, args);
         }
 
@@ -315,6 +338,8 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
             }
 
             class_.registerClassPair(cls);
+            std.debug.assert(cls.superclass().?.value == superclass.value);
+            std.debug.assert(cls.instanceSize() >= @sizeOf(State));
             publish(cls);
             return cls;
         }
@@ -352,7 +377,9 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
                     );
                 }
                 raw.objc_registerProtocol(created);
-                return protocol.getProtocol(protocol_name);
+                const defined = protocol.getProtocol(protocol_name);
+                std.debug.assert(defined != null);
+                return defined;
             }
             return null;
         }
@@ -374,6 +401,7 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
                     error.SystemCannotYield => {},
                 };
             } else std.debug.panic("{s}: the runtime would not make the class", .{options.name});
+            std.debug.assert(std.mem.eql(u8, existing.name(), options.name));
 
             if (raw.class_getInstanceVariable(existing.value, ivar_name) == null or
                 existing.instanceSize() < @sizeOf(State))
@@ -384,6 +412,7 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
                 );
             }
             publish(existing);
+            std.debug.assert(published() == existing.value);
             return existing;
         }
 
@@ -391,6 +420,7 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
             const variable = raw.class_getInstanceVariable(cls.value, ivar_name).?;
             const offset: usize = @intCast(raw.ivar_getOffset(variable));
             std.debug.assert(offset % @alignOf(State) == 0);
+            std.debug.assert(offset + @sizeOf(State) <= cls.instanceSize());
             state_offset = offset;
             @atomicStore(?*raw.struct_objc_class, &registered, cls.value, .release);
         }
@@ -399,11 +429,13 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
         /// where the superclass or a protocol was given as a type.
         fn checkOverrides() void {
             @setEvalBranchQuota(100_000);
+            std.debug.assert(@typeInfo(State) == .@"struct");
             for (@typeInfo(State).@"struct".decl_names) |decl| {
                 const Receiver = receiverOf(decl);
                 if (Receiver == void) continue;
                 const key = (if (Receiver == Class) "+" else "-") ++ decl;
                 const found = findSignature(key) orelse continue;
+                std.debug.assert(found.owner.len > 0);
                 checkSignature(decl, found.owner, found.Signature, @TypeOf(@field(State, decl)));
             }
         }
@@ -425,6 +457,7 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
                     current = current.Super;
                 } else @compileError(@typeName(first) ++ " has more ancestors than supers_max");
             }
+            std.debug.assert(key[0] == '-' or key[0] == '+');
             for (options.protocols) |P| {
                 if (@hasDecl(P.signatures, key)) return .{
                     .owner = P.protocol_name,
@@ -443,6 +476,7 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
             const expected = @typeInfo(Expected).@"fn";
             const actual = @typeInfo(Actual).@"fn";
             std.debug.assert(actual.param_types.len == expected.param_types.len + 1);
+            std.debug.assert(expected.return_type != null);
             const where = options.name ++ "." ++ decl ++ " overrides " ++ owner ++ "'s " ++ decl;
             // The receiver is not in the SDK's signature.
             for (expected.param_types, actual.param_types[1..], 1..) |E, A, i| {
@@ -462,6 +496,8 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
         /// The receiver type of the `pub` declaration `decl`, or `void`
         /// when it is not a method.
         fn receiverOf(comptime decl: [:0]const u8) type {
+            std.debug.assert(decl.len > 0);
+            std.debug.assert(@hasDecl(State, decl));
             if (std.mem.eql(u8, decl, "deinit")) return void;
             const F = @TypeOf(@field(State, decl));
             const info = switch (@typeInfo(F)) {
@@ -478,6 +514,7 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
         fn addMethod(target: Class, comptime decl: [:0]const u8) void {
             const f = @field(State, decl);
             const params = @typeInfo(@TypeOf(f)).@"fn".param_types;
+            comptime std.debug.assert(params.len >= 1); // The receiver.
             comptime sel.checkArity(decl, params.len - 1, "the method " ++ decl);
             // The class is new, so there was no implementation to return.
             _ = raw.class_replaceMethod(
@@ -486,6 +523,8 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
                 imp(f),
                 comptime methodEncoding(@TypeOf(f)),
             );
+            const added = raw.class_getInstanceMethod(target.value, Sel.cached(decl).value);
+            std.debug.assert(added != null);
         }
 
         /// A C method implementation for `f`: the receiver converted to
@@ -495,6 +534,7 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
             const F = @TypeOf(f);
             const params = @typeInfo(F).@"fn".param_types;
             const R = abi.ReturnOf(F);
+            comptime std.debug.assert(params.len >= 1); // The receiver.
             const Receiver = params[0].?;
 
             const c_params = comptime blk: {
@@ -506,8 +546,13 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
                 break :blk &final;
             };
 
+            comptime std.debug.assert(c_params.len == params.len + 1);
+
             const Body = struct {
                 fn call(c_args: anytype) abi.Abi(R) {
+                    // The receiver, the selector, then the method's own.
+                    comptime std.debug.assert(c_args.len == params.len + 1);
+                    std.debug.assert(c_args[0] != null);
                     var args: std.meta.ArgsTuple(F) = undefined;
                     const object: Object = .{ .value = c_args[0].? };
                     args[0] = if (Receiver == Class)
@@ -539,12 +584,18 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
             var args: [params.len - 1]type = undefined;
             for (params[1..], &args) |P, *slot| slot.* = P.?;
             const final = args;
-            return encoding.methodFrom(abi.ReturnOf(F), &final);
+            const encoded = encoding.methodFrom(abi.ReturnOf(F), &final);
+            std.debug.assert(encoded.len >= 3); // The result, `@` and `:`.
+            return encoded;
         }
 
+        // R9 exception: `zone` MAY be untyped, because `NSZone *` is ignored by the runtime and
+        // only passed on.
         fn allocWithZone(cls: Class, _: Sel, zone: ?*anyopaque) ?Object {
             // Our superclass, not `cls`'s: when `cls` is a subclass of this
             // one, its superclass is us, and asking it would recurse.
+            std.debug.assert(!cls.isMetaclass());
+            std.debug.assert(cls.isSubclassOf(class()));
             const superclass = class().superclass().?.metaclass();
             const object = message.sendSuper(
                 cls.value,
@@ -562,8 +613,11 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
         }
 
         fn dealloc(self: Object, _: Sel) void {
+            std.debug.assert(self.getClass().isSubclassOf(class()));
             if (@hasDecl(State, "deinit")) (Self{ .object = self }).state().deinit();
             const superclass = class().superclass().?;
+            // Our own `dealloc` again would never end.
+            std.debug.assert(superclass.value != class().value);
             message.sendSuper(self.value, superclass, void, "dealloc", .{});
         }
     };
@@ -580,6 +634,9 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
 // integer.
 fn shape(comptime T: type) []const u8 {
     const A = abi.Abi(T);
+    // A function crosses as a pointer to one, never as itself.
+    comptime std.debug.assert(@typeInfo(A) != .@"fn");
+    comptime std.debug.assert(@typeInfo(A) != .error_union);
     return comptime switch (@typeInfo(A)) {
         .void => "void",
         .bool => "int8",
@@ -611,6 +668,8 @@ fn layout(comptime encoded: []const u8) []const u8 {
                 else => out = out ++ encoded[i .. i + 1],
             }
         }
+        // At least one field, or it was no struct.
+        std.debug.assert(out.len > "struct ".len);
         break :blk out;
     };
 }

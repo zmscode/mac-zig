@@ -148,6 +148,8 @@ pub const String = extern struct {
     /// surrogate pair; `toOwnedSlice` reports that as an error.
     pub fn utf8(self: String) [:0]const u8 {
         return std.mem.span(
+            // R9 exception: this MAY take a C string, because `-UTF8String` answers one.
+            // `std.mem.span` MUST find its end before it is used.
             self.object.msgSend(?[*:0]const u8, "UTF8String", .{}) orelse return "",
         );
     }

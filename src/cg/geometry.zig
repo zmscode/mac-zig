@@ -132,6 +132,9 @@ pub const Rect = extern struct {
     }
 
     pub fn init(x: Float, y: Float, w: Float, h: Float) Rect {
+        // A NaN would make every edge, test and union of the rectangle NaN too.
+        std.debug.assert(!std.math.isNan(x + y));
+        std.debug.assert(!std.math.isNan(w + h));
         return .{
             .origin = .{ .x = x, .y = y },
             .size = .{ .width = w, .height = h },
@@ -149,6 +152,8 @@ pub const Rect = extern struct {
     }
 
     pub inline fn fromRaw(value: raw.CGRect) Rect {
+        std.debug.assert(!std.math.isNan(value.origin.x + value.origin.y));
+        std.debug.assert(!std.math.isNan(value.size.width + value.size.height));
         return .{
             .origin = Point.fromRaw(value.origin),
             .size = Size.fromRaw(value.size),
@@ -309,6 +314,9 @@ pub const AffineTransform = extern struct {
     }
 
     pub inline fn toRaw(self: AffineTransform) raw.CGAffineTransform {
+        // A NaN would spread to every point the transform maps.
+        std.debug.assert(!std.math.isNan(self.a * self.d - self.b * self.c));
+        std.debug.assert(!std.math.isNan(self.tx + self.ty));
         return .{
             .a = self.a,
             .b = self.b,
@@ -320,6 +328,8 @@ pub const AffineTransform = extern struct {
     }
 
     pub inline fn fromRaw(value: raw.CGAffineTransform) AffineTransform {
+        std.debug.assert(!std.math.isNan(value.a * value.d - value.b * value.c));
+        std.debug.assert(!std.math.isNan(value.tx + value.ty));
         return .{
             .a = value.a,
             .b = value.b,
@@ -380,6 +390,8 @@ pub const AffineTransform = extern struct {
     /// translation that produce it. macOS 13 and later.
     pub fn decompose(self: AffineTransform) Components {
         const c = raw.CGAffineTransformDecompose(self.toRaw());
+        std.debug.assert(!std.math.isNan(c.rotation));
+        std.debug.assert(!std.math.isNan(c.scale.width + c.scale.height));
         return .{
             .scale = Size.fromRaw(c.scale),
             .horizontal_shear = c.horizontalShear,
@@ -396,6 +408,8 @@ pub const AffineTransform = extern struct {
         translation: Vector,
 
         pub fn compose(self: Components) AffineTransform {
+            std.debug.assert(!std.math.isNan(self.rotation));
+            std.debug.assert(!std.math.isNan(self.horizontal_shear));
             return AffineTransform.fromRaw(raw.CGAffineTransformMakeWithComponents(.{
                 .scale = self.scale.toRaw(),
                 .horizontalShear = self.horizontal_shear,

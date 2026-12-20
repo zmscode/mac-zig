@@ -84,6 +84,8 @@ pub const Qos = enum(isize) {
 /// A queue of work, run in order (serial) or in parallel (concurrent) on
 /// threads the system manages.
 pub const Queue = struct {
+    // R9 exception: the handle MAY be untyped, because `dispatch_queue_t` is opaque to C callers.
+    // It MUST be a queue from libdispatch.
     handle: *anyopaque,
     owned: bool = false,
 
@@ -128,6 +130,7 @@ pub const Queue = struct {
     /// the queue you are already on -- `main()` from the main thread
     /// included -- which waits forever.
     pub fn sync(self: Queue, context: anytype, comptime f: fn (@TypeOf(context)) void) void {
+        // R9 exception: this MAY compare as `void *`, because that is how a queue's handle is held.
         std.debug.assert(!(self.handle == @as(*anyopaque, &_dispatch_main_q) and isMainThread()));
         dispatch_sync_f(self.handle, cast.erase(context), Trampoline(@TypeOf(context), f).run);
     }
@@ -178,6 +181,8 @@ pub const Queue = struct {
 /// A counting semaphore: `wait` blocks until someone has `signal`ed.
 /// The usual way to wait for work sent to another queue.
 pub const Semaphore = struct {
+    // R9 exception: the handle MAY be untyped, because `dispatch_semaphore_t` is opaque to C
+    // callers. It MUST be a semaphore from libdispatch.
     handle: *anyopaque,
 
     /// Yours to `deinit`. `value` is the number of `wait`s that go through

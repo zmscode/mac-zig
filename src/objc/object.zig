@@ -52,16 +52,17 @@ const sel = @import("sel.zig");
 /// const window = app.msgSend(Window, "mainWindow", .{});
 /// ```
 pub const Object = extern struct {
+    // R9 exception: the value MAY be untyped, because it is an `id`, which can be tagged. It
+    // MUST NOT be null: `Nullable` is for that.
     value: *anyopaque,
 
     /// There is deliberately no `toRaw`: the translated `id` is an aligned
     /// pointer, and a tagged-pointer object is not aligned. Use `value`
     /// with a function declared to take `?*anyopaque`.
     pub fn fromRaw(value: raw.id) ?Object {
-        if (value == null) return null;
         // R9 exception: this MAY lower the pointer's alignment, because a tagged pointer has none.
         // The result MUST be passed to the runtime only as `abi.Id`.
-        return .{ .value = @ptrCast(value) };
+        return .{ .value = @ptrCast(value orelse return null) };
     }
 
     /// Sends `selector` -- a comptime string like `"initWithFrame:"`, or a
@@ -82,6 +83,9 @@ pub const Object = extern struct {
         selector: anytype,
         args: anytype,
     ) Return {
+        // Objective-C has nowhere to put a Zig error: a method cannot return one.
+        comptime std.debug.assert(@typeInfo(Return) != .error_union);
+        comptime std.debug.assert(@typeInfo(@TypeOf(args)) == .@"struct");
         return message.send(self.value, Return, selector, args);
     }
 
@@ -101,6 +105,9 @@ pub const Object = extern struct {
         args: anytype,
         caught: ?*exception.Exception,
     ) Error!Return {
+        // Objective-C has nowhere to put a Zig error: a method cannot return one.
+        comptime std.debug.assert(@typeInfo(Return) != .error_union);
+        comptime std.debug.assert(@typeInfo(@TypeOf(args)) == .@"struct");
         const s = sel.resolve(selector, @typeInfo(@TypeOf(args)).@"struct".field_types.len);
         return exception.trySend(self.value, Return, s, args, caught);
     }
@@ -117,6 +124,9 @@ pub const Object = extern struct {
         selector: anytype,
         args: anytype,
     ) Return {
+        // Objective-C has nowhere to put a Zig error: a method cannot return one.
+        comptime std.debug.assert(@typeInfo(Return) != .error_union);
+        comptime std.debug.assert(@typeInfo(@TypeOf(args)) == .@"struct");
         return message.sendSuper(self.value, superclass, Return, selector, args);
     }
 
@@ -127,6 +137,9 @@ pub const Object = extern struct {
         comptime Return: type,
         comptime name: [:0]const u8,
     ) Return {
+        // A getter takes nothing, and answers something.
+        comptime std.debug.assert(std.mem.indexOfScalar(u8, name, ':') == null);
+        comptime std.debug.assert(Return != void);
         return self.msgSend(Return, name, .{});
     }
 
@@ -207,6 +220,9 @@ pub const Object = extern struct {
             );
         }
         const offset: usize = @intCast(raw.ivar_getOffset(variable));
+        // Past the `isa` pointer, and inside the instance.
+        std.debug.assert(offset >= @sizeOf(usize));
+        std.debug.assert(offset + @sizeOf(T) <= self.getClass().instanceSize());
         // R9 exception: this MAY do arithmetic on the address, because the runtime gives a
         // variable's place only as an offset. The variable MUST hold a `T`, as the check above
         // confirms.
@@ -228,6 +244,9 @@ pub const Object = extern struct {
     /// `cf.Array`, `cf.Number` -- or null when it is something else. The
     /// reference is shared, not copied.
     pub fn asCf(self: Object, comptime T: type) ?T {
+        // A wrapper of one handle, which this sets.
+        comptime std.debug.assert(@sizeOf(T) == @sizeOf(usize));
+        comptime std.debug.assert(@hasField(T, "handle"));
         if (raw.CFGetTypeID(self.value) != T.typeId()) return null;
         // R9 exception: this MAY cast the object, because it has no static CoreFoundation type. Its
         // type ID MUST have been checked first, as it is above.

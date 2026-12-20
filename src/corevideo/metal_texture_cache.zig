@@ -130,6 +130,8 @@ pub const MetalTexture = struct {
 test "a pixel buffer drawn by the CPU, read back through a Metal texture" {
     const pool = objc.AutoreleasePool.init();
     defer pool.deinit();
+    // R10 exception: this MAY skip without a Metal device, because there is nothing to run it on.
+    // It runs on any Mac with a GPU; only a virtual machine without one skips it.
     const device = metal.createSystemDefaultDevice() orelse return error.SkipZigTest;
     defer device.object.release();
 
@@ -164,6 +166,8 @@ test "a pixel buffer drawn by the CPU, read back through a Metal texture" {
 }
 
 test "a plane the buffer does not have is an error" {
+    // R10 exception: this MAY skip without a Metal device, because there is nothing to run it on.
+    // It runs on any Mac with a GPU; only a virtual machine without one skips it.
     const device = metal.createSystemDefaultDevice() orelse return error.SkipZigTest;
     defer device.object.release();
     const buffer = try PixelBuffer.init(

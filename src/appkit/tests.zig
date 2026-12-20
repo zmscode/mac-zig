@@ -128,6 +128,7 @@ test "screens come back as a typed array" {
     defer pool.deinit();
 
     const screens = appkit.Screen.screens();
+    // R10 exception: this MAY skip with no screen attached. It runs on any Mac with a display.
     if (screens.count() == 0) return error.SkipZigTest; // headless
     const main = screens.at(0).?;
     try std.testing.expect(main.frame().size.width > 0);
@@ -331,11 +332,15 @@ test "a MetalView draws frames from a timer" {
 }
 
 test "a MetalView freed with a CoreVideo tick still on its way is left alone by it" {
+    // R10 exception: this MAY skip when the build leaves Metal or CoreVideo out. `zig build test`
+    // links every framework by default, so it runs there.
     if (!build_options.metal or !build_options.corevideo) return error.SkipZigTest;
     const metal = @import("../metal/metal.zig");
     const pool = objc.AutoreleasePool.init();
     defer pool.deinit();
     _ = appkit.Application.sharedApplication();
+    // R10 exception: this MAY skip without a Metal device, because there is nothing to run it on.
+    // It runs on any Mac with a GPU; only a virtual machine without one skips it.
     if (metal.createSystemDefaultDevice()) |device| device.release() else return error.SkipZigTest;
 
     const Nothing = struct {
@@ -398,12 +403,16 @@ const FrameCounter = struct {
 };
 
 fn drawsFrames(timing: Timing) !void {
+    // R10 exception: this MAY skip when the build leaves Metal out. `zig build test`
+    // links every framework by default, so it runs there.
     if (!build_options.metal) return error.SkipZigTest;
     const metal = @import("../metal/metal.zig");
 
     const pool = objc.AutoreleasePool.init();
     defer pool.deinit();
     _ = appkit.Application.sharedApplication();
+    // R10 exception: this MAY skip without a Metal device, because there is nothing to run it on.
+    // It runs on any Mac with a GPU; only a virtual machine without one skips it.
     if (metal.createSystemDefaultDevice()) |device| device.release() else return error.SkipZigTest;
 
     var counter: FrameCounter = .{};

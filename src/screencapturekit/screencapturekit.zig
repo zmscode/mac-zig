@@ -233,19 +233,19 @@ pub const Stream = struct {
     ) Error!Stream {
         const C = @TypeOf(context);
         comptime cast.checkPointer(C);
-        if (!@hasDecl(Handlers, "frame")) {
-            @compileError(@typeName(Handlers) ++ " needs a frame(context, Frame) function");
-        }
+        comptime cast.requireHandler(Handlers, "frame", "frame(context, Frame)");
 
         const Erased = struct {
-            fn frame(pointer: ?*anyopaque, f: Frame) void {
+            fn frame(pointer: cast.Context, f: Frame) void {
                 Handlers.frame(cast.restore(C, pointer), f);
             }
-            fn audio(pointer: ?*anyopaque, sample: coremedia.SampleBuffer) void {
-                if (@hasDecl(Handlers, "audio")) Handlers.audio(cast.restore(C, pointer), sample);
+            fn audio(pointer: cast.Context, sample: coremedia.SampleBuffer) void {
+                if (comptime cast.hasHandler(Handlers, "audio")) {
+                    Handlers.audio(cast.restore(C, pointer), sample);
+                }
             }
-            fn stopped(pointer: ?*anyopaque, failure: ErrorObject) void {
-                if (@hasDecl(Handlers, "stopped")) {
+            fn stopped(pointer: cast.Context, failure: ErrorObject) void {
+                if (comptime cast.hasHandler(Handlers, "stopped")) {
                     Handlers.stopped(cast.restore(C, pointer), failure);
                 }
             }
@@ -270,7 +270,9 @@ pub const Stream = struct {
         errdefer stream.release();
 
         try addOutput(stream, receiver, queue, .screen, details);
-        if (@hasDecl(Handlers, "audio")) try addOutput(stream, receiver, queue, .audio, details);
+        if (comptime cast.hasHandler(Handlers, "audio")) {
+            try addOutput(stream, receiver, queue, .audio, details);
+        }
         return .{ .stream = stream, .receiver = receiver, .queue = queue };
     }
 
@@ -380,30 +382,32 @@ const Receiver = objc.Subclass(.{
     // As types, so each method below is checked against the SDK's.
     .protocols = .{ generated.StreamOutput, generated.StreamDelegate },
 }, struct {
-    context: ?*anyopaque = null,
+    context: cast.Context = null,
     // R9 exception: this MAY be a stored function pointer, because it is the handler of one event,
     // set once and called at one place. It MUST NOT grow into a table that code is dispatched
     // through.
-    frame: *const fn (?*anyopaque, Frame) void = noFrame,
+    frame: *const fn (cast.Context, Frame) void = noFrame,
     // R9 exception: this MAY be a stored function pointer, because it is the handler of one event,
     // set once and called at one place. It MUST NOT grow into a table that code is dispatched
     // through.
-    audio: *const fn (?*anyopaque, coremedia.SampleBuffer) void = noAudio,
+    audio: *const fn (cast.Context, coremedia.SampleBuffer) void = noAudio,
     // R9 exception: this MAY be a stored function pointer, because it is the handler of one event,
     // set once and called at one place. It MUST NOT grow into a table that code is dispatched
     // through.
-    stopped: *const fn (?*anyopaque, ErrorObject) void = noStop,
+    stopped: *const fn (cast.Context, ErrorObject) void = noStop,
     /// Set by `Stream.deinit`: SCStream may deliver a last sample after
     /// the Zig side has gone.
     detached: std.atomic.Value(bool) = .init(false),
     /// The stream's own, on which every handler runs.
     queue: ?dispatch.Queue = null,
     /// Why the stream stopped, retained, until `stopped` has been told.
+    // R9 exception: this MAY hold the object's raw pointer, because an atomic holds a pointer and
+    // not the `ErrorObject` around it. It MUST be a retained NSError, or null.
     failure: std.atomic.Value(?*anyopaque) = .init(null),
 
-    fn noFrame(_: ?*anyopaque, _: Frame) void {}
-    fn noAudio(_: ?*anyopaque, _: coremedia.SampleBuffer) void {}
-    fn noStop(_: ?*anyopaque, _: ErrorObject) void {}
+    fn noFrame(_: cast.Context, _: Frame) void {}
+    fn noAudio(_: cast.Context, _: coremedia.SampleBuffer) void {}
+    fn noStop(_: cast.Context, _: ErrorObject) void {}
 
     pub fn @"stream:didOutputSampleBuffer:ofType:"(
         self: *@This(),
@@ -479,7 +483,7 @@ test "a stop is reported on the stream's queue, and not once it is detached" {
     defer pool.deinit();
 
     const Count = struct {
-        fn stopped(pointer: ?*anyopaque, _: ErrorObject) void {
+        fn stopped(pointer: cast.Context, _: ErrorObject) void {
             cast.restore(*u32, pointer).* += 1;
         }
         fn drained(_: *u32) void {}
@@ -522,6 +526,8 @@ test "a frame's status comes from its attachments" {
 }
 
 test "listing content and capturing a frame, given permission" {
+    // R10 exception: this MAY skip without Screen Recording permission, because asking would
+    // prompt. It runs once the terminal that runs the tests has been granted it.
     if (!hasPermission()) return error.SkipZigTest;
     const pool = objc.AutoreleasePool.init();
     defer pool.deinit();
@@ -534,6 +540,7 @@ test "listing content and capturing a frame, given permission" {
 
     const content = try shareableContent(gpa, io, .{}, null);
     defer content.release();
+    // R10 exception: this MAY skip with no display to capture. It runs on any Mac with one.
     const display = content.displays().first() orelse return error.SkipZigTest;
     try std.testing.expect(display.width() > 0);
 

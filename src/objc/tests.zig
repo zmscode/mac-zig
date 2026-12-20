@@ -529,6 +529,7 @@ const Tally = objc.Subclass(.{ .name = "MacZigTestTally", .protocols = &.{"NSCop
     }
 
     /// NSCopying, so the protocol is not a lie.
+    // R9 exception: `zone` MAY be untyped, because `NSZone *` is ignored by the runtime.
     pub fn @"copyWithZone:"(self: Tally, _: ?*anyopaque) Object {
         const copy = Tally.new();
         copy.state().total = self.state().total;

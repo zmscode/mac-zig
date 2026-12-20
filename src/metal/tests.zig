@@ -66,6 +66,8 @@ test "a triangle, rendered offscreen and read back" {
     const pool = objc.AutoreleasePool.init();
     defer pool.deinit();
 
+    // R10 exception: this MAY skip without a Metal device, because there is nothing to run it on.
+    // It runs on any Mac with a GPU; only a virtual machine without one skips it.
     const device = metal.createSystemDefaultDevice() orelse return error.SkipZigTest;
     defer device.release();
 
@@ -139,6 +141,8 @@ test "a shader that does not compile is an error with the compiler's message" {
     const pool = objc.AutoreleasePool.init();
     defer pool.deinit();
 
+    // R10 exception: this MAY skip without a Metal device, because there is nothing to run it on.
+    // It runs on any Mac with a GPU; only a virtual machine without one skips it.
     const device = metal.createSystemDefaultDevice() orelse return error.SkipZigTest;
     defer device.release();
 
@@ -177,6 +181,8 @@ test "an IOSurface shared between cg, Metal and a layer, without copies" {
     const pool = objc.AutoreleasePool.init();
     defer pool.deinit();
 
+    // R10 exception: this MAY skip without a Metal device, because there is nothing to run it on.
+    // It runs on any Mac with a GPU; only a virtual machine without one skips it.
     const device = metal.createSystemDefaultDevice() orelse return error.SkipZigTest;
     defer device.release();
 
@@ -243,6 +249,8 @@ test "a completion handler: a typed block, copied by Metal and called from its t
     const pool = objc.AutoreleasePool.init();
     defer pool.deinit();
 
+    // R10 exception: this MAY skip without a Metal device, because there is nothing to run it on.
+    // It runs on any Mac with a GPU; only a virtual machine without one skips it.
     const device = metal.createSystemDefaultDevice() orelse return error.SkipZigTest;
     defer device.release();
     const queue = device.newCommandQueue().?;
@@ -304,6 +312,8 @@ test "an asynchronous API, waited on with std.Io" {
     const pool = objc.AutoreleasePool.init();
     defer pool.deinit();
 
+    // R10 exception: this MAY skip without a Metal device, because there is nothing to run it on.
+    // It runs on any Mac with a GPU; only a virtual machine without one skips it.
     const device = metal.createSystemDefaultDevice() orelse return error.SkipZigTest;
     defer device.release();
 
@@ -353,6 +363,8 @@ test "a render pass takes a typed stencil attachment" {
     const pool = objc.AutoreleasePool.init();
     defer pool.deinit();
 
+    // R10 exception: this MAY skip without a Metal device, because there is nothing to run it on.
+    // It runs on any Mac with a GPU; only a virtual machine without one skips it.
     const device = metal.createSystemDefaultDevice() orelse return error.SkipZigTest;
     defer device.release();
 

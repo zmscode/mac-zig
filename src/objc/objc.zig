@@ -104,14 +104,22 @@ pub const disposeClassPair = class.disposeClassPair;
 /// ```
 pub fn Nullable(comptime T: type) type {
     if (!abi.isObject(T)) {
+        // R8 exception: this MAY name `T`, because the error has to say which type was refused.
         @compileError("objc.Nullable holds an object wrapper; found " ++ @typeName(T));
     }
     return extern struct {
+        // R9 exception: the value MAY be untyped, because it is an `id`, which can be tagged. It
+        // MUST be an object of `T`, or null.
         value: ?*anyopaque,
 
         const Self = @This();
 
         pub const none: Self = .{ .value = null };
+
+        comptime {
+            std.debug.assert(@sizeOf(Self) == @sizeOf(usize));
+            std.debug.assert(@alignOf(Self) == @alignOf(usize));
+        }
 
         pub fn of(item: ?T) Self {
             return .{ .value = if (item) |present| abi.unwrap(present).value else null };
@@ -125,7 +133,7 @@ pub fn Nullable(comptime T: type) type {
 
 test "Nullable is the size of a pointer" {
     const N = Nullable(Object);
-    try std.testing.expectEqual(@sizeOf(*anyopaque), @sizeOf(N));
+    try std.testing.expectEqual(@sizeOf(usize), @sizeOf(N));
     try std.testing.expect(N.none.get() == null);
     var byte: u8 = 0;
     const item: Object = .{ .value = &byte };

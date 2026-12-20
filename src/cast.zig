@@ -1,10 +1,12 @@
 //! The pointer casts every C callback and CoreFoundation handle needs, in
 //! one place, so that the rest of the package does not write its own.
 //!
+//! - `Erased` and `Context`: C's `void *`, named, for the handlers that carry one.
 //! - `erase` and `restore`: a typed context through C's `void *`, and back.
 //! - `retain`: `CFRetain`, which forgets the type, with the type kept.
 //! - `cArray`: a slice of this package's structs as the C array they match.
 //! - `bytes`: memory a framework describes as a base address and a length.
+//! - `hasHandler` and `requireHandler`: which handlers a caller's struct declares.
 //!
 //! R8 exception: these functions MAY take `anytype` and reflect on it, because a
 //! context or a handle can be any pointer type. Each one MUST call `checkPointer` on what it is
@@ -24,19 +26,56 @@ pub fn checkPointer(comptime Pointer: type) void {
         "which has to live until the callback runs; found " ++ @typeName(Pointer));
 }
 
+// R9 exception: a callback's context MAY be untyped, because C carries it as `void *` and the
+// caller's state can be any type. It MUST be made by `erase` and read only by `restore`.
+/// A typed context with its type forgotten, as C carries it.
+pub const Erased = *anyopaque;
+
+/// The context a handler is given: `Erased`, or null before one is set.
+pub const Context = ?Erased;
+
+/// Whether `Handlers` declares the handler `name`: how a caller leaves an optional one out.
+pub fn hasHandler(comptime Handlers: type, comptime name: []const u8) bool {
+    comptime std.debug.assert(name.len > 0);
+    comptime std.debug.assert(@typeInfo(Handlers) == .@"struct");
+    return @hasDecl(Handlers, name);
+}
+
+/// Fails compilation unless `Handlers` declares `name`, a handler that cannot be left out.
+/// `signature` is how the error message spells it, such as `draw(context, Frame)`.
+pub fn requireHandler(
+    comptime Handlers: type,
+    comptime name: []const u8,
+    comptime signature: []const u8,
+) void {
+    comptime std.debug.assert(std.mem.startsWith(u8, signature, name));
+    comptime std.debug.assert(@typeInfo(Handlers) == .@"struct");
+    if (!@hasDecl(Handlers, name)) {
+        @compileError(@typeName(Handlers) ++ " needs a " ++ signature ++ " function");
+    }
+}
+
 /// `context` as the `void *` a C API carries for its callback.
-pub fn erase(context: anytype) *anyopaque {
+pub fn erase(context: anytype) Erased {
     comptime checkPointer(@TypeOf(context));
     // R9 exception: this MAY forget the type and the const, because C carries a context as
     // `void *`. The result MUST be read only by `restore`, with this same pointer type.
-    return @ptrCast(@constCast(context));
+    const erased: Erased = @ptrCast(@constCast(context));
+    std.debug.assert(restore(@TypeOf(context), erased) == context);
+    return erased;
 }
 
 /// The typed context behind a `void *` made by `erase`.
-pub fn restore(comptime Context: type, pointer: ?*anyopaque) Context {
-    comptime checkPointer(Context);
+pub fn restore(comptime Typed: type, pointer: Context) Typed {
+    comptime checkPointer(Typed);
+    std.debug.assert(pointer != null);
+    const Child = @typeInfo(Typed).pointer.child;
+    if (@typeInfo(Child) != .@"opaque") {
+        // R9 exception: this MAY read the address, to check it is aligned for `Child`.
+        std.debug.assert(std.mem.isAligned(@intFromPtr(pointer.?), @alignOf(Child)));
+    }
     // R9 exception: this MAY cast a `void *`, because that is how C hands a context back.
-    // `Context` MUST be the pointer type that was given to `erase`.
+    // `Typed` MUST be the pointer type that was given to `erase`.
     return @ptrCast(@alignCast(pointer.?));
 }
 
@@ -44,11 +83,15 @@ pub fn restore(comptime Context: type, pointer: ?*anyopaque) Context {
 pub fn retain(handle: anytype) @TypeOf(handle) {
     comptime checkPointer(@TypeOf(handle));
     const retained = raw.CFRetain(handle);
+    // R9 exception: this MAY compare as `const void *`, because that is what `CFRetain` answers.
     std.debug.assert(retained == @as(?*const anyopaque, handle));
+    std.debug.assert(raw.CFGetRetainCount(handle) > 1);
     return handle;
 }
 
 /// `items` as the C array of `C` they match, for a call that only reads it.
+// R9 exception: this MAY answer a C pointer, because it is the argument of a C call that takes
+// the count apart. The caller MUST pass `items.len` with it.
 pub fn cArray(comptime C: type, comptime T: type, items: []const T) [*c]const C {
     comptime {
         std.debug.assert(@typeInfo(T).@"struct".layout == .@"extern");
@@ -61,8 +104,12 @@ pub fn cArray(comptime C: type, comptime T: type, items: []const T) [*c]const C 
 }
 
 /// The `len` bytes at `base`.
+// R9 exception: `base` MAY be untyped, because a framework describes mapped memory as an address
+// and a length.
 pub fn bytes(base: *anyopaque, len: usize) []u8 {
     std.debug.assert(len > 0);
+    // No mapping is larger than the address space's signed half.
+    std.debug.assert(len <= std.math.maxInt(isize));
     // R9 exception: this MAY use a many-item pointer, because a framework gives an address and a
     // length apart. `len` MUST be what that framework says is mapped at `base`.
     const first: [*]u8 = @ptrCast(base);

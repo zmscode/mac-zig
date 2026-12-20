@@ -637,6 +637,8 @@ test "an event mask sets one bit per type" {
 
 test "a tap still on a run loop stops when it is released" {
     // Without the permission, asking for a tap would prompt for it.
+    // R10 exception: this MAY skip without Input Monitoring permission, because asking would
+    // prompt. It runs once the terminal that runs the tests has been granted it.
     if (!hasListenAccess()) return error.SkipZigTest;
     const Nothing = struct {
         fn pass(_: *u8, _: Type, event: Event) ?Event {

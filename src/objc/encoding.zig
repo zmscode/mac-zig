@@ -49,7 +49,11 @@ const type_depth_max = 8;
 
 /// The encoding of `T`.
 pub fn encode(comptime T: type) [:0]const u8 {
-    return comptime inner(T, 0) ++ "";
+    const encoded = comptime inner(T, 0);
+    // The runtime reads it as a C string: a NUL inside would cut it short.
+    comptime std.debug.assert(encoded.len > 0);
+    comptime std.debug.assert(std.mem.indexOfScalar(u8, encoded, 0) == null);
+    return encoded ++ "";
 }
 
 /// The encoding of a method implementation `F`, whose first two
@@ -58,8 +62,15 @@ pub fn method(comptime F: type) [:0]const u8 {
     return comptime blk: {
         const info = @typeInfo(F).@"fn";
         std.debug.assert(info.param_types.len >= 2); // The receiver and the selector.
+        std.debug.assert(info.param_types[1] == Sel);
+        // The receiver: an object, a wrapper of one, or a class for a class method.
+        std.debug.assert(abi.isObject(info.param_types[0].?) or info.param_types[0].? == Class);
         var out: []const u8 = inner(info.return_type.?, 0) ++ "@:";
-        for (info.param_types[2..]) |P| out = out ++ inner(P.?, 0);
+        for (info.param_types[2..]) |P| {
+            const piece = inner(P.?, 0);
+            std.debug.assert(piece.len > 0);
+            out = out ++ piece;
+        }
         break :blk out ++ "";
     };
 }
@@ -68,8 +79,14 @@ pub fn method(comptime F: type) [:0]const u8 {
 /// the receiver and selector supplied.
 pub fn methodFrom(comptime Return: type, comptime Args: []const type) [:0]const u8 {
     return comptime blk: {
-        var out: []const u8 = inner(Return, 0) ++ "@:";
-        for (Args) |A| out = out ++ inner(A, 0);
+        const result = inner(Return, 0);
+        std.debug.assert(result.len > 0);
+        var out: []const u8 = result ++ "@:";
+        for (Args) |A| {
+            const piece = inner(A, 0);
+            std.debug.assert(piece.len > 0);
+            out = out ++ piece;
+        }
         break :blk out ++ "";
     };
 }
@@ -78,8 +95,14 @@ pub fn methodFrom(comptime Return: type, comptime Args: []const type) [:0]const 
 /// block itself is the hidden first argument, spelled `@?`.
 pub fn block(comptime Return: type, comptime Args: []const type) [:0]const u8 {
     return comptime blk: {
-        var out: []const u8 = inner(Return, 0) ++ "@?";
-        for (Args) |A| out = out ++ inner(A, 0);
+        const result = inner(Return, 0);
+        std.debug.assert(result.len > 0);
+        var out: []const u8 = result ++ "@?";
+        for (Args) |A| {
+            const piece = inner(A, 0);
+            std.debug.assert(piece.len > 0);
+            out = out ++ piece;
+        }
         break :blk out ++ "";
     };
 }
@@ -98,6 +121,9 @@ inline fn isBlock(comptime T: type) bool {
 // they go.
 fn inner(comptime T: type, comptime depth: usize) []const u8 {
     std.debug.assert(depth <= type_depth_max);
+    // Neither has a C form: a Zig error cannot reach the runtime, and a function is a pointer.
+    std.debug.assert(@typeInfo(T) != .error_union);
+    std.debug.assert(@typeInfo(T) != .@"fn");
     if (depth == type_depth_max) return "?";
     if (T == void) return "v";
     if (T == bool) return if (raw.BOOL == bool) "B" else "c";
@@ -152,6 +178,7 @@ fn inner(comptime T: type, comptime depth: usize) []const u8 {
 }
 
 fn intEncoding(comptime int: std.lang.Type.Int) []const u8 {
+    std.debug.assert(int.bits > 0);
     const signed = int.signedness == .signed;
     return switch (int.bits) {
         8 => if (signed) "c" else "C",
@@ -167,6 +194,8 @@ fn intEncoding(comptime int: std.lang.Type.Int) []const u8 {
 // pointee's. `type_depth_max` MUST bound how deep they go.
 fn pointerEncoding(comptime pointer: std.lang.Type.Pointer, comptime depth: usize) []const u8 {
     std.debug.assert(depth < type_depth_max); // `inner` stops at the limit itself.
+    // A slice is two words, which no C type is: it has no encoding.
+    std.debug.assert(pointer.size != .slice);
     const C = pointer.child;
     if (isBlock(C)) return "@?";
     if (C == u8 and pointer.size != .one and pointer.sentinel() == 0) return "*";
@@ -184,7 +213,9 @@ test "scalars" {
     try std.testing.expectEqualStrings("Q", encode(c_ulong));
     try std.testing.expectEqualStrings("i", encode(c_int));
     try std.testing.expectEqualStrings("d", encode(f64));
+    // R9 exception: the test MAY name a C string, because its encoding is what is checked.
     try std.testing.expectEqualStrings("*", encode([*:0]const u8));
+    // R9 exception: the test MAY name `void *`, because its encoding is what is checked.
     try std.testing.expectEqualStrings("^v", encode(*anyopaque));
     try std.testing.expectEqualStrings("^i", encode(*i32));
 }
