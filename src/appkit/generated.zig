@@ -9207,6 +9207,54 @@ pub const Screen = extern struct {
         return self.object.msgSend(cg.Float, "userSpaceScaleFactor", .{});
     }
 
+    /// `-[NSScreen maximumExtendedDynamicRangeColorComponentValue]`
+    pub fn maximumExtendedDynamicRangeColorComponentValue(self: Self) cg.Float {
+        return self.object.msgSend(cg.Float, "maximumExtendedDynamicRangeColorComponentValue", .{});
+    }
+
+    /// `-[NSScreen maximumPotentialExtendedDynamicRangeColorComponentValue]`
+    pub fn maximumPotentialExtendedDynamicRangeColorComponentValue(self: Self) cg.Float {
+        return self.object.msgSend(
+            cg.Float,
+            "maximumPotentialExtendedDynamicRangeColorComponentValue",
+            .{},
+        );
+    }
+
+    /// `-[NSScreen maximumReferenceExtendedDynamicRangeColorComponentValue]`
+    pub fn maximumReferenceExtendedDynamicRangeColorComponentValue(self: Self) cg.Float {
+        return self.object.msgSend(
+            cg.Float,
+            "maximumReferenceExtendedDynamicRangeColorComponentValue",
+            .{},
+        );
+    }
+
+    /// `-[NSScreen maximumFramesPerSecond]`
+    pub fn maximumFramesPerSecond(self: Self) objc.Integer {
+        return self.object.msgSend(objc.Integer, "maximumFramesPerSecond", .{});
+    }
+
+    /// `-[NSScreen minimumRefreshInterval]`
+    pub fn minimumRefreshInterval(self: Self) f64 {
+        return self.object.msgSend(f64, "minimumRefreshInterval", .{});
+    }
+
+    /// `-[NSScreen maximumRefreshInterval]`
+    pub fn maximumRefreshInterval(self: Self) f64 {
+        return self.object.msgSend(f64, "maximumRefreshInterval", .{});
+    }
+
+    /// `-[NSScreen displayUpdateGranularity]`
+    pub fn displayUpdateGranularity(self: Self) f64 {
+        return self.object.msgSend(f64, "displayUpdateGranularity", .{});
+    }
+
+    /// `-[NSScreen lastDisplayUpdateTimestamp]`
+    pub fn lastDisplayUpdateTimestamp(self: Self) f64 {
+        return self.object.msgSend(f64, "lastDisplayUpdateTimestamp", .{});
+    }
+
     /// Each method's signature, for `objc.Subclass` to check overrides against.
     pub const signatures = struct {
         pub const @"-canRepresentDisplayGamut:" = fn (DisplayGamut) bool;
@@ -9232,6 +9280,14 @@ pub const Screen = extern struct {
         pub const @"-touchCapabilities" = fn () ScreenTouchCapabilities;
         pub const @"-displayLinkWithTarget:selector:" = fn (objc.Object, objc.Sel) objc.Object;
         pub const @"-userSpaceScaleFactor" = fn () cg.Float;
+        pub const @"-maximumExtendedDynamicRangeColorComponentValue" = fn () cg.Float;
+        pub const @"-maximumPotentialExtendedDynamicRangeColorComponentValue" = fn () cg.Float;
+        pub const @"-maximumReferenceExtendedDynamicRangeColorComponentValue" = fn () cg.Float;
+        pub const @"-maximumFramesPerSecond" = fn () objc.Integer;
+        pub const @"-minimumRefreshInterval" = fn () f64;
+        pub const @"-maximumRefreshInterval" = fn () f64;
+        pub const @"-displayUpdateGranularity" = fn () f64;
+        pub const @"-lastDisplayUpdateTimestamp" = fn () f64;
     };
 };
 

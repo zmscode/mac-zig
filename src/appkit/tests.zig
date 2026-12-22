@@ -472,3 +472,19 @@ test "AppKit's constants and functions, called" {
         appkit.all.windowWillCloseNotification().eql(.literal("NSWindowWillCloseNotification")),
     );
 }
+
+test "a screen says how fast it refreshes, and how bright it gets" {
+    const pool = objc.AutoreleasePool.init();
+    defer pool.deinit();
+    // R10 exception: this MAY skip with no screen attached. It runs on any Mac with a display.
+    const screen = appkit.Screen.mainScreen() orelse return error.SkipZigTest; // headless
+
+    try std.testing.expect(screen.maximumFramesPerSecond() > 0);
+    try std.testing.expect(screen.minimumRefreshInterval() <= screen.maximumRefreshInterval());
+    try std.testing.expect(screen.displayUpdateGranularity() >= 0);
+    try std.testing.expect(screen.lastDisplayUpdateTimestamp() >= 0);
+    try std.testing.expect(screen.maximumExtendedDynamicRangeColorComponentValue() >= 1);
+    try std.testing.expect(screen.maximumPotentialExtendedDynamicRangeColorComponentValue() >= 1);
+    // 0 on a screen that cannot render to a reference.
+    try std.testing.expect(screen.maximumReferenceExtendedDynamicRangeColorComponentValue() >= 0);
+}

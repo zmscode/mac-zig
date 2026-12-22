@@ -35,6 +35,8 @@ const Value = std.json.Value;
 /// one, to a few lines.
 const dump_bytes_max = 1 << 30;
 const clang_errors_bytes_max = 16 << 20;
+/// What clang calls a declaration without a name, when it filters by name.
+const nameless_filter = "(anonymous)";
 /// How deep a type may nest: a block that takes a block that takes a block.
 const type_depth_max = 16;
 /// How deep an enum constant's value may be in its declaration.
@@ -65,8 +67,9 @@ pub fn main(init: std.process.Init) !void {
     const output = try std.fs.path.join(arena, &.{ args[4], "generated.zig" });
 
     // One dump per prefix: `NS` catches every AppKit and Foundation
-    // declaration, categories included whatever they are called, in a single
-    // parse. A listed name no prefix covers gets a dump of its own.
+    // declaration, categories included, in a single parse. A listed name no
+    // prefix covers gets a dump of its own, and so do the categories without
+    // a name, `@interface NSScreen ()`, which no prefix matches.
     var filters: std.ArrayList([]const u8) = .empty;
     try filters.appendSlice(arena, &manifest.prefixes);
     const lists = [_][]const []const u8{
@@ -80,6 +83,7 @@ pub fn main(init: std.process.Init) !void {
             if (!covered) try filters.append(arena, name);
         }
     }
+    try filters.append(arena, nameless_filter);
 
     const dumps = try dumpAll(arena, io, zig_exe, sdk, scratch, filters.items);
 
@@ -517,11 +521,12 @@ const Model = struct {
 
     fn wanted(skimmed: Skim) bool {
         const kind = skimmed.kind;
-        const name = skimmed.name orelse return std.mem.eql(u8, kind, "RecordDecl");
-        if (std.mem.eql(u8, kind, "ObjCInterfaceDecl")) return wantsClass(name);
+        // By its class, since a category need not have a name.
         if (std.mem.eql(u8, kind, "ObjCCategoryDecl")) {
             return wantsClass(skimmed.interface orelse return false);
         }
+        const name = skimmed.name orelse return std.mem.eql(u8, kind, "RecordDecl");
+        if (std.mem.eql(u8, kind, "ObjCInterfaceDecl")) return wantsClass(name);
         if (std.mem.eql(u8, kind, "ObjCProtocolDecl")) return wantsProtocol(name);
         if (std.mem.eql(u8, kind, "EnumDecl")) return wantsEnum(name);
         if (std.mem.eql(u8, kind, "RecordDecl") or std.mem.eql(u8, kind, "TypedefDecl")) {
@@ -532,6 +537,7 @@ const Model = struct {
 
     fn declaration(self: *Model, value: Value) !void {
         const inner = try optionalList(value, "inner");
+        if (try isKind(value, "ObjCCategoryDecl")) return self.category(value, inner orelse return);
         const name = try optionalString(value, "name") orelse {
             if (!try isKind(value, "RecordDecl")) return;
             self.anonymous_fields = if (inner) |list| try self.fields(list) else null;
@@ -558,12 +564,6 @@ const Model = struct {
                 class.superclass = try requiredString(super, "name");
             }
             try self.methods(class, list);
-        } else if (try isKind(value, "ObjCCategoryDecl")) {
-            const interface = try requiredString(
-                try member(value, "interface") orelse return,
-                "name",
-            );
-            if (wantsClass(interface)) try self.methods(try self.classNamed(interface), list);
         } else if (try isKind(value, "ObjCProtocolDecl") and wantsProtocol(name)) {
             try self.addProtocol(value, name, list);
         } else if (try isKind(value, "RecordDecl") and wantsStruct(name) and
@@ -578,6 +578,15 @@ const Model = struct {
         {
             try self.addEnum(value, name, list);
         }
+    }
+
+    /// Adds a category's methods to its class. It may have no name of its own.
+    fn category(self: *Model, value: Value, inner: []const Value) !void {
+        const interface = try requiredString(
+            try member(value, "interface") orelse return error.UnexpectedDump,
+            "name",
+        );
+        if (wantsClass(interface)) try self.methods(try self.classNamed(interface), inner);
     }
 
     fn addProtocol(self: *Model, value: Value, name: []const u8, inner: []const Value) !void {
@@ -2337,4 +2346,29 @@ test "a name that is taken gets underscores, up to a limit" {
         name = try std.fmt.allocPrint(arena, "{s}_", .{name});
     }
     try std.testing.expectError(error.TooManyRenames, model.unusedName("a", &.{&scope}, &.{}));
+}
+
+test "a category's methods go to its class, whether or not it has a name" {
+    var arena_state: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var model: Model = .{ .arena = arena };
+
+    const format =
+        \\{{"kind": "ObjCCategoryDecl", {s}
+        \\ "interface": {{"kind": "ObjCInterfaceDecl", "name": "{s}"}},
+        \\ "inner": [{{"kind": "ObjCMethodDecl", "name": "{s}", "instance": true,
+        \\ "returnType": {{"qualType": "NSInteger"}}}}]}}
+        \\
+    ;
+    try model.load(try std.fmt.allocPrint(arena, format ++ format ++ format, .{
+        "\"name\": \"NSNamed\", ", "NSScreen", "first",
+        "",                        "NSScreen", "second",
+        "", "NSToolbar", "third", // Not in the manifest.
+    }));
+    try std.testing.expectEqual(1, model.classes.count());
+    const found = model.classes.get("NSScreen").?.methods.items; // It was just loaded.
+    try std.testing.expectEqual(2, found.len);
+    try std.testing.expectEqualStrings("first", found[0].selector);
+    try std.testing.expectEqualStrings("second", found[1].selector);
 }

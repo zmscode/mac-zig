@@ -166,3 +166,17 @@ test "JSON, both ways" {
     ).?;
     try std.testing.expectEqualStrings("{\"name\":\"zig\",\"stars\":42}", encoded.bytes());
 }
+
+test "a pipe gives back what was written, through a category without a name" {
+    const pool = objc.AutoreleasePool.init();
+    defer pool.deinit();
+    const pipe = foundation.all.Pipe.pipe();
+    const sent = foundation.Data.init("mac-zig");
+    defer sent.deinit();
+    pipe.fileHandleForWriting().writeData(sent);
+    pipe.fileHandleForWriting().closeFile();
+    const received = pipe.fileHandleForReading();
+    try std.testing.expectEqualStrings("mac", received.readDataOfLength(3).bytes());
+    const rest = received.readDataToEndOfFile();
+    try std.testing.expectEqualStrings("-zig", rest.bytes());
+}

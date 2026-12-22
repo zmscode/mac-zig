@@ -13826,6 +13826,51 @@ pub const FileHandle = extern struct {
         return self.object.msgSend(c_int, "fileDescriptor", .{});
     }
 
+    /// `-[NSFileHandle readDataToEndOfFile]`
+    pub fn readDataToEndOfFile(self: Self) foundation.Data {
+        return self.object.msgSend(foundation.Data, "readDataToEndOfFile", .{});
+    }
+
+    /// `-[NSFileHandle readDataOfLength:]`
+    pub fn readDataOfLength(self: Self, length: objc.UInteger) foundation.Data {
+        return self.object.msgSend(foundation.Data, "readDataOfLength:", .{length});
+    }
+
+    /// `-[NSFileHandle writeData:]`
+    pub fn writeData(self: Self, data: foundation.Data) void {
+        return self.object.msgSend(void, "writeData:", .{data});
+    }
+
+    /// `-[NSFileHandle offsetInFile]`
+    pub fn offsetInFile(self: Self) c_ulonglong {
+        return self.object.msgSend(c_ulonglong, "offsetInFile", .{});
+    }
+
+    /// `-[NSFileHandle seekToEndOfFile]`
+    pub fn seekToEndOfFile(self: Self) c_ulonglong {
+        return self.object.msgSend(c_ulonglong, "seekToEndOfFile", .{});
+    }
+
+    /// `-[NSFileHandle seekToFileOffset:]`
+    pub fn seekToFileOffset(self: Self, offset: c_ulonglong) void {
+        return self.object.msgSend(void, "seekToFileOffset:", .{offset});
+    }
+
+    /// `-[NSFileHandle truncateFileAtOffset:]`
+    pub fn truncateFileAtOffset(self: Self, offset: c_ulonglong) void {
+        return self.object.msgSend(void, "truncateFileAtOffset:", .{offset});
+    }
+
+    /// `-[NSFileHandle synchronizeFile]`
+    pub fn synchronizeFile(self: Self) void {
+        return self.object.msgSend(void, "synchronizeFile", .{});
+    }
+
+    /// `-[NSFileHandle closeFile]`
+    pub fn closeFile(self: Self) void {
+        return self.object.msgSend(void, "closeFile", .{});
+    }
+
     /// Each method's signature, for `objc.Subclass` to check overrides against.
     pub const signatures = struct {
         pub const @"-initWithFileDescriptor:closeOnDealloc:" = fn (c_int, bool) FileHandle;
@@ -13882,6 +13927,15 @@ pub const FileHandle = extern struct {
         pub const @"-setWriteabilityHandler:" = fn (?objc.BlockRef(fn (FileHandle) void)) void;
         pub const @"-initWithFileDescriptor:" = fn (c_int) FileHandle;
         pub const @"-fileDescriptor" = fn () c_int;
+        pub const @"-readDataToEndOfFile" = fn () foundation.Data;
+        pub const @"-readDataOfLength:" = fn (objc.UInteger) foundation.Data;
+        pub const @"-writeData:" = fn (foundation.Data) void;
+        pub const @"-offsetInFile" = fn () c_ulonglong;
+        pub const @"-seekToEndOfFile" = fn () c_ulonglong;
+        pub const @"-seekToFileOffset:" = fn (c_ulonglong) void;
+        pub const @"-truncateFileAtOffset:" = fn (c_ulonglong) void;
+        pub const @"-synchronizeFile" = fn () void;
+        pub const @"-closeFile" = fn () void;
     };
 };
 
