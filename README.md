@@ -722,6 +722,25 @@ An open or save panel answers `.ok` or `.cancel`, and takes the types it allows 
 `mac.uniformtypeidentifiers.Type`. `appkit.OpenSavePanelDelegate` and `appkit.MenuItemValidation`
 are protocols for an `objc.Subclass`, checked like any other.
 
+### The system's services
+
+`appkit.Workspace` opens URLs, shows files in Finder, has the icon of a file or a type, and knows the
+display settings that the user chose. A change of those is a notification on the workspace's own
+centre, not the default one:
+
+```zig
+const workspace = appkit.Workspace.sharedWorkspace();
+if (workspace.accessibilityDisplayShouldReduceMotion()) stopAnimations();
+const token = workspace.notificationCenter().addObserverForNameObjectQueueUsingBlock(
+    appkit.all.workspaceAccessibilityDisplayOptionsDidChangeNotification(),
+    null,
+    null,
+    changed.ref(),   // an objc.Block of fn (foundation.all.Notification) void
+);
+```
+
+`appkit.Sound`, `HapticFeedbackManager`, `VisualEffectView` and `ColorSampler` are wrapped too.
+
 ### The generator
 
 `zig build generate` runs `tools/objc_gen` once per manifest — `tools/objc_gen/appkit.zig`,

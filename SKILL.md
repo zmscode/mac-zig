@@ -609,6 +609,14 @@ appkit.app.run(.{}, &app, App);                      // menu bar, delegate, even
   `item.setState(.on)` ticks it.
 - Several things on a pasteboard: `appkit.PasteboardItem`s with `pasteboard.writeObjects`, read with
   `pasteboardItems()`. `PasteboardItemDataProvider` makes the data only when it is asked for.
+- The system: `appkit.Workspace.sharedWorkspace()` opens URLs (`openURL`), shows files in Finder
+  (`activateFileViewerSelectingURLs`), and has icons (`iconForFile`, `iconForContentType`) and the
+  display settings (`accessibilityDisplayShouldReduceMotion`, `…IncreaseContrast`,
+  `…ReduceTransparency`). Their change is
+  `appkit.all.workspaceAccessibilityDisplayOptionsDidChangeNotification()` on
+  `workspace.notificationCenter()`, never on the default centre.
+- `appkit.Sound`, `appkit.HapticFeedbackManager.defaultPerformer()`, `appkit.VisualEffectView`, and
+  `appkit.ColorSampler`, whose handler gets null when the user picks nothing.
 - Override `acceptsFirstResponder` for keys, `acceptsFirstMouse:` to get the activating click.
 - Quit programmatically with `appkit.app.requestQuit()` (asks `shouldQuit`) or `stop()`.
 - Off the main thread: `dispatch.Queue.global(.utility).async(ptr, f)`, back with

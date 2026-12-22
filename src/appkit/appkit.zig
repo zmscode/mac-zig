@@ -120,6 +120,12 @@ pub const Panel = generated.Panel;
 pub const SavePanel = generated.SavePanel;
 pub const OpenPanel = generated.OpenPanel;
 pub const PasteboardItem = generated.PasteboardItem;
+pub const Workspace = generated.Workspace;
+pub const WorkspaceOpenConfiguration = generated.WorkspaceOpenConfiguration;
+pub const Sound = generated.Sound;
+pub const HapticFeedbackManager = generated.HapticFeedbackManager;
+pub const VisualEffectView = generated.VisualEffectView;
+pub const ColorSampler = generated.ColorSampler;
 
 pub const EdgeInsets = generated.EdgeInsets;
 
@@ -135,6 +141,8 @@ pub const AlertDelegate = generated.AlertDelegate;
 pub const OpenSavePanelDelegate = generated.OpenSavePanelDelegate;
 pub const MenuItemValidation = generated.MenuItemValidation;
 pub const PasteboardItemDataProvider = generated.PasteboardItemDataProvider;
+pub const HapticFeedbackPerformer = generated.HapticFeedbackPerformer;
+pub const SoundDelegate = generated.SoundDelegate;
 
 /// Everything generated: every class, protocol, enum and struct by its name
 /// without `NS`, and every constant and C function in lower camel case --
@@ -158,10 +166,13 @@ pub const AlertStyle = generated.AlertStyle;
 /// fourth button is one more than the third.
 pub const ModalResponse = generated.ModalResponse;
 pub const ControlStateValue = generated.ControlStateValue;
+pub const HapticFeedbackPattern = generated.HapticFeedbackPattern;
+pub const VisualEffectMaterial = generated.VisualEffectMaterial;
 
 test {
     _ = @import("tests.zig");
     _ = @import("prompt_tests.zig");
+    _ = @import("service_tests.zig");
     _ = app;
     _ = event;
 }
