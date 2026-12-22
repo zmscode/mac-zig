@@ -50,7 +50,9 @@ pub const file =
     \\}}
     \\
     \\fn lookUp(comptime name: [:0]const u8) objc.Class {{
-    \\    return objc.getClass(name) orelse @panic(name ++ " is not loaded: link " ++ framework);
+    \\    return objc.getClass(name) orelse @panic(
+    \\        name ++ " is not in this version of macOS, or " ++ framework ++ " is not linked",
+    \\    );
     \\}}
     \\
     \\const framework = "{s}";
@@ -117,6 +119,12 @@ pub const class =
     \\
     \\    pub fn class() objc.Class {{
     \\        return lookUp(class_name);
+    \\    }}
+    \\
+    \\    /// Whether the running macOS has this class. Without it, `class`
+    \\    /// panics, and so does everything that makes an instance.
+    \\    pub fn classExists() bool {{
+    \\        return objc.getClass(class_name) != null;
     \\    }}
     \\
     \\    /// An uninitialised instance, for an `init...` method. Yours.

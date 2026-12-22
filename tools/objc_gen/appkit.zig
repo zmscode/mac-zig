@@ -33,6 +33,8 @@ pub const classes = [_][]const u8{
     "NSBitmapImageRep",
     "NSAppearance",
     "NSTrackingArea",
+    "NSGlassEffectView",
+    "NSGlassEffectContainerView",
 };
 
 /// Protocols whose methods go to every listed class that adopts them. Listed, not taken whole,
@@ -115,6 +117,7 @@ pub const enums = [_][]const u8{
     "NSLayoutAttribute",
     "NSWindowBackingLocation",
     "NSTrackingAreaOptions",
+    "NSGlassEffectViewStyle",
     "NSViewExclusiveGestureBehavior",
     "NSTouchTypeMask",
     "NSRemoteNotificationType",

@@ -50,6 +50,14 @@
 //! and refuses at compile time to convert to something that is not an
 //! ancestor. `window.into(appkit.Responder)`.
 //!
+//! ## Newer classes
+//!
+//! A class is looked up by name when it is first used, so a program that
+//! mentions one the running macOS lacks still links and starts. Ask
+//! `classExists`, which every class has, before making one:
+//! `if (appkit.GlassEffectView.classExists()) { ... }`. Without asking, it
+//! panics.
+//!
 //! ## Threads
 //!
 //! AppKit is main-thread only. Nothing here checks.
@@ -96,6 +104,9 @@ pub const ImageRep = generated.ImageRep;
 pub const BitmapImageRep = generated.BitmapImageRep;
 pub const Appearance = generated.Appearance;
 pub const TrackingArea = generated.TrackingArea;
+// macOS 26 and later: ask `GlassEffectView.classExists()` before using either.
+pub const GlassEffectView = generated.GlassEffectView;
+pub const GlassEffectContainerView = generated.GlassEffectContainerView;
 
 pub const EdgeInsets = generated.EdgeInsets;
 
@@ -120,6 +131,7 @@ pub const EventType = generated.EventType;
 pub const EventMask = generated.EventMask;
 pub const EventModifierFlags = generated.EventModifierFlags;
 pub const TrackingAreaOptions = generated.TrackingAreaOptions;
+pub const GlassEffectViewStyle = generated.GlassEffectViewStyle;
 
 test {
     _ = @import("tests.zig");

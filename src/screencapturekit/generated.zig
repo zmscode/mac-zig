@@ -42,7 +42,9 @@ fn inherits(comptime Descendant: type, comptime Ancestor: type) bool {
 }
 
 fn lookUp(comptime name: [:0]const u8) objc.Class {
-    return objc.getClass(name) orelse @panic(name ++ " is not loaded: link " ++ framework);
+    return objc.getClass(name) orelse @panic(
+        name ++ " is not in this version of macOS, or " ++ framework ++ " is not linked",
+    );
 }
 
 const framework = "ScreenCaptureKit";
@@ -187,6 +189,12 @@ pub const ShareableContent = extern struct {
 
     pub fn class() objc.Class {
         return lookUp(class_name);
+    }
+
+    /// Whether the running macOS has this class. Without it, `class`
+    /// panics, and so does everything that makes an instance.
+    pub fn classExists() bool {
+        return objc.getClass(class_name) != null;
     }
 
     /// An uninitialised instance, for an `init...` method. Yours.
@@ -354,6 +362,12 @@ pub const ShareableContentInfo = extern struct {
         return lookUp(class_name);
     }
 
+    /// Whether the running macOS has this class. Without it, `class`
+    /// panics, and so does everything that makes an instance.
+    pub fn classExists() bool {
+        return objc.getClass(class_name) != null;
+    }
+
     /// An uninitialised instance, for an `init...` method. Yours.
     pub fn alloc() Self {
         return class().msgSend(Self, "alloc", .{});
@@ -423,6 +437,12 @@ pub const Display = extern struct {
 
     pub fn class() objc.Class {
         return lookUp(class_name);
+    }
+
+    /// Whether the running macOS has this class. Without it, `class`
+    /// panics, and so does everything that makes an instance.
+    pub fn classExists() bool {
+        return objc.getClass(class_name) != null;
     }
 
     /// An uninitialised instance, for an `init...` method. Yours.
@@ -500,6 +520,12 @@ pub const Window = extern struct {
 
     pub fn class() objc.Class {
         return lookUp(class_name);
+    }
+
+    /// Whether the running macOS has this class. Without it, `class`
+    /// panics, and so does everything that makes an instance.
+    pub fn classExists() bool {
+        return objc.getClass(class_name) != null;
     }
 
     /// An uninitialised instance, for an `init...` method. Yours.
@@ -597,6 +623,12 @@ pub const RunningApplication = extern struct {
         return lookUp(class_name);
     }
 
+    /// Whether the running macOS has this class. Without it, `class`
+    /// panics, and so does everything that makes an instance.
+    pub fn classExists() bool {
+        return objc.getClass(class_name) != null;
+    }
+
     /// An uninitialised instance, for an `init...` method. Yours.
     pub fn alloc() Self {
         return class().msgSend(Self, "alloc", .{});
@@ -666,6 +698,12 @@ pub const ContentFilter = extern struct {
 
     pub fn class() objc.Class {
         return lookUp(class_name);
+    }
+
+    /// Whether the running macOS has this class. Without it, `class`
+    /// panics, and so does everything that makes an instance.
+    pub fn classExists() bool {
+        return objc.getClass(class_name) != null;
     }
 
     /// An uninitialised instance, for an `init...` method. Yours.
@@ -867,6 +905,12 @@ pub const StreamConfiguration = extern struct {
 
     pub fn class() objc.Class {
         return lookUp(class_name);
+    }
+
+    /// Whether the running macOS has this class. Without it, `class`
+    /// panics, and so does everything that makes an instance.
+    pub fn classExists() bool {
+        return objc.getClass(class_name) != null;
     }
 
     /// An uninitialised instance, for an `init...` method. Yours.
@@ -1341,6 +1385,12 @@ pub const Stream = extern struct {
         return lookUp(class_name);
     }
 
+    /// Whether the running macOS has this class. Without it, `class`
+    /// panics, and so does everything that makes an instance.
+    pub fn classExists() bool {
+        return objc.getClass(class_name) != null;
+    }
+
     /// An uninitialised instance, for an `init...` method. Yours.
     pub fn alloc() Self {
         return class().msgSend(Self, "alloc", .{});
@@ -1613,6 +1663,12 @@ pub const ScreenshotManager = extern struct {
         return lookUp(class_name);
     }
 
+    /// Whether the running macOS has this class. Without it, `class`
+    /// panics, and so does everything that makes an instance.
+    pub fn classExists() bool {
+        return objc.getClass(class_name) != null;
+    }
+
     /// An uninitialised instance, for an `init...` method. Yours.
     pub fn alloc() Self {
         return class().msgSend(Self, "alloc", .{});
@@ -1755,6 +1811,12 @@ pub const ScreenshotConfiguration = extern struct {
 
     pub fn class() objc.Class {
         return lookUp(class_name);
+    }
+
+    /// Whether the running macOS has this class. Without it, `class`
+    /// panics, and so does everything that makes an instance.
+    pub fn classExists() bool {
+        return objc.getClass(class_name) != null;
     }
 
     /// An uninitialised instance, for an `init...` method. Yours.
@@ -1960,6 +2022,12 @@ pub const ScreenshotOutput = extern struct {
         return lookUp(class_name);
     }
 
+    /// Whether the running macOS has this class. Without it, `class`
+    /// panics, and so does everything that makes an instance.
+    pub fn classExists() bool {
+        return objc.getClass(class_name) != null;
+    }
+
     /// An uninitialised instance, for an `init...` method. Yours.
     pub fn alloc() Self {
         return class().msgSend(Self, "alloc", .{});
@@ -2049,6 +2117,12 @@ pub const RecordingOutput = extern struct {
         return lookUp(class_name);
     }
 
+    /// Whether the running macOS has this class. Without it, `class`
+    /// panics, and so does everything that makes an instance.
+    pub fn classExists() bool {
+        return objc.getClass(class_name) != null;
+    }
+
     /// An uninitialised instance, for an `init...` method. Yours.
     pub fn alloc() Self {
         return class().msgSend(Self, "alloc", .{});
@@ -2129,6 +2203,12 @@ pub const RecordingOutputConfiguration = extern struct {
 
     pub fn class() objc.Class {
         return lookUp(class_name);
+    }
+
+    /// Whether the running macOS has this class. Without it, `class`
+    /// panics, and so does everything that makes an instance.
+    pub fn classExists() bool {
+        return objc.getClass(class_name) != null;
     }
 
     /// An uninitialised instance, for an `init...` method. Yours.
@@ -2246,6 +2326,12 @@ pub const ContentSharingPicker = extern struct {
 
     pub fn class() objc.Class {
         return lookUp(class_name);
+    }
+
+    /// Whether the running macOS has this class. Without it, `class`
+    /// panics, and so does everything that makes an instance.
+    pub fn classExists() bool {
+        return objc.getClass(class_name) != null;
     }
 
     /// An uninitialised instance, for an `init...` method. Yours.
@@ -2416,6 +2502,12 @@ pub const ContentSharingPickerConfiguration = extern struct {
 
     pub fn class() objc.Class {
         return lookUp(class_name);
+    }
+
+    /// Whether the running macOS has this class. Without it, `class`
+    /// panics, and so does everything that makes an instance.
+    pub fn classExists() bool {
+        return objc.getClass(class_name) != null;
     }
 
     /// An uninitialised instance, for an `init...` method. Yours.

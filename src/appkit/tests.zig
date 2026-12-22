@@ -549,3 +549,41 @@ test "a view keeps the tracking areas it is given" {
     view.removeTrackingArea(area);
     try std.testing.expectEqual(0, view.trackingAreas().count());
 }
+
+test "glass is there from macOS 26, and asking about it is safe before" {
+    const pool = objc.AutoreleasePool.init();
+    defer pool.deinit();
+    const version = foundation.all.ProcessInfo.processInfo().operatingSystemVersion();
+    const has_glass = version.major_version >= 26;
+    try std.testing.expectEqual(has_glass, appkit.GlassEffectView.classExists());
+    try std.testing.expectEqual(has_glass, appkit.GlassEffectContainerView.classExists());
+    try std.testing.expect(appkit.View.classExists());
+    if (!has_glass) return; // There is none to make.
+
+    _ = appkit.Application.sharedApplication();
+    const window = appkit.Window.alloc().initWithContentRectStyleMaskBackingDefer(
+        .init(0, 0, 64, 48),
+        .borderless,
+        .buffered,
+        true,
+    );
+    window.setReleasedWhenClosed(false);
+    defer window.release();
+    const inside = appkit.View.alloc().initWithFrame(.init(0, 0, 64, 48));
+    defer inside.release();
+
+    const glass = appkit.GlassEffectView.alloc().initWithFrame(.init(0, 0, 64, 48));
+    defer glass.release();
+    glass.setContentView(inside);
+    glass.setCornerRadius(12);
+    glass.setStyle(.clear);
+    glass.setTintColor(appkit.Color.clearColor());
+    try std.testing.expect(glass.contentView().?.object.eql(inside.object));
+    try std.testing.expectEqual(12, glass.cornerRadius());
+    try std.testing.expectEqual(appkit.GlassEffectViewStyle.clear, glass.style());
+    try std.testing.expect(glass.tintColor() != null);
+
+    const view = glass.into(appkit.View);
+    window.setContentView(view);
+    try std.testing.expect(window.contentView().?.object.eql(view.object));
+}

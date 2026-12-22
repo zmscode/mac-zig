@@ -1220,7 +1220,7 @@ const Model = struct {
         const declared = [_][]const u8{
             "object", "Self",    "Super",       "class_name", "protocol_name",
             "class",  "alloc",   "new",         "from",       "into",
-            "retain", "release", "autorelease", "signatures",
+            "retain", "release", "autorelease", "signatures", "classExists",
         };
         for (declared) |n| {
             try taken.put(self.arena, n, {});
