@@ -35,6 +35,7 @@
 
 const std = @import("std");
 const raw = @import("mac_raw");
+const cast = @import("../cast.zig");
 const errors = @import("../errors.zig");
 const cf = @import("../cf.zig");
 const geometry = @import("geometry.zig");
@@ -318,6 +319,13 @@ pub const Image = struct {
         return .{ .handle = raw.CGImageRetain(self.handle).? };
     }
 
+    /// How many references there are, only for a test that looks for leaks:
+    /// compare the counts before and after. The system holds references of
+    /// its own, so one count alone says nothing.
+    pub fn retainCount(self: Image) usize {
+        return cast.retainCount(self.handle);
+    }
+
     pub fn fromRaw(value: raw.CGImageRef) ?Image {
         return .{ .handle = value orelse return null };
     }
@@ -492,4 +500,23 @@ test "cropping shares pixels and reports the smaller size" {
     defer corner.deinit();
     try std.testing.expectEqual(@as(usize, 2), corner.width());
     try std.testing.expectEqual(@as(usize, 2), corner.height());
+}
+
+test "counting an image's references" {
+    const context_mod = @import("context.zig");
+    const ctx = try context_mod.Context.initBitmap(.{ .width = 4, .height = 4 });
+    defer ctx.deinit();
+    const context_before = ctx.retainCount();
+    const context_again = ctx.retain();
+    try std.testing.expectEqual(context_before + 1, ctx.retainCount());
+    context_again.deinit();
+    try std.testing.expectEqual(context_before, ctx.retainCount());
+
+    const made = try ctx.createImage();
+    defer made.deinit();
+    const before = made.retainCount();
+    const again = made.retain();
+    try std.testing.expectEqual(before + 1, made.retainCount());
+    again.deinit();
+    try std.testing.expectEqual(before, made.retainCount());
 }

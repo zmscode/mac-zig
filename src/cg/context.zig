@@ -339,6 +339,13 @@ pub const Context = struct {
         return .{ .handle = raw.CGContextRetain(self.handle).? };
     }
 
+    /// How many references there are, only for a test that looks for leaks:
+    /// compare the counts before and after. The system holds references of
+    /// its own, so one count alone says nothing.
+    pub fn retainCount(self: Context) usize {
+        return cast.retainCount(self.handle);
+    }
+
     pub fn fromRaw(value: raw.CGContextRef) ?Context {
         return .{ .handle = value orelse return null };
     }

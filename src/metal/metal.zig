@@ -171,8 +171,9 @@ pub fn function(library: Library, comptime name: [:0]const u8) ?Function {
 /// when its storage is private, which the CPU cannot reach.
 ///
 /// The memory is the buffer's: it is gone when the buffer is, and what the
-/// GPU does to it meanwhile is not synchronised. `T` should be laid out as the
-/// shader has it, so an `extern struct`, a vector or a number.
+/// GPU does to it meanwhile is not synchronised. `T` has to be laid out as the
+/// shader has it: an `extern struct`, a vector or a number. A plain struct
+/// does not compile.
 pub fn bufferSlice(comptime T: type, buffer: Buffer, count: usize) ?[]T {
     comptime std.debug.assert(@sizeOf(T) > 0);
     const size = std.math.mul(usize, count, @sizeOf(T)) catch return null;

@@ -186,6 +186,13 @@ pub const Object = extern struct {
         return .{ .value = abi.objc_retain(self.value).? };
     }
 
+    /// How many references there are, only for a test that looks for leaks:
+    /// compare the counts before and after. The system holds references of
+    /// its own, so one count alone says nothing.
+    pub fn retainCount(self: Object) usize {
+        return self.msgSend(usize, "retainCount", .{});
+    }
+
     /// Gives up a reference that is yours -- from `retain`, or from a
     /// message starting alloc, new, copy or mutableCopy.
     pub fn release(self: Object) void {

@@ -633,3 +633,13 @@ test "Subclass: a subclass of a subclass keeps both states" {
     loud.msgSend(void, "increment", .{});
     try std.testing.expectEqual(@as(Integer, 2), as_tally.state().total);
 }
+
+test "counting an object's references" {
+    const tally = Tally.new();
+    defer tally.release();
+    try std.testing.expectEqual(1, tally.object.retainCount());
+    const again = tally.retain();
+    try std.testing.expectEqual(2, tally.object.retainCount());
+    again.release();
+    try std.testing.expectEqual(1, tally.object.retainCount());
+}

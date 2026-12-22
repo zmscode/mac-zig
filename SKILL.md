@@ -588,9 +588,11 @@ appkit.app.run(.{}, &app, App);                      // menu bar, delegate, even
   `appkit.app.onMain(ptr, f)`. Contexts are pointers that must outlive the work, or use
   `asyncOwned(allocator, value, f)`.
 - Test views offscreen: `view.bitmapImageRepForCachingDisplayInRect` +
-  `cacheDisplayInRectToBitmapImageRep`, then `colorAtXY`. Deliver events made with
-  `appkit.event.mouse`, `.key` and `.enterExit` and `window.sendEvent` on a window ordered in at alpha 0 — never `cg.event.post`,
-  which moves the user's real mouse.
+  `cacheDisplayInRectToBitmapImageRep`, then `colorAtXY`. Make events with
+  `appkit.event.mouse`, `.key` and `.enterExit`, and deliver them with `window.sendEvent` on a
+  window ordered in at alpha 0 — never `cg.event.post`, which moves the user's real mouse.
+- Leak tests: `object.retainCount()`, also on `cf.Type`, `cg.Image`, `cg.Context` and
+  `cg.text.Font`. Compare two counts; never use one to decide anything.
 
 ## Build options
 

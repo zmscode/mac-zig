@@ -60,6 +60,15 @@ pub const Type = extern struct {
         return .{ .handle = raw.CFRetain(self.handle).? };
     }
 
+    /// How many references there are, only for a test that looks for leaks:
+    /// compare the counts before and after. The system holds references of
+    /// its own, so one count alone says nothing.
+    pub fn retainCount(self: Type) usize {
+        const count = raw.CFGetRetainCount(self.handle);
+        std.debug.assert(count > 0); // The caller has one.
+        return @intCast(count);
+    }
+
     pub fn deinit(self: Type) void {
         raw.CFRelease(self.handle);
     }
@@ -706,4 +715,15 @@ test "data borrows its bytes from CoreFoundation" {
     const data = try Data.init("png bytes");
     defer data.deinit();
     try std.testing.expectEqualStrings("png bytes", data.bytes());
+}
+
+test "counting a value's references" {
+    const data = try Data.init("mac-zig");
+    defer data.deinit();
+    const value = data.asType();
+    const before = value.retainCount();
+    const again = data.retain();
+    try std.testing.expectEqual(before + 1, value.retainCount());
+    again.deinit();
+    try std.testing.expectEqual(before, value.retainCount());
 }

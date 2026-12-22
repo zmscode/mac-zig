@@ -154,6 +154,13 @@ pub const Font = struct {
         return .{ .handle = cast.retain(self.handle) };
     }
 
+    /// How many references there are, only for a test that looks for leaks:
+    /// compare the counts before and after. The system holds references of
+    /// its own, so one count alone says nothing.
+    pub fn retainCount(self: Font) usize {
+        return cast.retainCount(self.handle);
+    }
+
     pub inline fn toRaw(self: Font) *CTFont {
         return self.handle;
     }
@@ -1111,4 +1118,14 @@ test "an empty string has no glyphs" {
     const list = try glyphs(std.testing.allocator, "", font);
     defer freeGlyphs(std.testing.allocator, list);
     try std.testing.expectEqual(@as(usize, 0), list.len);
+}
+
+test "counting a font's references" {
+    const font = try Font.init("Helvetica", 17);
+    defer font.deinit();
+    const before = font.retainCount();
+    const again = font.retain();
+    try std.testing.expectEqual(before + 1, font.retainCount());
+    again.deinit();
+    try std.testing.expectEqual(before, font.retainCount());
 }

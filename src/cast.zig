@@ -4,6 +4,7 @@
 //! - `Erased` and `Context`: C's `void *`, named, for the handlers that carry one.
 //! - `erase` and `restore`: a typed context through C's `void *`, and back.
 //! - `retain`: `CFRetain`, which forgets the type, with the type kept.
+//! - `retainCount`: `CFGetRetainCount`, for tests.
 //! - `cArray`: a slice of this package's structs as the C array they match.
 //! - `bytes`: memory a framework describes as a base address and a length.
 //! - `itemsAt`: the same, as a slice of anything.
@@ -90,6 +91,14 @@ pub fn retain(handle: anytype) @TypeOf(handle) {
     return handle;
 }
 
+/// How many references there are to a CoreFoundation handle, for a test that looks for leaks.
+pub fn retainCount(handle: anytype) usize {
+    comptime checkPointer(@TypeOf(handle));
+    const count = raw.CFGetRetainCount(handle);
+    std.debug.assert(count > 0); // The caller has one.
+    return @intCast(count);
+}
+
 /// `items` as the C array of `C` they match, for a call that only reads it.
 // R9 exception: this MAY answer a C pointer, because it is the argument of a C call that takes
 // the count apart. The caller MUST pass `items.len` with it.
@@ -122,6 +131,8 @@ pub fn bytes(base: *anyopaque, len: usize) []u8 {
 // and a length.
 pub fn itemsAt(comptime T: type, base: *anyopaque, count: usize) ?[]T {
     comptime std.debug.assert(@sizeOf(T) > 0);
+    // Zig may put the fields of any other struct in an order of its own.
+    comptime std.debug.assert(@typeInfo(T) != .@"struct" or @typeInfo(T).@"struct".layout != .auto);
     // No mapping is larger than the address space's signed half.
     std.debug.assert(count <= std.math.maxInt(isize) / @sizeOf(T));
     // R9 exception: this MAY read the address, to check it is aligned for `T`.
@@ -145,7 +156,7 @@ test "retain returns the same handle with one more reference" {
     const again = retain(created);
     defer raw.CFRelease(again);
     try std.testing.expectEqual(created, again);
-    try std.testing.expectEqual(@as(raw.CFIndex, 2), raw.CFGetRetainCount(created));
+    try std.testing.expectEqual(2, retainCount(created));
 }
 
 test "a slice of matching structs reads back through its C type" {
