@@ -466,6 +466,48 @@ pub const Line = struct {
         ctx.setTextPosition(origin);
         CTLineDraw(self.handle, ctx.toRaw());
     }
+
+    /// The place in the text nearest to `position`, which is measured from
+    /// the line's origin: where what is typed after a click there goes. It
+    /// counts UTF-16 units, as every `Index` does, not characters or bytes
+    /// of UTF-8. A position over a character gives the place at its nearer
+    /// edge, never one inside an emoji or between a letter and its accent.
+    /// One beyond either end of the line gives the place at that end. null
+    /// is a line without text, which has nothing to find.
+    pub fn indexAt(self: Line, position: Point) ?Index {
+        const index = CTLineGetStringIndexForPosition(self.handle, position.toRaw());
+        return if (index == raw.kCFNotFound) null else index;
+    }
+
+    /// Where a place in the text is drawn, along the baseline from the
+    /// line's origin. The two are the same except where left-to-right text
+    /// meets right-to-left text: what is typed there goes to one side of the
+    /// other text or the other, depending on which way it reads.
+    pub const Offsets = struct {
+        /// CoreText documents this as where a character that reads the way
+        /// the line does would go. On macOS 27 it is that at one end of the
+        /// text that reads the other way, and not at the other end, so a
+        /// caret that has to be right is drawn at both offsets.
+        primary: Float,
+        secondary: Float,
+
+        /// Whether the place is drawn in two, one at each offset.
+        pub fn isSplit(self: Offsets) bool {
+            return self.primary != self.secondary;
+        }
+    };
+
+    /// Where to draw a caret at `index`, which counts UTF-16 units from the
+    /// start of the text and is at most its length. An index inside an
+    /// emoji, or between a letter and its accent, is drawn after the whole.
+    pub fn offsetsAt(self: Line, index: Index) Offsets {
+        const range = CTLineGetStringRange(self.handle);
+        std.debug.assert(index >= range.location);
+        std.debug.assert(index <= range.location + range.length); // CoreText would answer 0.
+        var secondary: Float = 0;
+        const primary = CTLineGetOffsetForStringIndex(self.handle, index, &secondary);
+        return .{ .primary = primary, .secondary = secondary };
+    }
 };
 
 /// Sets an attribute of part of a string.
@@ -797,6 +839,13 @@ extern fn CTLineGetTypographicBounds(
     leading: ?*raw.CGFloat,
 ) f64;
 extern fn CTLineGetImageBounds(line: *CTLine, context: raw.CGContextRef) raw.CGRect;
+extern fn CTLineGetStringRange(line: *CTLine) raw.CFRange;
+extern fn CTLineGetStringIndexForPosition(line: *CTLine, position: raw.CGPoint) raw.CFIndex;
+extern fn CTLineGetOffsetForStringIndex(
+    line: *CTLine,
+    index: raw.CFIndex,
+    secondary: ?*raw.CGFloat,
+) raw.CGFloat;
 
 extern const kCTFontAttributeName: raw.CFStringRef;
 extern const kCTFontFamilyNameAttribute: raw.CFStringRef;
@@ -1233,4 +1282,93 @@ test "counting a font's references" {
     try std.testing.expectEqual(before + 1, font.retainCount());
     again.deinit();
     try std.testing.expectEqual(before, font.retainCount());
+}
+
+/// Where the glyph for the character at `index` starts, from the line's runs.
+fn testGlyphStart(line: Line, index: Index) !Float {
+    var runs = line.runs();
+    while (runs.next()) |run| {
+        var indices: [8]Index = undefined;
+        var positions: [8]Point = undefined;
+        const count = run.glyphCount();
+        run.copyIndices(indices[0..count]);
+        run.copyPositions(positions[0..count]);
+        for (indices[0..count], positions[0..count]) |found, position| {
+            if (found == index) return position.x;
+        }
+    }
+    return error.TestUnexpectedResult;
+}
+
+fn testExpectOffsets(line: Line, index: Index, offsets: [2]Float) !void {
+    const found = line.offsetsAt(index);
+    try std.testing.expectApproxEqAbs(offsets[0], found.primary, 0.01);
+    try std.testing.expectApproxEqAbs(offsets[1], found.secondary, 0.01);
+    try std.testing.expectEqual(offsets[0] != offsets[1], found.isSplit());
+}
+
+test "places in a line count UTF-16 units, and never split an emoji or an accent" {
+    const font = try Font.init("Helvetica", 20);
+    defer font.deinit();
+    // An emoji of two units, and an e with an accent of its own unit: each is one character in the
+    // middle, from the index 1 to the index 3.
+    for ([_][]const u8{ "a\u{1f600}b", "ae\u{301}b" }) |text| {
+        const line = try Line.init(text, font, null);
+        defer line.deinit();
+        const width = line.metrics().width;
+        const middle = try testGlyphStart(line, 1);
+        const last = try testGlyphStart(line, 3);
+        try std.testing.expect(0 < middle and middle < last and last < width);
+
+        for ([_]Float{ 0, middle, last, last, width }, 0..) |x, index| {
+            try testExpectOffsets(line, @intCast(index), .{ x, x });
+        }
+        const cases = [_]struct { x: Float, index: Index }{
+            .{ .x = -50, .index = 0 },
+            .{ .x = middle * 0.25, .index = 0 },
+            .{ .x = middle * 0.75, .index = 1 },
+            .{ .x = middle + (last - middle) * 0.25, .index = 1 },
+            .{ .x = middle + (last - middle) * 0.75, .index = 3 },
+            .{ .x = last + (width - last) * 0.25, .index = 3 },
+            .{ .x = last + (width - last) * 0.75, .index = 4 },
+            .{ .x = width + 50, .index = 4 },
+        };
+        for (cases) |case| {
+            try std.testing.expectEqual(case.index, line.indexAt(.init(case.x, 0)));
+        }
+    }
+}
+
+test "a place where the direction changes is drawn in two" {
+    const font = try Font.init("Helvetica", 20);
+    defer font.deinit();
+    // Two letters and a space, three Hebrew letters, then a space and a letter. The Hebrew is drawn
+    // with its first letter, 3, on the right and its last, 5, on the left.
+    const line = try Line.init("ab \u{5d0}\u{5d1}\u{5d2} c", font, null);
+    defer line.deinit();
+    const left = try testGlyphStart(line, 5);
+    const right = try testGlyphStart(line, 6);
+    try std.testing.expect(left < right);
+    try testExpectOffsets(line, 3, .{ left, right });
+    try testExpectOffsets(line, 6, .{ left, right });
+
+    // Inside the Hebrew there is one place, on the right of the letter that it is before.
+    const first = try testGlyphStart(line, 3);
+    const second = try testGlyphStart(line, 4);
+    try std.testing.expect(second < first);
+    try testExpectOffsets(line, 4, .{ first, first });
+    try testExpectOffsets(line, 5, .{ second, second });
+
+    // On the first letter, the place before it is on its right.
+    try std.testing.expectEqual(3, line.indexAt(.init(first + (right - first) * 0.75, 0)));
+    try std.testing.expectEqual(4, line.indexAt(.init(first + (right - first) * 0.25, 0)));
+}
+
+test "a line without text has one place, and no index at a position" {
+    const font = try Font.init("Helvetica", 20);
+    defer font.deinit();
+    const line = try Line.init("", font, null);
+    defer line.deinit();
+    try std.testing.expectEqual(null, line.indexAt(.init(0, 0)));
+    try testExpectOffsets(line, 0, .{ 0, 0 });
 }

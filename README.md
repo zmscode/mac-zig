@@ -347,6 +347,16 @@ while (runs.next()) |run| {
 }
 ```
 
+A line also says which place in the text is at a point, and where to draw a caret for one. Places
+count UTF-16 units, as CoreText does:
+
+```zig
+const index = line.indexAt(.init(click.x - origin.x, 0)) orelse 0;   // null without text
+const caret = line.offsetsAt(index);
+drawCaret(caret.primary);
+if (caret.isSplit()) drawCaret(caret.secondary);   // between left-to-right and right-to-left
+```
+
 ## Objective-C
 
 Under `-Dobjc` (on by default), which links libobjc and Foundation. This is the runtime, not a

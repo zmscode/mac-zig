@@ -191,6 +191,11 @@ try cg.text.draw(ctx, "hello", font, .init(40, 40), null);
 `Font.init` substitutes silently when the name is unknown; check `fullName` if that matters.
 One `Line` is one line — newlines are not breaks, so split the text first.
 
+`line.indexAt(point)` is the place in the text at a click, and `line.offsetsAt(index)` is where to
+draw a caret there, in points from the line's origin. An `Index` counts **UTF-16 units**, not bytes
+or characters. Where left-to-right text meets right-to-left text the offsets are two, `primary` and
+`secondary`: draw the caret at both. A line without text answers null to `indexAt`.
+
 In a flipped context, set `ctx.setTextMatrix(.scaling(1, -1))` or glyphs draw mirrored.
 
 ## Images
