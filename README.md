@@ -341,7 +341,7 @@ while (runs.next()) |run| {
     run.copyGlyphs(ids[0..count]);
     run.copyPositions(positions[0..count]);
     const from = run.font().?;        // another font, for characters the line's own ones lack
-    for (ids[0..count], positions[0..count]) |id, at| from.drawGlyph(ctx, id, at);
+    from.drawGlyphs(ctx, ids[0..count], positions[0..count]);
 }
 ```
 
