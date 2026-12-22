@@ -37,6 +37,13 @@ pub const classes = [_][]const u8{
     "NSGlassEffectContainerView",
     "NSPasteboard",
     "NSTextInputContext",
+    "NSControl",
+    "NSButton",
+    "NSAlert",
+    "NSPanel",
+    "NSSavePanel",
+    "NSOpenPanel",
+    "NSPasteboardItem",
 };
 
 /// Protocols whose methods go to every listed class that adopts them. Listed, not taken whole,
@@ -130,6 +137,17 @@ pub const enums = [_][]const u8{
     "NSTouchTypeMask",
     "NSRemoteNotificationType",
     "NSApplicationPrintReply",
+    "NSAlertStyle",
+    "NSControlSize",
+    "NSControlBorderShape",
+    "NSControlEvents",
+    "NSButtonType",
+    "NSBezelStyle",
+    "NSTintProminence",
+    "NSCellImagePosition",
+    "NSLineBreakMode",
+    "NSTextAlignment",
+    "NSWritingDirection",
     // Foundation's, which AppKit's methods take.
     "NSComparisonResult",
 };
@@ -148,4 +166,23 @@ pub const protocols = [_][]const u8{
     "NSTextInputClient",
     "NSDraggingInfo",
     "NSDraggingDestination",
+    "NSAlertDelegate",
+    "NSOpenSavePanelDelegate",
+    "NSMenuItemValidation",
+    "NSPasteboardItemDataProvider",
 };
+
+/// Typedefs of integers whose values are `static` constants, not an enum, such as
+/// `NSModalResponse`. Each is generated as an enum of those constants.
+pub const integers = [_][]const u8{
+    "NSModalResponse",
+    "NSControlStateValue",
+};
+
+/// Classes that another manifest generates, and how to spell their wrappers in this one's file.
+pub const external = [_][2][]const u8{
+    .{ "UTType", "uniform_types.Type" },
+};
+
+/// Categories of listed classes whose own names no prefix covers, which clang has to be asked for.
+pub const categories = [_][]const u8{};

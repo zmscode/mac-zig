@@ -72,6 +72,7 @@ pub fn main(init: std.process.Init) !void {
     // a name, `@interface NSScreen ()`, which no prefix matches.
     var filters: std.ArrayList([]const u8) = .empty;
     try filters.appendSlice(arena, &manifest.prefixes);
+    try filters.appendSlice(arena, &manifest.categories);
     const lists = [_][]const []const u8{
         &manifest.classes, &manifest.protocols, &manifest.adopted, &manifest.enums,
         &manifest.structs,
@@ -269,7 +270,7 @@ fn isKind(value: Value, kind: []const u8) DumpError!bool {
 
 const TypeRef = struct {
     qual: []const u8,
-    desugared: ?[]const u8,
+    desugared: ?[]const u8 = null,
 
     /// The type in `value`'s member `name`.
     fn from(value: Value, name: []const u8) DumpError!TypeRef {
@@ -333,6 +334,8 @@ const Enum = struct {
     underlying: ?TypeRef,
     flags: bool,
     constants: []const Constant,
+    /// What to take off the constants' names, or null for all that they have in common.
+    prefix: ?[]const u8 = null,
 };
 
 const Model = struct {
@@ -369,6 +372,17 @@ const Model = struct {
     fn wantsEnum(name: []const u8) bool {
         for (manifest.enums) |e| if (std.mem.eql(u8, e, name)) return true;
         return false;
+    }
+
+    fn wantsInteger(name: []const u8) bool {
+        for (manifest.integers) |i| if (std.mem.eql(u8, i, name)) return true;
+        return false;
+    }
+
+    /// The wrapper of a class that another manifest generates.
+    fn externalClass(name: []const u8) ?[]const u8 {
+        for (manifest.external) |entry| if (std.mem.eql(u8, entry[0], name)) return entry[1];
+        return null;
     }
 
     fn wantsProtocol(name: []const u8) bool {
@@ -466,6 +480,7 @@ const Model = struct {
         const name = try requiredString(value, "name");
         if (self.globals.contains(name) or try hasAttr(value, "UnavailableAttr")) return;
         const storage = try optionalString(value, "storageClass") orelse "";
+        if (std.mem.eql(u8, storage, "static")) return self.integerConstant(value, name);
         if (!std.mem.eql(u8, storage, "extern") and storage.len != 0) return;
         if (try flag(value, "inline")) return;
         const type_ref: TypeRef = try .from(value, "type");
@@ -495,6 +510,41 @@ const Model = struct {
             name,
             .{ .name = name, .type = result, .params = try self.parameters(value) },
         );
+    }
+
+    /// Records `static const NSModalResponse NSModalResponseOK = 1` as a value of the enum made of
+    /// the typedef, when the manifest lists that. C has no more than the number, and no symbol.
+    fn integerConstant(self: *Model, value: Value, name: []const u8) !void {
+        if (!try isKind(value, "VarDecl")) return;
+        const type_ref: TypeRef = try .from(value, "type");
+        const typedef = stripPointers(type_ref.qual).base;
+        if (!wantsInteger(typedef)) return;
+        // One that is given as another constant is an old name for it: `NSOnState`.
+        const number = try literalValue(value) orelse return;
+        const desugared = type_ref.desugared orelse return error.UnexpectedDump;
+        const underlying = stripPointers(desugared).base;
+        if (scalar(underlying) == null) return error.UnexpectedDump;
+
+        const entry = try self.enums.getOrPut(self.arena, typedef);
+        if (!entry.found_existing) entry.value_ptr.* = .{
+            .name = typedef,
+            .underlying = .{ .qual = underlying },
+            .flags = false,
+            .constants = &.{},
+            .prefix = "",
+        };
+        // The constants need not all be named after the typedef: `NSAlertFirstButtonReturn`.
+        const own = if (std.mem.startsWith(u8, name, typedef))
+            name[typedef.len..]
+        else
+            stripPrefix(name);
+        if (own.len == 0) return error.UnexpectedDump;
+        const constants = entry.value_ptr.constants;
+        for (constants) |constant| if (std.mem.eql(u8, constant.name, own)) return;
+        const longer = try self.arena.alloc(Constant, constants.len + 1);
+        @memcpy(longer[0..constants.len], constants);
+        longer[constants.len] = .{ .name = own, .value = number };
+        entry.value_ptr.constants = longer;
     }
 
     /// The parameters of a function or a method.
@@ -804,6 +854,10 @@ const Model = struct {
             };
             try self.emitEnum(w, e);
         }
+        for (manifest.integers) |name| {
+            // Each is listed for its constants, so the manifest is wrong if there are none.
+            try self.emitEnum(w, self.enums.get(name) orelse return error.UnexpectedDump);
+        }
         for (manifest.classes) |name| {
             const class = self.classes.getPtr(name) orelse {
                 try w.print("\n// Not generated: class {s}, which was not found.\n", .{name});
@@ -823,8 +877,9 @@ const Model = struct {
 
     fn nameGlobals(self: *Model) !void {
         const declared = [_][]const u8{
-            "objc",       "foundation", "cg",     "io_surface", "core_video",
-            "core_media", "inherits",   "lookUp", "framework",  "missing",
+            "objc",          "foundation", "cg",     "io_surface", "core_video",
+            "core_media",    "inherits",   "lookUp", "framework",  "missing",
+            "uniform_types",
         };
         for (declared) |n| {
             try self.file_scope.put(self.arena, n, {});
@@ -1068,7 +1123,7 @@ const Model = struct {
             scalar(u.qual) orelse scalar(u.desugared orelse "") orelse "c_int"
         else
             "c_int";
-        const prefix = constantPrefix(e);
+        const prefix = e.prefix orelse constantPrefix(e);
 
         try w.print("\n/// `{s}`.\n", .{e.name});
         if (e.flags) {
@@ -1186,7 +1241,7 @@ const Model = struct {
         assert(class.name.len > 0);
         const zig_name = stripPrefix(class.name);
         const super: []const u8 = if (class.superclass) |s|
-            (if (isGenerated(s)) stripPrefix(s) else "objc.Object")
+            (if (isGenerated(s)) stripPrefix(s) else externalClass(s) orelse "objc.Object")
         else
             "objc.Object";
 
@@ -1487,6 +1542,8 @@ const Model = struct {
         if (std.mem.eql(u8, base, "Class") or std.mem.startsWith(u8, base, "Class<"))
             return try self.maybeOptional("objc.Class", optional);
         if (scalar(base)) |s| return s;
+        // Before the typedefs, which would make a plain number of one.
+        if (wantsInteger(base) and self.enums.contains(base)) return stripPrefix(base);
         if (self.typedefs.get(base)) |target| {
             // Inside a block's parameters, where clang did not
             // desugar it: `NSModalResponse`, `NSErrorUserInfoKey`.
@@ -1726,6 +1783,7 @@ const Model = struct {
         if (foundationType(name)) |f| return f;
         if (std.mem.eql(u8, name, "Protocol")) return "objc.Protocol";
         if (wantsClass(name)) return stripPrefix(name);
+        if (externalClass(name)) |wrapper| return wrapper;
         // Foundation's, generated there. In its own file, the line above has found it already.
         if (std.mem.eql(u8, name, "NSAttributedString")) return "foundation.all.AttributedString";
         return "objc.Object";
@@ -1969,6 +2027,31 @@ fn constantValue(declared: Value) (DumpError || error{TooDeep})!?i128 {
         if (depth == constant_depth_max) return error.TooDeep;
         levels[depth] = inner;
         depth += 1;
+    }
+    return null;
+}
+
+/// The integer that a constant's declaration gives it, such as `= (-1000)`, or null when that is
+/// anything but a number, or minus one.
+fn literalValue(declared: Value) DumpError!?i128 {
+    var node = declared;
+    var is_negative = false;
+    for (0..constant_depth_max) |_| {
+        if (try isKind(node, "IntegerLiteral")) {
+            const digits = try requiredString(node, "value");
+            const number = std.fmt.parseInt(i128, digits, 10) catch return error.UnexpectedDump;
+            return if (is_negative) -number else number;
+        }
+        if (try isKind(node, "UnaryOperator")) {
+            if (!std.mem.eql(u8, try requiredString(node, "opcode"), "-")) return null;
+            is_negative = !is_negative;
+        }
+        // The attributes of the declaration are beside the expression.
+        const inner = try optionalList(node, "inner") orelse return null;
+        node = for (inner) |child| {
+            const kind = try requiredString(child, "kind");
+            if (!std.mem.endsWith(u8, kind, "Attr")) break child;
+        } else return null;
     }
     return null;
 }
@@ -2217,7 +2300,11 @@ fn methodName(arena: Allocator, selector: []const u8) ![]const u8 {
     // `urlByAppendingPathComponent` -- and never the name of a type.
     var run: usize = 0;
     while (run < name.len and std.ascii.isUpper(name[run])) run += 1;
-    const lower = if (run > 1 and run < name.len and std.ascii.isLower(name[run])) run - 1 else run;
+    // An acronym's plural is part of it: `URLs` to `urls`, not `urLs`.
+    const is_plural = run > 1 and run < name.len and name[run] == 's' and
+        (run + 1 == name.len or std.ascii.isUpper(name[run + 1]));
+    const has_word = run > 1 and run < name.len and std.ascii.isLower(name[run]);
+    const lower = if (has_word and !is_plural) run - 1 else run;
     for (name[0..lower]) |*c| c.* = std.ascii.toLower(c.*);
     return name;
 }
@@ -2346,6 +2433,78 @@ test "an enum constant's value is found, and too deep a search is an error" {
     }
 }
 
+test "a constant's number is read, with its sign, and nothing but a number is" {
+    var arena_state: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const cases = [_]struct { ?i128, []const u8 }{
+        .{ 7, "{\"kind\":\"IntegerLiteral\",\"value\":\"7\"}" },
+        .{
+            -7,
+            \\{"kind":"ParenExpr","inner":[{"kind":"UnaryOperator","opcode":"-",
+            \\ "inner":[{"kind":"IntegerLiteral","value":"7"}]}]}
+        },
+        .{
+            null,
+            \\{"kind":"UnaryOperator","opcode":"~",
+            \\ "inner":[{"kind":"IntegerLiteral","value":"7"}]}
+        },
+        .{ null, "{\"kind\":\"DeclRefExpr\"}" },
+    };
+    for (cases) |case| {
+        const text = try std.fmt.allocPrint(
+            arena,
+            "{{\"kind\":\"VarDecl\",\"inner\":[{{\"kind\":\"AvailabilityAttr\"}},{s}]}}",
+            .{case[1]},
+        );
+        const declared = try std.json.parseFromSliceLeaky(Value, arena, text, .{});
+        try std.testing.expectEqual(case[0], try literalValue(declared));
+    }
+}
+
+test "constants of a listed integer typedef make an enum, which its methods then take" {
+    var arena_state: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var model: Model = .{ .arena = arena };
+    var class: Class = .{ .name = "NSObject" };
+    try model.typedefs.put(arena, "NSModalResponse", "long");
+    try std.testing.expectEqualStrings(
+        "objc.Integer",
+        (try model.spell(&class, "NSModalResponse", .param)).?,
+    );
+
+    const format =
+        \\{{"kind":"VarDecl","name":"{s}","storageClass":"static",
+        \\ "type":{{"qualType":"const {s}","desugaredQualType":"const long"}},
+        \\ "inner":[{{"kind":"IntegerLiteral","value":"{d}"}}]}}
+    ;
+    const declared = [_]struct { []const u8, []const u8, u32 }{
+        .{ "NSModalResponseOK", "NSModalResponse", 1 },
+        .{ "NSAlertFirstButtonReturn", "NSModalResponse", 1000 },
+        .{ "NSModalResponseOK", "NSModalResponse", 1 }, // Again, as another dump would have it.
+        .{ "NSSomethingElse", "NSOther", 5 }, // Not in the manifest.
+    };
+    for (declared) |d| {
+        const text = try std.fmt.allocPrint(arena, format, .{ d[0], d[1], d[2] });
+        try model.global(try std.json.parseFromSliceLeaky(Value, arena, text, .{}));
+    }
+    try std.testing.expectEqual(1, model.enums.count());
+    const made = model.enums.get("NSModalResponse").?; // It was just read.
+    try std.testing.expectEqual(2, made.constants.len);
+    try std.testing.expectEqualStrings("OK", made.constants[0].name);
+    try std.testing.expectEqualStrings("AlertFirstButtonReturn", made.constants[1].name);
+    try std.testing.expectEqual(1000, made.constants[1].value);
+    // As wide as the typedef, which is what is passed.
+    try std.testing.expectEqualStrings("objc.Integer", scalar(made.underlying.?.qual).?);
+    for ([_][]const u8{ "NSModalResponse", "const NSModalResponse" }) |spelling| {
+        try std.testing.expectEqualStrings(
+            "ModalResponse",
+            (try model.spell(&class, spelling, .param)).?,
+        );
+    }
+}
+
 test "a type is spelled in Zig, nested blocks included, up to a limit" {
     var arena_state: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena_state.deinit();
@@ -2376,6 +2535,25 @@ test "a type is spelled in Zig, nested blocks included, up to a limit" {
     try model.typedefs.put(arena, "Pool", "Loop *");
     try std.testing.expectEqual(@as(?[]const u8, null), try model.spell(&class, "Loop", .param));
     try std.testing.expectEqual(@as(usize, 0), model.type_depth);
+}
+
+test "a selector becomes a method's name, in lower camel case" {
+    var arena_state: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena_state.deinit();
+    const cases = [_][2][]const u8{
+        .{ "initWithTitle:action:", "initWithTitleAction" },
+        .{ "UUID", "uuid" },
+        .{ "URLByResolvingAlias", "urlByResolvingAlias" },
+        .{ "URLs", "urls" },
+        .{ "URLsForDirectory:inDomains:", "urlsForDirectoryInDomains" },
+        .{ "CGColor", "cgColor" },
+    };
+    for (cases) |case| {
+        try std.testing.expectEqualStrings(
+            case[1],
+            try methodName(arena_state.allocator(), case[0]),
+        );
+    }
 }
 
 test "a name that is taken gets underscores, up to a limit" {

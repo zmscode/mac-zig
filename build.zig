@@ -90,6 +90,11 @@ fn readFeatures(b: *std.Build) Features {
         "screencapturekit",
         "Expose the generated ScreenCaptureKit wrappers and link ScreenCaptureKit (needs -Dobjc and -Dcorevideo)",
     ) orelse (objc and corevideo);
+    const uniformtypeidentifiers = b.option(
+        bool,
+        "uniformtypeidentifiers",
+        "Expose the generated UniformTypeIdentifiers wrappers and link it (needs -Dobjc)",
+    ) orelse objc;
     return .{
         .imageio = imageio,
         .coretext = coretext,
@@ -100,6 +105,7 @@ fn readFeatures(b: *std.Build) Features {
         .appkit = appkit,
         .metal = metal,
         .screencapturekit = screencapturekit,
+        .uniformtypeidentifiers = uniformtypeidentifiers,
     };
 }
 
@@ -111,6 +117,10 @@ fn checkFeatures(features: Features) void {
     }
     if (features.screencapturekit and !(features.objc and features.corevideo)) {
         std.debug.print("-Dscreencapturekit needs -Dobjc and -Dcorevideo: frames arrive as CoreMedia sample buffers.\n", .{});
+        std.process.exit(1);
+    }
+    if (features.uniformtypeidentifiers and !features.objc) {
+        std.debug.print("-Duniformtypeidentifiers needs -Dobjc: it is reached through the Objective-C runtime.\n", .{});
         std.process.exit(1);
     }
     if (features.metal and !features.iosurface) {
@@ -166,6 +176,7 @@ fn addOptions(b: *std.Build, features: Features) *std.Build.Step.Options {
     options.addOption(bool, "appkit", features.appkit);
     options.addOption(bool, "metal", features.metal);
     options.addOption(bool, "screencapturekit", features.screencapturekit);
+    options.addOption(bool, "uniformtypeidentifiers", features.uniformtypeidentifiers);
     return options;
 }
 
@@ -298,7 +309,7 @@ fn addGenerate(package: Package) void {
     // Each manifest, whose wrappers go in the directory of `src` that has
     // its name. The generator is built once per manifest, since the
     // manifest is compiled into it.
-    for ([_][]const u8{ "appkit", "metal", "foundation", "screencapturekit" }) |name| {
+    for ([_][]const u8{ "appkit", "metal", "foundation", "screencapturekit", "uniformtypeidentifiers" }) |name| {
         const directory = b.fmt("src/{s}", .{name});
         const generator = b.addExecutable(.{
             .name = b.fmt("objc_gen_{s}", .{name}),
@@ -539,6 +550,7 @@ const Features = struct {
     appkit: bool,
     metal: bool,
     screencapturekit: bool,
+    uniformtypeidentifiers: bool,
 };
 
 /// Everything a module needs to use the frameworks that are switched on:
@@ -575,6 +587,7 @@ fn linkFrameworks(b: *std.Build, module: *std.Build.Module, sdk: []const u8, fea
         module.linkFramework("QuartzCore", .{});
     }
     if (features.screencapturekit) module.linkFramework("ScreenCaptureKit", .{});
+    if (features.uniformtypeidentifiers) module.linkFramework("UniformTypeIdentifiers", .{});
 }
 
 fn addExample(

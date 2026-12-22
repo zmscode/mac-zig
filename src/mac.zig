@@ -126,6 +126,16 @@ else
         pub const enabled = false;
     };
 
+/// UniformTypeIdentifiers, from wrappers generated out of the SDK: what
+/// kind of thing a file or some data is. Under `-Duniformtypeidentifiers`
+/// (on by default with `-Dobjc`).
+pub const uniformtypeidentifiers = if (build_options.uniformtypeidentifiers)
+    @import("uniformtypeidentifiers/uniformtypeidentifiers.zig")
+else
+    struct {
+        pub const enabled = false;
+    };
+
 /// Grand Central Dispatch: queues, semaphores, and the main thread.
 /// Part of libSystem, so always here.
 pub const dispatch = @import("dispatch/dispatch.zig");
@@ -144,6 +154,7 @@ pub const features: Features = .{
     .appkit = build_options.appkit,
     .metal = build_options.metal,
     .screencapturekit = build_options.screencapturekit,
+    .uniformtypeidentifiers = build_options.uniformtypeidentifiers,
 };
 
 pub const Features = struct {
@@ -166,6 +177,8 @@ pub const Features = struct {
     metal: bool,
     /// `mac.screencapturekit`: screen capture.
     screencapturekit: bool,
+    /// `mac.uniformtypeidentifiers`: kinds of files and data.
+    uniformtypeidentifiers: bool,
 };
 
 test {
@@ -187,4 +200,5 @@ test {
     _ = corevideo;
     _ = coremedia;
     _ = screencapturekit;
+    _ = uniformtypeidentifiers;
 }

@@ -5,22 +5,23 @@ Zig 0.17 bindings for the macOS system frameworks. One package, one translated C
 
 Today that is:
 
-| Namespace              | Framework         | Covers                                                                                                                            |
-| ---------------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `mac.cg`               | CoreGraphics      | contexts, paths, colours and colour spaces, images, gradients, layers, PDF in and out, displays, the window list, synthetic input |
-| `mac.cg.imageio`       | ImageIO           | reading and writing image files, under `-Dimageio`                                                                                |
-| `mac.cg.text`          | CoreText          | drawing and measuring a line of text, under `-Dcoretext`                                                                          |
-| `mac.iokit`            | IOKit             | power sources: battery charge, mains or battery, time remaining, under `-Diokit`                                                  |
-| `mac.objc`             | libobjc           | the Objective-C runtime: messages, classes defined in Zig, blocks — the bridge to Foundation, AppKit, Metal, under `-Dobjc`       |
-| `mac.foundation`       | Foundation        | strings, numbers, data, URLs, typed arrays and dictionaries, errors — as Zig types, under `-Dobjc`                                |
-| `mac.appkit`           | AppKit            | windows, views, the application, events, menus, screens — generated from the SDK, under `-Dappkit`                                |
-| `mac.metal`            | Metal, QuartzCore | devices, queues, buffers, textures, shaders, pipelines, `CAMetalLayer` — generated from the SDK, under `-Dmetal`                  |
-| `mac.iosurface`        | IOSurface         | pixel buffers shared between processes, the CPU, the GPU and Core Animation, under `-Diosurface`                                  |
-| `mac.corevideo`        | CoreVideo         | video pixel buffers, Metal textures over them without a copy, the display link, under `-Dcorevideo`                               |
-| `mac.coremedia`        | CoreMedia         | the sample buffers video frames arrive in, and their timing, under `-Dcorevideo`                                                  |
-| `mac.screencapturekit` | ScreenCaptureKit  | capturing displays, windows and apps as a stream of frames or a screenshot — generated from the SDK, under `-Dscreencapturekit`   |
-| `mac.dispatch`         | libdispatch       | Grand Central Dispatch: the main queue, global and private queues, semaphores                                                     |
-| `mac.cf`               | CoreFoundation    | just enough to work the frameworks above it                                                                                       |
+| Namespace                    | Framework              | Covers                                                                                                                            |
+| ---------------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `mac.cg`                     | CoreGraphics           | contexts, paths, colours and colour spaces, images, gradients, layers, PDF in and out, displays, the window list, synthetic input |
+| `mac.cg.imageio`             | ImageIO                | reading and writing image files, under `-Dimageio`                                                                                |
+| `mac.cg.text`                | CoreText               | drawing and measuring a line of text, under `-Dcoretext`                                                                          |
+| `mac.iokit`                  | IOKit                  | power sources: battery charge, mains or battery, time remaining, under `-Diokit`                                                  |
+| `mac.objc`                   | libobjc                | the Objective-C runtime: messages, classes defined in Zig, blocks — the bridge to Foundation, AppKit, Metal, under `-Dobjc`       |
+| `mac.foundation`             | Foundation             | strings, numbers, data, URLs, typed arrays and dictionaries, errors — as Zig types, under `-Dobjc`                                |
+| `mac.appkit`                 | AppKit                 | windows, views, the application, events, menus, screens — generated from the SDK, under `-Dappkit`                                |
+| `mac.metal`                  | Metal, QuartzCore      | devices, queues, buffers, textures, shaders, pipelines, `CAMetalLayer` — generated from the SDK, under `-Dmetal`                  |
+| `mac.iosurface`              | IOSurface              | pixel buffers shared between processes, the CPU, the GPU and Core Animation, under `-Diosurface`                                  |
+| `mac.corevideo`              | CoreVideo              | video pixel buffers, Metal textures over them without a copy, the display link, under `-Dcorevideo`                               |
+| `mac.coremedia`              | CoreMedia              | the sample buffers video frames arrive in, and their timing, under `-Dcorevideo`                                                  |
+| `mac.screencapturekit`       | ScreenCaptureKit       | capturing displays, windows and apps as a stream of frames or a screenshot — generated from the SDK, under `-Dscreencapturekit`   |
+| `mac.uniformtypeidentifiers` | UniformTypeIdentifiers | kinds of files and data, by extension, identifier or MIME type — generated from the SDK, under `-Duniformtypeidentifiers`         |
+| `mac.dispatch`               | libdispatch            | Grand Central Dispatch: the main queue, global and private queues, semaphores                                                     |
+| `mac.cf`                     | CoreFoundation         | just enough to work the frameworks above it                                                                                       |
 
 Everything links what macOS already ships, so there is nothing to fetch and nothing to build.
 
@@ -697,6 +698,30 @@ dispatch.Queue.global(.utility).async(state, struct {
 that outlives the caller; `Semaphore` waits for it. The context is always a pointer — the work
 runs later, and a value on the caller's stack would be gone.
 
+### Prompts
+
+Alerts and panels come from AppKit as they are, with their answers typed:
+
+```zig
+const alert = appkit.Alert.new();
+defer alert.release();
+alert.setMessageText(.literal("Save the changes?"));
+_ = alert.addButtonWithTitle(.literal("Save"));
+_ = alert.addButtonWithTitle(.literal("Cancel"));
+
+const Handler = objc.Block(struct { editor: *Editor }, fn (appkit.ModalResponse) void);
+var handler = Handler.init(.{ .editor = editor }, struct {
+    fn ended(captures: *const Handler.Captures, response: appkit.ModalResponse) void {
+        if (response == .alert_first_button_return) captures.editor.save();
+    }
+}.ended);
+alert.beginSheetModalForWindowCompletionHandler(window, handler.ref());   // AppKit copies the block
+```
+
+An open or save panel answers `.ok` or `.cancel`, and takes the types it allows as
+`mac.uniformtypeidentifiers.Type`. `appkit.OpenSavePanelDelegate` and `appkit.MenuItemValidation`
+are protocols for an `objc.Subclass`, checked like any other.
+
 ### The generator
 
 `zig build generate` runs `tools/objc_gen` once per manifest — `tools/objc_gen/appkit.zig`,
@@ -717,6 +742,10 @@ Foundation is hand-written: it is small, used everywhere, and worth shaping — 
 iterators, `details` out-parameters. AppKit is generated: it is thousands of methods, and a
 wrapper that is a straight transcription is what is wanted. Hand-made conveniences go beside
 `generated.zig`, never in it.
+
+Some of the SDK's "enums" are a typedef of an integer and loose `static` constants, such as
+`NSModalResponse`. A manifest lists those as `integers`, and each becomes an enum of its constants.
+A class that another manifest generates is listed as `external`, with its wrapper's name.
 
 Constants and C functions come through too, from the frameworks each manifest names, in lower
 camel case under `all`: `foundation.all.runLoopCommonModes()`, `foundation.all.homeDirectory()`,
@@ -998,17 +1027,18 @@ zig build run-capture     # ScreenCaptureKit: stream the screen into Metal textu
 
 ## Build options
 
-| Option                     | Default | Effect                                                                                    |
-| -------------------------- | ------- | ----------------------------------------------------------------------------------------- |
-| `-Dimageio=false`          | on      | Drops `mac.cg.imageio`; no reading or writing of image files                              |
-| `-Dcoretext=false`         | on      | Drops `mac.cg.text`; no string drawing                                                    |
-| `-Diokit=false`            | on      | Drops `mac.iokit`; no power-source reading                                                |
-| `-Dobjc=false`             | on      | Drops `mac.objc` and `mac.foundation`, and their links                                    |
-| `-Dappkit=false`           | on      | Drops `mac.appkit` and the AppKit link; needs `-Dobjc`                                    |
-| `-Dmetal=false`            | on      | Drops `mac.metal`, `appkit.MetalView`, and the Metal and QuartzCore links; needs `-Dobjc` |
-| `-Diosurface=false`        | on      | Drops `mac.iosurface` and the IOSurface link; `-Dmetal` and `-Dcorevideo` need it         |
-| `-Dcorevideo=false`        | on      | Drops `mac.corevideo` and `mac.coremedia`, and their links; needs `-Diosurface`           |
-| `-Dscreencapturekit=false` | on      | Drops `mac.screencapturekit` and its link; needs `-Dobjc` and `-Dcorevideo`               |
+| Option                           | Default | Effect                                                                                    |
+| -------------------------------- | ------- | ----------------------------------------------------------------------------------------- |
+| `-Dimageio=false`                | on      | Drops `mac.cg.imageio`; no reading or writing of image files                              |
+| `-Dcoretext=false`               | on      | Drops `mac.cg.text`; no string drawing                                                    |
+| `-Diokit=false`                  | on      | Drops `mac.iokit`; no power-source reading                                                |
+| `-Dobjc=false`                   | on      | Drops `mac.objc` and `mac.foundation`, and their links                                    |
+| `-Dappkit=false`                 | on      | Drops `mac.appkit` and the AppKit link; needs `-Dobjc`                                    |
+| `-Dmetal=false`                  | on      | Drops `mac.metal`, `appkit.MetalView`, and the Metal and QuartzCore links; needs `-Dobjc` |
+| `-Diosurface=false`              | on      | Drops `mac.iosurface` and the IOSurface link; `-Dmetal` and `-Dcorevideo` need it         |
+| `-Dcorevideo=false`              | on      | Drops `mac.corevideo` and `mac.coremedia`, and their links; needs `-Diosurface`           |
+| `-Dscreencapturekit=false`       | on      | Drops `mac.screencapturekit` and its link; needs `-Dobjc` and `-Dcorevideo`               |
+| `-Duniformtypeidentifiers=false` | on      | Drops `mac.uniformtypeidentifiers` and its link; needs `-Dobjc`                           |
 
 Every namespace still exists when switched off, holding only `enabled = false`, so a
 dependent can check `mac.features.imageio` rather than failing to compile.
@@ -1027,69 +1057,72 @@ dependent can check `mac.features.imageio` rather than failing to compile.
 
 ## Layout
 
-| Path                                  | What is in it                                                         |
-| ------------------------------------- | --------------------------------------------------------------------- |
-| `src/mac.zig`                         | Umbrella root: the framework namespaces and feature flags             |
-| `src/errors.zig`                      | The `Error` set, shared by every framework                            |
-| `src/cast.zig`                        | The pointer casts at the boundary with C, in one place                |
-| `src/compile_test.zig`                | Makes the compiler check every wrapper, called or not                 |
-| `src/cf.zig`                          | Just enough CoreFoundation to work the rest                           |
-| `src/cg/cg.zig`                       | CoreGraphics namespace root and re-exports                            |
-| `src/cg/geometry.zig`                 | `Point`, `Size`, `Rect`, `AffineTransform`                            |
-| `src/cg/color.zig`                    | `ColorSpace`, `Color`, `Rgba`                                         |
-| `src/cg/image.zig`                    | `Image`, `BitmapInfo`, `DataProvider`                                 |
-| `src/cg/path.zig`                     | `Path`, `MutablePath`, `Element`                                      |
-| `src/cg/context.zig`                  | `Context`, `Gradient`, `Layer` — the drawing surface                  |
-| `src/cg/pdf.zig`                      | Reading PDFs                                                          |
-| `src/cg/display.zig`                  | Displays and display modes                                            |
-| `src/cg/window.zig`                   | The window list                                                       |
-| `src/cg/event.zig`                    | Synthetic input and event taps                                        |
-| `src/cg/imageio.zig`                  | Image files, under `-Dimageio`                                        |
-| `src/cg/text.zig`                     | The CoreText bridge, under `-Dcoretext`                               |
-| `src/iokit/iokit.zig`                 | IOKit namespace root                                                  |
-| `src/iokit/power.zig`                 | Power sources, under `-Diokit`                                        |
-| `src/objc/objc.zig`                   | Objective-C runtime namespace root, `Range`, `Integer`                |
-| `src/objc/object.zig`                 | `Object`: messages, properties, ivars, bridging to `cf`               |
-| `src/objc/class.zig`                  | `Class`, and defining classes from Zig                                |
-| `src/objc/message.zig`                | The `objc_msgSend` call, typed at compile time                        |
-| `src/objc/block.zig`                  | `Block` and `BlockRef`, laid out by the Block ABI                     |
-| `src/objc/abi.zig`                    | Zig types to C types and back; method trampolines                     |
-| `src/objc/encoding.zig`               | Type encodings, computed from Zig types                               |
-| `src/objc/sel.zig`                    | `Sel`, cached per call site                                           |
-| `src/objc/protocol.zig`               | `Protocol`                                                            |
-| `src/objc/autorelease.zig`            | `AutoreleasePool`                                                     |
-| `src/objc/subclass.zig`               | `Subclass`: a class defined as a Zig struct                           |
-| `src/objc/exception.zig`              | `Exception`, `tryCall`, and `tryMsgSend` underneath                   |
-| `src/objc/completion.zig`             | `Completion`: a completion handler to wait on with `std.Io`           |
-| `src/foundation/generated.zig`        | Foundation's full method lists, long tail and constants — do not edit |
-| `src/foundation/`                     | `String`, `Number`, `Data`, `Url`, collections, errors                |
-| `src/appkit/appkit.zig`               | AppKit namespace root                                                 |
-| `src/appkit/generated.zig`            | The generated wrappers — do not edit                                  |
-| `src/appkit/app.zig`                  | `run`, the delegate and menu bar, `currentContext`                    |
-| `src/appkit/event.zig`                | Mouse and keyboard events made by hand, for tests                     |
-| `src/dispatch/dispatch.zig`           | Grand Central Dispatch                                                |
-| `tools/objc_gen/main.zig`             | The generator behind `zig build generate`                             |
-| `tools/objc_gen/templates.zig`        | The fixed text of a generated file                                    |
-| `tools/objc_gen/appkit.zig`           | What the generator wraps from AppKit                                  |
-| `tools/objc_gen/metal.zig`            | What the generator wraps from Metal and QuartzCore                    |
-| `tools/objc_gen/foundation.zig`       | What the generator wraps from Foundation                              |
-| `src/metal/metal.zig`                 | Metal namespace root, and the calls that are not methods              |
-| `src/iosurface/iosurface.zig`         | `Surface` and `Locked`: shared pixel buffers                          |
-| `src/metal/generated.zig`             | The generated Metal wrappers — do not edit                            |
-| `src/appkit/metal_view.zig`           | `MetalView`: a Metal layer and a display-link render loop             |
-| `src/corevideo/`                      | `PixelBuffer`, `MetalTextureCache`, `DisplayLink`                     |
-| `src/coremedia/coremedia.zig`         | `SampleBuffer` and `Time`                                             |
-| `src/screencapturekit/`               | Content, screenshots and `Stream`; `generated.zig` — do not edit      |
-| `tools/objc_gen/screencapturekit.zig` | What the generator wraps from ScreenCaptureKit                        |
-| `vendor/mac_objc_exception.m`         | The `@try` that `tryMsgSend` runs under                               |
-| `vendor/mac_translate.h`              | The umbrella header, and the header workarounds                       |
-| `docs/exceptions.md`                  | Where the code breaks guardian's rules, and why                       |
+| Path                                        | What is in it                                                         |
+| ------------------------------------------- | --------------------------------------------------------------------- |
+| `src/mac.zig`                               | Umbrella root: the framework namespaces and feature flags             |
+| `src/errors.zig`                            | The `Error` set, shared by every framework                            |
+| `src/cast.zig`                              | The pointer casts at the boundary with C, in one place                |
+| `src/compile_test.zig`                      | Makes the compiler check every wrapper, called or not                 |
+| `src/cf.zig`                                | Just enough CoreFoundation to work the rest                           |
+| `src/cg/cg.zig`                             | CoreGraphics namespace root and re-exports                            |
+| `src/cg/geometry.zig`                       | `Point`, `Size`, `Rect`, `AffineTransform`                            |
+| `src/cg/color.zig`                          | `ColorSpace`, `Color`, `Rgba`                                         |
+| `src/cg/image.zig`                          | `Image`, `BitmapInfo`, `DataProvider`                                 |
+| `src/cg/path.zig`                           | `Path`, `MutablePath`, `Element`                                      |
+| `src/cg/context.zig`                        | `Context`, `Gradient`, `Layer` — the drawing surface                  |
+| `src/cg/pdf.zig`                            | Reading PDFs                                                          |
+| `src/cg/display.zig`                        | Displays and display modes                                            |
+| `src/cg/window.zig`                         | The window list                                                       |
+| `src/cg/event.zig`                          | Synthetic input and event taps                                        |
+| `src/cg/imageio.zig`                        | Image files, under `-Dimageio`                                        |
+| `src/cg/text.zig`                           | The CoreText bridge, under `-Dcoretext`                               |
+| `src/iokit/iokit.zig`                       | IOKit namespace root                                                  |
+| `src/iokit/power.zig`                       | Power sources, under `-Diokit`                                        |
+| `src/objc/objc.zig`                         | Objective-C runtime namespace root, `Range`, `Integer`                |
+| `src/objc/object.zig`                       | `Object`: messages, properties, ivars, bridging to `cf`               |
+| `src/objc/class.zig`                        | `Class`, and defining classes from Zig                                |
+| `src/objc/message.zig`                      | The `objc_msgSend` call, typed at compile time                        |
+| `src/objc/block.zig`                        | `Block` and `BlockRef`, laid out by the Block ABI                     |
+| `src/objc/abi.zig`                          | Zig types to C types and back; method trampolines                     |
+| `src/objc/encoding.zig`                     | Type encodings, computed from Zig types                               |
+| `src/objc/sel.zig`                          | `Sel`, cached per call site                                           |
+| `src/objc/protocol.zig`                     | `Protocol`                                                            |
+| `src/objc/autorelease.zig`                  | `AutoreleasePool`                                                     |
+| `src/objc/subclass.zig`                     | `Subclass`: a class defined as a Zig struct                           |
+| `src/objc/exception.zig`                    | `Exception`, `tryCall`, and `tryMsgSend` underneath                   |
+| `src/objc/completion.zig`                   | `Completion`: a completion handler to wait on with `std.Io`           |
+| `src/foundation/generated.zig`              | Foundation's full method lists, long tail and constants — do not edit |
+| `src/foundation/`                           | `String`, `Number`, `Data`, `Url`, collections, errors                |
+| `src/appkit/appkit.zig`                     | AppKit namespace root                                                 |
+| `src/appkit/generated.zig`                  | The generated wrappers — do not edit                                  |
+| `src/appkit/app.zig`                        | `run`, the delegate and menu bar, `currentContext`                    |
+| `src/appkit/event.zig`                      | Mouse and keyboard events made by hand, for tests                     |
+| `src/dispatch/dispatch.zig`                 | Grand Central Dispatch                                                |
+| `tools/objc_gen/main.zig`                   | The generator behind `zig build generate`                             |
+| `tools/objc_gen/templates.zig`              | The fixed text of a generated file                                    |
+| `tools/objc_gen/appkit.zig`                 | What the generator wraps from AppKit                                  |
+| `tools/objc_gen/metal.zig`                  | What the generator wraps from Metal and QuartzCore                    |
+| `tools/objc_gen/foundation.zig`             | What the generator wraps from Foundation                              |
+| `src/metal/metal.zig`                       | Metal namespace root, and the calls that are not methods              |
+| `src/iosurface/iosurface.zig`               | `Surface` and `Locked`: shared pixel buffers                          |
+| `src/metal/generated.zig`                   | The generated Metal wrappers — do not edit                            |
+| `src/appkit/metal_view.zig`                 | `MetalView`: a Metal layer and a display-link render loop             |
+| `src/corevideo/`                            | `PixelBuffer`, `MetalTextureCache`, `DisplayLink`                     |
+| `src/coremedia/coremedia.zig`               | `SampleBuffer` and `Time`                                             |
+| `src/screencapturekit/`                     | Content, screenshots and `Stream`; `generated.zig` — do not edit      |
+| `src/uniformtypeidentifiers/`               | `UTType` and its constants; `generated.zig` — do not edit             |
+| `tools/objc_gen/screencapturekit.zig`       | What the generator wraps from ScreenCaptureKit                        |
+| `tools/objc_gen/uniformtypeidentifiers.zig` | What the generator wraps from UniformTypeIdentifiers                  |
+| `vendor/mac_objc_exception.m`               | The `@try` that `tryMsgSend` runs under                               |
+| `vendor/mac_translate.h`                    | The umbrella header, and the header workarounds                       |
+| `docs/exceptions.md`                        | Where the code breaks guardian's rules, and why                       |
 
 ## Where the frameworks come from
 
 They are already on the machine. The package links `CoreGraphics`, `CoreFoundation`, and
 optionally `ImageIO`, `CoreText`, `IOKit`, `IOSurface`, `CoreVideo`, `CoreMedia`, `libobjc`,
-`Foundation`, `AppKit`, `Metal`, `QuartzCore` and `ScreenCaptureKit`, from the macOS SDK that `xcode-select` points at. One small Objective-C file is compiled, for `@try`.
+`Foundation`, `AppKit`, `Metal`, `QuartzCore`, `ScreenCaptureKit` and `UniformTypeIdentifiers`,
+from the macOS SDK that `xcode-select` points at. One small Objective-C file is compiled, for `@try`.
 
 The one piece worth knowing about is `vendor/mac_translate.h`. Several of Apple's spellings do
 not survive Zig 0.17's C translator, and all are handled there rather than in

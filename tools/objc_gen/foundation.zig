@@ -140,3 +140,13 @@ pub const structs = [_][]const u8{
     "NSOperatingSystemVersion",
     "NSEdgeInsets",
 };
+
+/// Typedefs of integers whose values are `static` constants, not an enum, such as
+/// `NSModalResponse`. Each is generated as an enum of those constants.
+pub const integers = [_][]const u8{};
+
+/// Classes that another manifest generates, and how to spell their wrappers in this one's file.
+pub const external = [_][2][]const u8{};
+
+/// Categories of listed classes whose own names no prefix covers, which clang has to be asked for.
+pub const categories = [_][]const u8{};

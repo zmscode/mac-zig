@@ -7,19 +7,20 @@ description: Integrate, configure, test, and debug the mac-zig Zig 0.17 bindings
 
 One package, a namespace per framework:
 
-| Namespace        | Framework                                                      |
-| ---------------- | -------------------------------------------------------------- |
-| `mac.cg`         | CoreGraphics                                                   |
-| `mac.cg.imageio` | ImageIO, under `-Dimageio`                                     |
-| `mac.cg.text`    | CoreText, under `-Dcoretext`                                   |
-| `mac.iokit`      | IOKit power sources, under `-Diokit`                           |
-| `mac.objc`       | the Objective-C runtime, under `-Dobjc`                        |
-| `mac.foundation` | Foundation, hand-wrapped, under `-Dobjc`                       |
-| `mac.appkit`     | AppKit, generated from the SDK, under `-Dappkit`               |
-| `mac.metal`      | Metal and QuartzCore's Metal layer, generated, under `-Dmetal` |
-| `mac.iosurface`  | IOSurface, shared pixel buffers, under `-Diosurface`           |
-| `mac.dispatch`   | Grand Central Dispatch                                         |
-| `mac.cf`         | CoreFoundation                                                 |
+| Namespace                    | Framework                                                            |
+| ---------------------------- | -------------------------------------------------------------------- |
+| `mac.cg`                     | CoreGraphics                                                         |
+| `mac.cg.imageio`             | ImageIO, under `-Dimageio`                                           |
+| `mac.cg.text`                | CoreText, under `-Dcoretext`                                         |
+| `mac.iokit`                  | IOKit power sources, under `-Diokit`                                 |
+| `mac.objc`                   | the Objective-C runtime, under `-Dobjc`                              |
+| `mac.foundation`             | Foundation, hand-wrapped, under `-Dobjc`                             |
+| `mac.appkit`                 | AppKit, generated from the SDK, under `-Dappkit`                     |
+| `mac.metal`                  | Metal and QuartzCore's Metal layer, generated, under `-Dmetal`       |
+| `mac.uniformtypeidentifiers` | kinds of files and data (`UTType`), under `-Duniformtypeidentifiers` |
+| `mac.iosurface`              | IOSurface, shared pixel buffers, under `-Diosurface`                 |
+| `mac.dispatch`               | Grand Central Dispatch                                               |
+| `mac.cf`                     | CoreFoundation                                                       |
 
 Use the idiomatic namespaces by default. Reach for `mac.raw` only when a wrapper does not
 cover a call.
@@ -466,7 +467,9 @@ window.into(appkit.Responder)                    // superclass methods; checked 
   protocol to
   `tools/objc_gen/appkit.zig` (or `metal.zig`) and run `zig build generate` (about 10 s). Methods
   the generator cannot type are listed in a `// Not generated:` comment at the end of each
-  struct — the usual fix is listing the enum or struct they use.
+  struct — the usual fix is listing the enum or struct they use. A typedef of an integer with
+  `static` constants (`NSModalResponse`) goes in `integers`, a class from another manifest in
+  `external`, and a category whose name lacks the framework's prefix in `categories`.
 - C arrays of objects are `[*]const T`, or `[*]const objc.Nullable(T)` when elements may be
   nil: `encoder.setFragmentTexturesWithRange(&.{ .of(tex), .none }, range)`. `const T *` inputs
   are `[*]const T`. C function pointers are `*const fn (...) callconv(.c) R`.
@@ -597,6 +600,15 @@ appkit.app.run(.{}, &app, App);                      // menu bar, delegate, even
 - Drops: add `.protocols = .{appkit.DraggingDestination}`, call `view.registerForDraggedTypes(types)`,
   and answer `draggingEntered:` with an `appkit.all.DragOperation`. Its argument is an
   `appkit.DraggingInfo`, with `draggingLocation`, `draggingPasteboard` and `draggingSource`.
+- Prompts: `appkit.Alert`, `OpenPanel.openPanel()`, `SavePanel.savePanel()`. Show one as a sheet with
+  `beginSheetModalForWindowCompletionHandler(window, block.ref())`, or `beginWithCompletionHandler`
+  for a panel with no window. The answer is an `appkit.ModalResponse`: `.ok` or `.cancel` for a panel,
+  `.alert_first_button_return` and on for an alert. `setAllowedContentTypes` takes
+  `mac.uniformtypeidentifiers.Type`s, and `panel.urls()` is what was chosen.
+- Menus: a target with `.protocols = .{appkit.MenuItemValidation}` answers `validateMenuItem:`, and
+  `item.setState(.on)` ticks it.
+- Several things on a pasteboard: `appkit.PasteboardItem`s with `pasteboard.writeObjects`, read with
+  `pasteboardItems()`. `PasteboardItemDataProvider` makes the data only when it is asked for.
 - Override `acceptsFirstResponder` for keys, `acceptsFirstMouse:` to get the activating click.
 - Quit programmatically with `appkit.app.requestQuit()` (asks `shouldQuit`) or `stop()`.
 - Off the main thread: `dispatch.Queue.global(.utility).async(ptr, f)`, back with
@@ -611,17 +623,18 @@ appkit.app.run(.{}, &app, App);                      // menu bar, delegate, even
 
 ## Build options
 
-| Option                     | Default | Effect                                                      |
-| -------------------------- | ------- | ----------------------------------------------------------- |
-| `-Dimageio=false`          | on      | Drops `mac.cg.imageio`                                      |
-| `-Dcoretext=false`         | on      | Drops `mac.cg.text`                                         |
-| `-Diokit=false`            | on      | Drops `mac.iokit`                                           |
-| `-Dobjc=false`             | on      | Drops `mac.objc`, `mac.foundation` and their links          |
-| `-Dappkit=false`           | on      | Drops `mac.appkit` and AppKit; needs `-Dobjc`               |
-| `-Dmetal=false`            | on      | Drops `mac.metal`, `appkit.MetalView`; needs `-Dobjc`       |
-| `-Diosurface=false`        | on      | Drops `mac.iosurface`; `-Dmetal`, `-Dcorevideo` need it     |
-| `-Dcorevideo=false`        | on      | Drops `mac.corevideo`, `mac.coremedia`                      |
-| `-Dscreencapturekit=false` | on      | Drops `mac.screencapturekit`; needs `-Dobjc`, `-Dcorevideo` |
+| Option                           | Default | Effect                                                      |
+| -------------------------------- | ------- | ----------------------------------------------------------- |
+| `-Dimageio=false`                | on      | Drops `mac.cg.imageio`                                      |
+| `-Dcoretext=false`               | on      | Drops `mac.cg.text`                                         |
+| `-Diokit=false`                  | on      | Drops `mac.iokit`                                           |
+| `-Dobjc=false`                   | on      | Drops `mac.objc`, `mac.foundation` and their links          |
+| `-Dappkit=false`                 | on      | Drops `mac.appkit` and AppKit; needs `-Dobjc`               |
+| `-Dmetal=false`                  | on      | Drops `mac.metal`, `appkit.MetalView`; needs `-Dobjc`       |
+| `-Diosurface=false`              | on      | Drops `mac.iosurface`; `-Dmetal`, `-Dcorevideo` need it     |
+| `-Dcorevideo=false`              | on      | Drops `mac.corevideo`, `mac.coremedia`                      |
+| `-Dscreencapturekit=false`       | on      | Drops `mac.screencapturekit`; needs `-Dobjc`, `-Dcorevideo` |
+| `-Duniformtypeidentifiers=false` | on      | Drops `mac.uniformtypeidentifiers`; needs `-Dobjc`          |
 
 Every namespace exists either way, holding `enabled = false` when off. Check
 `mac.features.imageio` / `mac.features.coretext` / `mac.features.objc` rather than assuming.
@@ -637,6 +650,7 @@ zig build test -Dcoretext=false
 zig build test -Dobjc=false
 zig build test -Dappkit=false
 zig build test -Dmetal=false
+zig build test -Duniformtypeidentifiers=false
 zig build test -Dtarget=x86_64-macos   # BOOL, _stret and _fpret differ on Intel; runs under Rosetta
 zig build                           # every example still builds
 zig build bindings                  # inspect the translated C API

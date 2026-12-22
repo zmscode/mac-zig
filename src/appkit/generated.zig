@@ -27,6 +27,8 @@ const cg = @import("../cg/cg.zig");
 const io_surface = @import("../iosurface/iosurface.zig");
 const core_video = @import("../corevideo/corevideo.zig");
 const core_media = @import("../coremedia/coremedia.zig");
+// The generated file, not the namespace, which the build can leave out.
+const uniform_types = @import("../uniformtypeidentifiers/generated.zig");
 
 /// Whether `Descendant` is `Ancestor`, or inherits from it.
 fn inherits(comptime Descendant: type, comptime Ancestor: type) bool {
@@ -978,11 +980,175 @@ pub const ApplicationPrintReply = enum(objc.UInteger) {
     _,
 };
 
+/// `NSAlertStyle`.
+pub const AlertStyle = enum(objc.UInteger) {
+    warning = 0,
+    informational = 1,
+    critical = 2,
+    _,
+};
+
+/// `NSControlSize`.
+pub const ControlSize = enum(objc.UInteger) {
+    regular = 0,
+    small = 1,
+    mini = 2,
+    large = 3,
+    extra_large = 4,
+    _,
+};
+
+/// `NSControlBorderShape`.
+pub const ControlBorderShape = enum(objc.Integer) {
+    automatic = 0,
+    capsule = 1,
+    rounded_rectangle = 2,
+    circle = 3,
+    _,
+};
+
+/// `NSControlEvents`.
+pub const ControlEvents = packed struct(u64) {
+    tracking_began: bool = false,
+    tracking_repeated: bool = false,
+    tracking_inside: bool = false,
+    tracking_outside: bool = false,
+    tracking_entered: bool = false,
+    tracking_exited: bool = false,
+    tracking_ended_inside: bool = false,
+    tracking_ended_outside: bool = false,
+    tracking_cancelled: bool = false,
+    _9: u3 = 0,
+    value_changed: bool = false,
+    primary_action_triggered: bool = false,
+    menu_action_triggered: bool = false,
+    _15: u49 = 0,
+    pub const all_tracking_events: ControlEvents = @fromBackingInt(0xfff);
+    pub const application_reserved: ControlEvents = @fromBackingInt(0xf000000);
+    pub const system_reserved: ControlEvents = @fromBackingInt(0xf0000000);
+    pub const all_events: ControlEvents = @fromBackingInt(0xffffffff);
+};
+
+/// `NSButtonType`.
+pub const ButtonType = enum(objc.UInteger) {
+    momentary_light = 0,
+    push_on_push_off = 1,
+    toggle = 2,
+    @"switch" = 3,
+    radio = 4,
+    momentary_change = 5,
+    on_off = 6,
+    momentary_push_in = 7,
+    accelerator = 8,
+    multi_level_accelerator = 9,
+    _,
+};
+
+/// `NSBezelStyle`.
+pub const BezelStyle = enum(objc.UInteger) {
+    automatic = 0,
+    push = 1,
+    flexible_push = 2,
+    disclosure = 5,
+    circular = 7,
+    help_button = 9,
+    small_square = 10,
+    toolbar = 11,
+    accessory_bar_action = 12,
+    accessory_bar = 13,
+    push_disclosure = 14,
+    badge = 15,
+    glass = 16,
+    shadowless_square = 6,
+    textured_square = 8,
+    _,
+    pub const rounded: BezelStyle = .push;
+    pub const regular_square: BezelStyle = .flexible_push;
+    pub const textured_rounded: BezelStyle = .toolbar;
+    pub const round_rect: BezelStyle = .accessory_bar_action;
+    pub const recessed: BezelStyle = .accessory_bar;
+    pub const rounded_disclosure: BezelStyle = .push_disclosure;
+    pub const @"inline": BezelStyle = .badge;
+};
+
+/// `NSTintProminence`.
+pub const TintProminence = enum(objc.Integer) {
+    automatic = 0,
+    none = 1,
+    primary = 2,
+    secondary = 3,
+    _,
+};
+
+/// `NSCellImagePosition`.
+pub const CellImagePosition = enum(objc.UInteger) {
+    no_image = 0,
+    image_only = 1,
+    image_left = 2,
+    image_right = 3,
+    image_below = 4,
+    image_above = 5,
+    image_overlaps = 6,
+    image_leading = 7,
+    image_trailing = 8,
+    _,
+};
+
+/// `NSLineBreakMode`.
+pub const LineBreakMode = enum(objc.UInteger) {
+    word_wrapping = 0,
+    char_wrapping = 1,
+    clipping = 2,
+    truncating_head = 3,
+    truncating_tail = 4,
+    truncating_middle = 5,
+    _,
+};
+
+/// `NSTextAlignment`.
+pub const TextAlignment = enum(objc.Integer) {
+    left = 0,
+    center = 1,
+    right = 2,
+    justified = 3,
+    natural = 4,
+    _,
+};
+
+/// `NSWritingDirection`.
+pub const WritingDirection = enum(objc.Integer) {
+    natural = -1,
+    left_to_right = 0,
+    right_to_left = 1,
+    _,
+};
+
 /// `NSComparisonResult`.
 pub const ComparisonResult = enum(objc.Integer) {
     ascending = -1,
     same = 0,
     descending = 1,
+    _,
+};
+
+/// `NSModalResponse`.
+pub const ModalResponse = enum(objc.Integer) {
+    stop = -1000,
+    abort = -1001,
+    @"continue" = -1002,
+    alert_first_button_return = 1000,
+    alert_second_button_return = 1001,
+    alert_third_button_return = 1002,
+    ok = 1,
+    cancel = 0,
+    _,
+};
+
+/// `NSControlStateValue`.
+pub const ControlStateValue = enum(objc.Integer) {
+    mixed = -1,
+    off = 0,
+    on = 1,
     _,
 };
 
@@ -1706,8 +1872,8 @@ pub const Application = extern struct {
     }
 
     /// `-[NSApplication runModalForWindow:]`
-    pub fn runModalForWindow(self: Self, window: Window) objc.Integer {
-        return self.object.msgSend(objc.Integer, "runModalForWindow:", .{window});
+    pub fn runModalForWindow(self: Self, window: Window) ModalResponse {
+        return self.object.msgSend(ModalResponse, "runModalForWindow:", .{window});
     }
 
     /// `-[NSApplication stop:]`
@@ -1721,7 +1887,7 @@ pub const Application = extern struct {
     }
 
     /// `-[NSApplication stopModalWithCode:]`
-    pub fn stopModalWithCode(self: Self, return_code: objc.Integer) void {
+    pub fn stopModalWithCode(self: Self, return_code: ModalResponse) void {
         return self.object.msgSend(void, "stopModalWithCode:", .{return_code});
     }
 
@@ -1736,8 +1902,8 @@ pub const Application = extern struct {
     }
 
     /// `-[NSApplication runModalSession:]`
-    pub fn runModalSession(self: Self, session: ?*anyopaque) objc.Integer {
-        return self.object.msgSend(objc.Integer, "runModalSession:", .{session});
+    pub fn runModalSession(self: Self, session: ?*anyopaque) ModalResponse {
+        return self.object.msgSend(ModalResponse, "runModalSession:", .{session});
     }
 
     /// `-[NSApplication endModalSession:]`
@@ -2829,13 +2995,13 @@ pub const Application = extern struct {
         pub const @"-unhideAllApplications:" = fn (?objc.Object) void;
         pub const @"-finishLaunching" = fn () void;
         pub const @"-run" = fn () void;
-        pub const @"-runModalForWindow:" = fn (Window) objc.Integer;
+        pub const @"-runModalForWindow:" = fn (Window) ModalResponse;
         pub const @"-stop:" = fn (?objc.Object) void;
         pub const @"-stopModal" = fn () void;
-        pub const @"-stopModalWithCode:" = fn (objc.Integer) void;
+        pub const @"-stopModalWithCode:" = fn (ModalResponse) void;
         pub const @"-abortModal" = fn () void;
         pub const @"-beginModalSessionForWindow:" = fn (Window) ?*anyopaque;
-        pub const @"-runModalSession:" = fn (?*anyopaque) objc.Integer;
+        pub const @"-runModalSession:" = fn (?*anyopaque) ModalResponse;
         pub const @"-endModalSession:" = fn (?*anyopaque) void;
         pub const @"-terminate:" = fn (?objc.Object) void;
         pub const @"-requestUserAttention:" = fn (RequestUserAttentionType) objc.Integer;
@@ -3711,7 +3877,7 @@ pub const Window = extern struct {
     pub fn beginSheetCompletionHandler(
         self: Self,
         sheet_window: Window,
-        handler: ?objc.BlockRef(fn (objc.Integer) void),
+        handler: ?objc.BlockRef(fn (ModalResponse) void),
     ) void {
         return self.object.msgSend(
             void,
@@ -3724,7 +3890,7 @@ pub const Window = extern struct {
     pub fn beginCriticalSheetCompletionHandler(
         self: Self,
         sheet_window: Window,
-        handler: ?objc.BlockRef(fn (objc.Integer) void),
+        handler: ?objc.BlockRef(fn (ModalResponse) void),
     ) void {
         return self.object.msgSend(
             void,
@@ -3739,25 +3905,18 @@ pub const Window = extern struct {
     }
 
     /// `-[NSWindow endSheet:returnCode:]`
-    pub fn endSheetReturnCode(self: Self, sheet_window: Window, return_code: objc.Integer) void {
+    pub fn endSheetReturnCode(self: Self, sheet_window: Window, return_code: ModalResponse) void {
         return self.object.msgSend(void, "endSheet:returnCode:", .{ sheet_window, return_code });
     }
 
     /// `+[NSWindow standardWindowButton:forStyleMask:]`
-    pub fn standardWindowButtonForStyleMask(
-        b: WindowButton,
-        style_mask: WindowStyleMask,
-    ) ?objc.Object {
-        return class().msgSend(
-            ?objc.Object,
-            "standardWindowButton:forStyleMask:",
-            .{ b, style_mask },
-        );
+    pub fn standardWindowButtonForStyleMask(b: WindowButton, style_mask: WindowStyleMask) ?Button {
+        return class().msgSend(?Button, "standardWindowButton:forStyleMask:", .{ b, style_mask });
     }
 
     /// `-[NSWindow standardWindowButton:]`
-    pub fn standardWindowButton(self: Self, b: WindowButton) ?objc.Object {
-        return self.object.msgSend(?objc.Object, "standardWindowButton:", .{b});
+    pub fn standardWindowButton(self: Self, b: WindowButton) ?Button {
+        return self.object.msgSend(?Button, "standardWindowButton:", .{b});
     }
 
     /// `-[NSWindow addChildWindow:ordered:]`
@@ -5899,19 +6058,19 @@ pub const Window = extern struct {
         pub const @"+removeFrameUsingName:" = fn (foundation.String) void;
         pub const @"-beginSheet:completionHandler:" = fn (
             Window,
-            ?objc.BlockRef(fn (objc.Integer) void),
+            ?objc.BlockRef(fn (ModalResponse) void),
         ) void;
         pub const @"-beginCriticalSheet:completionHandler:" = fn (
             Window,
-            ?objc.BlockRef(fn (objc.Integer) void),
+            ?objc.BlockRef(fn (ModalResponse) void),
         ) void;
         pub const @"-endSheet:" = fn (Window) void;
-        pub const @"-endSheet:returnCode:" = fn (Window, objc.Integer) void;
+        pub const @"-endSheet:returnCode:" = fn (Window, ModalResponse) void;
         pub const @"+standardWindowButton:forStyleMask:" = fn (
             WindowButton,
             WindowStyleMask,
-        ) ?objc.Object;
-        pub const @"-standardWindowButton:" = fn (WindowButton) ?objc.Object;
+        ) ?Button;
+        pub const @"-standardWindowButton:" = fn (WindowButton) ?Button;
         pub const @"-addChildWindow:ordered:" = fn (Window, WindowOrderingMode) void;
         pub const @"-removeChildWindow:" = fn (Window) void;
         pub const @"-canRepresentDisplayGamut:" = fn (DisplayGamut) bool;
@@ -12516,12 +12675,12 @@ pub const MenuItem = extern struct {
     }
 
     /// `-[NSMenuItem state]`
-    pub fn state(self: Self) objc.Integer {
-        return self.object.msgSend(objc.Integer, "state", .{});
+    pub fn state(self: Self) ControlStateValue {
+        return self.object.msgSend(ControlStateValue, "state", .{});
     }
 
     /// `-[NSMenuItem setState:]`
-    pub fn setState(self: Self, state_: objc.Integer) void {
+    pub fn setState(self: Self, state_: ControlStateValue) void {
         return self.object.msgSend(void, "setState:", .{state_});
     }
 
@@ -12747,8 +12906,8 @@ pub const MenuItem = extern struct {
         pub const @"-setImage:" = fn (?Image) void;
         pub const @"-preferredImageVisibility" = fn () MenuItemImageVisibility;
         pub const @"-setPreferredImageVisibility:" = fn (MenuItemImageVisibility) void;
-        pub const @"-state" = fn () objc.Integer;
-        pub const @"-setState:" = fn (objc.Integer) void;
+        pub const @"-state" = fn () ControlStateValue;
+        pub const @"-setState:" = fn (ControlStateValue) void;
         pub const @"-onStateImage" = fn () Image;
         pub const @"-setOnStateImage:" = fn (?Image) void;
         pub const @"-offStateImage" = fn () ?Image;
@@ -20846,7 +21005,7 @@ pub const Pasteboard = extern struct {
     }
 
     /// `-[NSPasteboard indexOfPasteboardItem:]`
-    pub fn indexOfPasteboardItem(self: Self, pasteboard_item: objc.Object) objc.UInteger {
+    pub fn indexOfPasteboardItem(self: Self, pasteboard_item: PasteboardItem) objc.UInteger {
         return self.object.msgSend(objc.UInteger, "indexOfPasteboardItem:", .{pasteboard_item});
     }
 
@@ -21001,8 +21160,8 @@ pub const Pasteboard = extern struct {
     }
 
     /// `-[NSPasteboard pasteboardItems]`
-    pub fn pasteboardItems(self: Self) ?foundation.Array(objc.Object) {
-        return self.object.msgSend(?foundation.Array(objc.Object), "pasteboardItems", .{});
+    pub fn pasteboardItems(self: Self) ?foundation.Array(PasteboardItem) {
+        return self.object.msgSend(?foundation.Array(PasteboardItem), "pasteboardItems", .{});
     }
 
     /// `-[NSPasteboard types]`
@@ -21052,7 +21211,7 @@ pub const Pasteboard = extern struct {
             foundation.Array(objc.Object),
             ?foundation.Dictionary(objc.Object, objc.Object),
         ) ?foundation.Array(objc.Object);
-        pub const @"-indexOfPasteboardItem:" = fn (objc.Object) objc.UInteger;
+        pub const @"-indexOfPasteboardItem:" = fn (PasteboardItem) objc.UInteger;
         pub const @"-canReadItemWithDataConformingToTypes:" = fn (
             foundation.Array(foundation.String),
         ) bool;
@@ -21099,7 +21258,7 @@ pub const Pasteboard = extern struct {
         pub const @"-name" = fn () foundation.String;
         pub const @"-changeCount" = fn () objc.Integer;
         pub const @"-accessBehavior" = fn () PasteboardAccessBehavior;
-        pub const @"-pasteboardItems" = fn () ?foundation.Array(objc.Object);
+        pub const @"-pasteboardItems" = fn () ?foundation.Array(PasteboardItem);
         pub const @"-types" = fn () ?foundation.Array(objc.Object);
         pub const @"-writeFileContents:" = fn (foundation.String) bool;
         pub const @"-readFileContentsType:toFile:" = fn (
@@ -21313,6 +21472,15983 @@ pub const TextInputContext = extern struct {
         pub const @"-keyboardInputSources" = fn () ?foundation.Array(objc.Object);
         pub const @"-selectedKeyboardInputSource" = fn () ?foundation.String;
         pub const @"-setSelectedKeyboardInputSource:" = fn (?foundation.String) void;
+    };
+};
+
+/// `NSControl`, a subclass of `NSView`.
+pub const Control = extern struct {
+    object: objc.Object,
+
+    const Self = @This();
+    pub const Super = View;
+    pub const class_name = "NSControl";
+
+    pub fn class() objc.Class {
+        return lookUp(class_name);
+    }
+
+    /// Whether the running macOS has this class. Without it, `class`
+    /// panics, and so does everything that makes an instance.
+    pub fn classExists() bool {
+        return objc.getClass(class_name) != null;
+    }
+
+    /// An uninitialised instance, for an `init...` method. Yours.
+    pub fn alloc() Self {
+        return class().msgSend(Self, "alloc", .{});
+    }
+
+    /// `[[NSControl alloc] init]`. Yours.
+    pub fn new() Self {
+        return class().msgSend(Self, "new", .{});
+    }
+
+    /// An object that came from elsewhere, taken to be a
+    /// `NSControl`.
+    pub fn from(object: objc.Object) Self {
+        return .{ .object = object };
+    }
+
+    /// This object as a superclass's wrapper, or `objc.Object`.
+    pub fn into(self: Self, comptime T: type) T {
+        if (!comptime inherits(Self, T)) {
+            @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        }
+        return objc.abi.wrap(T, self.object);
+    }
+
+    pub fn retain(self: Self) Self {
+        return .{ .object = self.object.retain() };
+    }
+
+    pub fn release(self: Self) void {
+        self.object.release();
+    }
+
+    pub fn autorelease(self: Self) Self {
+        return .{ .object = self.object.autorelease() };
+    }
+
+    /// `-[NSControl initWithFrame:]`
+    pub fn initWithFrame(self: Self, frame_rect: cg.Rect) Control {
+        return self.object.msgSend(Control, "initWithFrame:", .{frame_rect});
+    }
+
+    /// `-[NSControl initWithCoder:]`
+    pub fn initWithCoder(self: Self, coder: objc.Object) ?Control {
+        return self.object.msgSend(?Control, "initWithCoder:", .{coder});
+    }
+
+    /// `-[NSControl sizeThatFits:]`
+    pub fn sizeThatFits(self: Self, size: cg.Size) cg.Size {
+        return self.object.msgSend(cg.Size, "sizeThatFits:", .{size});
+    }
+
+    /// `-[NSControl sizeToFit]`
+    pub fn sizeToFit(self: Self) void {
+        return self.object.msgSend(void, "sizeToFit", .{});
+    }
+
+    /// `-[NSControl sendActionOn:]`
+    pub fn sendActionOn(self: Self, mask: EventMask) objc.Integer {
+        return self.object.msgSend(objc.Integer, "sendActionOn:", .{mask});
+    }
+
+    /// `-[NSControl sendAction:to:]`
+    pub fn sendActionTo(self: Self, action_: ?objc.Sel, target_: ?objc.Object) bool {
+        return self.object.msgSend(bool, "sendAction:to:", .{ action_, target_ });
+    }
+
+    /// `-[NSControl takeIntValueFrom:]`
+    pub fn takeIntValueFrom(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "takeIntValueFrom:", .{sender});
+    }
+
+    /// `-[NSControl takeFloatValueFrom:]`
+    pub fn takeFloatValueFrom(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "takeFloatValueFrom:", .{sender});
+    }
+
+    /// `-[NSControl takeDoubleValueFrom:]`
+    pub fn takeDoubleValueFrom(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "takeDoubleValueFrom:", .{sender});
+    }
+
+    /// `-[NSControl takeStringValueFrom:]`
+    pub fn takeStringValueFrom(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "takeStringValueFrom:", .{sender});
+    }
+
+    /// `-[NSControl takeObjectValueFrom:]`
+    pub fn takeObjectValueFrom(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "takeObjectValueFrom:", .{sender});
+    }
+
+    /// `-[NSControl takeIntegerValueFrom:]`
+    pub fn takeIntegerValueFrom(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "takeIntegerValueFrom:", .{sender});
+    }
+
+    /// `-[NSControl performClick:]`
+    pub fn performClick(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "performClick:", .{sender});
+    }
+
+    /// `-[NSControl expansionFrameWithFrame:]`
+    pub fn expansionFrameWithFrame(self: Self, content_frame: cg.Rect) cg.Rect {
+        return self.object.msgSend(cg.Rect, "expansionFrameWithFrame:", .{content_frame});
+    }
+
+    /// `-[NSControl drawWithExpansionFrame:inView:]`
+    pub fn drawWithExpansionFrameInView(self: Self, content_frame: cg.Rect, view: View) void {
+        return self.object.msgSend(
+            void,
+            "drawWithExpansionFrame:inView:",
+            .{ content_frame, view },
+        );
+    }
+
+    /// `-[NSControl target]`
+    pub fn target(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "target", .{});
+    }
+
+    /// `-[NSControl setTarget:]`
+    pub fn setTarget(self: Self, target_: ?objc.Object) void {
+        return self.object.msgSend(void, "setTarget:", .{target_});
+    }
+
+    /// `-[NSControl action]`
+    pub fn action(self: Self) ?objc.Sel {
+        return self.object.msgSend(?objc.Sel, "action", .{});
+    }
+
+    /// `-[NSControl setAction:]`
+    pub fn setAction(self: Self, action_: ?objc.Sel) void {
+        return self.object.msgSend(void, "setAction:", .{action_});
+    }
+
+    /// `-[NSControl tag]`
+    pub fn tag(self: Self) objc.Integer {
+        return self.object.msgSend(objc.Integer, "tag", .{});
+    }
+
+    /// `-[NSControl setTag:]`
+    pub fn setTag(self: Self, tag_: objc.Integer) void {
+        return self.object.msgSend(void, "setTag:", .{tag_});
+    }
+
+    /// `-[NSControl ignoresMultiClick]`
+    pub fn ignoresMultiClick(self: Self) bool {
+        return self.object.msgSend(bool, "ignoresMultiClick", .{});
+    }
+
+    /// `-[NSControl setIgnoresMultiClick:]`
+    pub fn setIgnoresMultiClick(self: Self, ignores_multi_click: bool) void {
+        return self.object.msgSend(void, "setIgnoresMultiClick:", .{ignores_multi_click});
+    }
+
+    /// `-[NSControl isContinuous]`
+    pub fn isContinuous(self: Self) bool {
+        return self.object.msgSend(bool, "isContinuous", .{});
+    }
+
+    /// `-[NSControl setContinuous:]`
+    pub fn setContinuous(self: Self, continuous: bool) void {
+        return self.object.msgSend(void, "setContinuous:", .{continuous});
+    }
+
+    /// `-[NSControl isEnabled]`
+    pub fn isEnabled(self: Self) bool {
+        return self.object.msgSend(bool, "isEnabled", .{});
+    }
+
+    /// `-[NSControl setEnabled:]`
+    pub fn setEnabled(self: Self, enabled: bool) void {
+        return self.object.msgSend(void, "setEnabled:", .{enabled});
+    }
+
+    /// `-[NSControl refusesFirstResponder]`
+    pub fn refusesFirstResponder(self: Self) bool {
+        return self.object.msgSend(bool, "refusesFirstResponder", .{});
+    }
+
+    /// `-[NSControl setRefusesFirstResponder:]`
+    pub fn setRefusesFirstResponder(self: Self, refuses_first_responder: bool) void {
+        return self.object.msgSend(void, "setRefusesFirstResponder:", .{refuses_first_responder});
+    }
+
+    /// `-[NSControl isHighlighted]`
+    pub fn isHighlighted(self: Self) bool {
+        return self.object.msgSend(bool, "isHighlighted", .{});
+    }
+
+    /// `-[NSControl setHighlighted:]`
+    pub fn setHighlighted(self: Self, highlighted: bool) void {
+        return self.object.msgSend(void, "setHighlighted:", .{highlighted});
+    }
+
+    /// `-[NSControl controlSize]`
+    pub fn controlSize(self: Self) ControlSize {
+        return self.object.msgSend(ControlSize, "controlSize", .{});
+    }
+
+    /// `-[NSControl setControlSize:]`
+    pub fn setControlSize(self: Self, control_size: ControlSize) void {
+        return self.object.msgSend(void, "setControlSize:", .{control_size});
+    }
+
+    /// `-[NSControl formatter]`
+    pub fn formatter(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "formatter", .{});
+    }
+
+    /// `-[NSControl setFormatter:]`
+    pub fn setFormatter(self: Self, formatter_: ?objc.Object) void {
+        return self.object.msgSend(void, "setFormatter:", .{formatter_});
+    }
+
+    /// `-[NSControl objectValue]`
+    pub fn objectValue(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "objectValue", .{});
+    }
+
+    /// `-[NSControl setObjectValue:]`
+    pub fn setObjectValue(self: Self, object_value: ?objc.Object) void {
+        return self.object.msgSend(void, "setObjectValue:", .{object_value});
+    }
+
+    /// `-[NSControl stringValue]`
+    pub fn stringValue(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "stringValue", .{});
+    }
+
+    /// `-[NSControl setStringValue:]`
+    pub fn setStringValue(self: Self, string_value: foundation.String) void {
+        return self.object.msgSend(void, "setStringValue:", .{string_value});
+    }
+
+    /// `-[NSControl attributedStringValue]`
+    pub fn attributedStringValue(self: Self) foundation.all.AttributedString {
+        return self.object.msgSend(foundation.all.AttributedString, "attributedStringValue", .{});
+    }
+
+    /// `-[NSControl setAttributedStringValue:]`
+    pub fn setAttributedStringValue(
+        self: Self,
+        attributed_string_value: foundation.all.AttributedString,
+    ) void {
+        return self.object.msgSend(void, "setAttributedStringValue:", .{attributed_string_value});
+    }
+
+    /// `-[NSControl intValue]`
+    pub fn intValue(self: Self) c_int {
+        return self.object.msgSend(c_int, "intValue", .{});
+    }
+
+    /// `-[NSControl setIntValue:]`
+    pub fn setIntValue(self: Self, int_value: c_int) void {
+        return self.object.msgSend(void, "setIntValue:", .{int_value});
+    }
+
+    /// `-[NSControl integerValue]`
+    pub fn integerValue(self: Self) objc.Integer {
+        return self.object.msgSend(objc.Integer, "integerValue", .{});
+    }
+
+    /// `-[NSControl setIntegerValue:]`
+    pub fn setIntegerValue(self: Self, integer_value: objc.Integer) void {
+        return self.object.msgSend(void, "setIntegerValue:", .{integer_value});
+    }
+
+    /// `-[NSControl floatValue]`
+    pub fn floatValue(self: Self) f32 {
+        return self.object.msgSend(f32, "floatValue", .{});
+    }
+
+    /// `-[NSControl setFloatValue:]`
+    pub fn setFloatValue(self: Self, float_value: f32) void {
+        return self.object.msgSend(void, "setFloatValue:", .{float_value});
+    }
+
+    /// `-[NSControl doubleValue]`
+    pub fn doubleValue(self: Self) f64 {
+        return self.object.msgSend(f64, "doubleValue", .{});
+    }
+
+    /// `-[NSControl setDoubleValue:]`
+    pub fn setDoubleValue(self: Self, double_value: f64) void {
+        return self.object.msgSend(void, "setDoubleValue:", .{double_value});
+    }
+
+    /// `-[NSControl font]`
+    pub fn font(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "font", .{});
+    }
+
+    /// `-[NSControl setFont:]`
+    pub fn setFont(self: Self, font_: ?objc.Object) void {
+        return self.object.msgSend(void, "setFont:", .{font_});
+    }
+
+    /// `-[NSControl usesSingleLineMode]`
+    pub fn usesSingleLineMode(self: Self) bool {
+        return self.object.msgSend(bool, "usesSingleLineMode", .{});
+    }
+
+    /// `-[NSControl setUsesSingleLineMode:]`
+    pub fn setUsesSingleLineMode(self: Self, uses_single_line_mode: bool) void {
+        return self.object.msgSend(void, "setUsesSingleLineMode:", .{uses_single_line_mode});
+    }
+
+    /// `-[NSControl lineBreakMode]`
+    pub fn lineBreakMode(self: Self) LineBreakMode {
+        return self.object.msgSend(LineBreakMode, "lineBreakMode", .{});
+    }
+
+    /// `-[NSControl setLineBreakMode:]`
+    pub fn setLineBreakMode(self: Self, line_break_mode: LineBreakMode) void {
+        return self.object.msgSend(void, "setLineBreakMode:", .{line_break_mode});
+    }
+
+    /// `-[NSControl alignment]`
+    pub fn alignment(self: Self) TextAlignment {
+        return self.object.msgSend(TextAlignment, "alignment", .{});
+    }
+
+    /// `-[NSControl setAlignment:]`
+    pub fn setAlignment(self: Self, alignment_: TextAlignment) void {
+        return self.object.msgSend(void, "setAlignment:", .{alignment_});
+    }
+
+    /// `-[NSControl baseWritingDirection]`
+    pub fn baseWritingDirection(self: Self) WritingDirection {
+        return self.object.msgSend(WritingDirection, "baseWritingDirection", .{});
+    }
+
+    /// `-[NSControl setBaseWritingDirection:]`
+    pub fn setBaseWritingDirection(self: Self, base_writing_direction: WritingDirection) void {
+        return self.object.msgSend(void, "setBaseWritingDirection:", .{base_writing_direction});
+    }
+
+    /// `-[NSControl allowsExpansionToolTips]`
+    pub fn allowsExpansionToolTips(self: Self) bool {
+        return self.object.msgSend(bool, "allowsExpansionToolTips", .{});
+    }
+
+    /// `-[NSControl setAllowsExpansionToolTips:]`
+    pub fn setAllowsExpansionToolTips(self: Self, allows_expansion_tool_tips: bool) void {
+        return self.object.msgSend(
+            void,
+            "setAllowsExpansionToolTips:",
+            .{allows_expansion_tool_tips},
+        );
+    }
+
+    /// `-[NSControl currentEditor]`
+    pub fn currentEditor(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "currentEditor", .{});
+    }
+
+    /// `-[NSControl abortEditing]`
+    pub fn abortEditing(self: Self) bool {
+        return self.object.msgSend(bool, "abortEditing", .{});
+    }
+
+    /// `-[NSControl validateEditing]`
+    pub fn validateEditing(self: Self) void {
+        return self.object.msgSend(void, "validateEditing", .{});
+    }
+
+    /// `-[NSControl editWithFrame:editor:delegate:event:]`
+    pub fn editWithFrameEditorDelegateEvent(
+        self: Self,
+        rect: cg.Rect,
+        text_obj: objc.Object,
+        delegate: ?objc.Object,
+        event: Event,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "editWithFrame:editor:delegate:event:",
+            .{ rect, text_obj, delegate, event },
+        );
+    }
+
+    /// `-[NSControl selectWithFrame:editor:delegate:start:length:]`
+    pub fn selectWithFrameEditorDelegateStartLength(
+        self: Self,
+        rect: cg.Rect,
+        text_obj: objc.Object,
+        delegate: ?objc.Object,
+        sel_start: objc.Integer,
+        sel_length: objc.Integer,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "selectWithFrame:editor:delegate:start:length:",
+            .{ rect, text_obj, delegate, sel_start, sel_length },
+        );
+    }
+
+    /// `-[NSControl endEditing:]`
+    pub fn endEditing(self: Self, text_obj: objc.Object) void {
+        return self.object.msgSend(void, "endEditing:", .{text_obj});
+    }
+
+    /// `-[NSControl setFloatingPointFormat:left:right:]`
+    pub fn setFloatingPointFormatLeftRight(
+        self: Self,
+        auto_range: bool,
+        left_digits: objc.UInteger,
+        right_digits: objc.UInteger,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setFloatingPointFormat:left:right:",
+            .{ auto_range, left_digits, right_digits },
+        );
+    }
+
+    /// `-[NSControl selectedCell]`
+    pub fn selectedCell(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "selectedCell", .{});
+    }
+
+    /// `-[NSControl selectedTag]`
+    pub fn selectedTag(self: Self) objc.Integer {
+        return self.object.msgSend(objc.Integer, "selectedTag", .{});
+    }
+
+    /// `-[NSControl setNeedsDisplay]`
+    pub fn setNeedsDisplay(self: Self) void {
+        return self.object.msgSend(void, "setNeedsDisplay", .{});
+    }
+
+    /// `-[NSControl calcSize]`
+    pub fn calcSize(self: Self) void {
+        return self.object.msgSend(void, "calcSize", .{});
+    }
+
+    /// `-[NSControl updateCell:]`
+    pub fn updateCell(self: Self, cell_: objc.Object) void {
+        return self.object.msgSend(void, "updateCell:", .{cell_});
+    }
+
+    /// `-[NSControl updateCellInside:]`
+    pub fn updateCellInside(self: Self, cell_: objc.Object) void {
+        return self.object.msgSend(void, "updateCellInside:", .{cell_});
+    }
+
+    /// `-[NSControl drawCellInside:]`
+    pub fn drawCellInside(self: Self, cell_: objc.Object) void {
+        return self.object.msgSend(void, "drawCellInside:", .{cell_});
+    }
+
+    /// `-[NSControl drawCell:]`
+    pub fn drawCell(self: Self, cell_: objc.Object) void {
+        return self.object.msgSend(void, "drawCell:", .{cell_});
+    }
+
+    /// `-[NSControl selectCell:]`
+    pub fn selectCell(self: Self, cell_: objc.Object) void {
+        return self.object.msgSend(void, "selectCell:", .{cell_});
+    }
+
+    /// `+[NSControl cellClass]`
+    pub fn cellClass() ?objc.Class {
+        return class().msgSend(?objc.Class, "cellClass", .{});
+    }
+
+    /// `+[NSControl setCellClass:]`
+    pub fn setCellClass(cell_class: ?objc.Class) void {
+        return class().msgSend(void, "setCellClass:", .{cell_class});
+    }
+
+    /// `-[NSControl cell]`
+    pub fn cell(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "cell", .{});
+    }
+
+    /// `-[NSControl setCell:]`
+    pub fn setCell(self: Self, cell_: ?objc.Object) void {
+        return self.object.msgSend(void, "setCell:", .{cell_});
+    }
+
+    /// `-[NSControl addTarget:action:forControlEvents:]`
+    pub fn addTargetActionForControlEvents(
+        self: Self,
+        target_: ?objc.Object,
+        action_: objc.Sel,
+        control_events: ControlEvents,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "addTarget:action:forControlEvents:",
+            .{ target_, action_, control_events },
+        );
+    }
+
+    /// `-[NSControl removeTarget:action:forControlEvents:]`
+    pub fn removeTargetActionForControlEvents(
+        self: Self,
+        target_: ?objc.Object,
+        action_: ?objc.Sel,
+        control_events: ControlEvents,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "removeTarget:action:forControlEvents:",
+            .{ target_, action_, control_events },
+        );
+    }
+
+    /// `-[NSControl invalidateIntrinsicContentSizeForCell:]`
+    pub fn invalidateIntrinsicContentSizeForCell(self: Self, cell_: objc.Object) void {
+        return self.object.msgSend(void, "invalidateIntrinsicContentSizeForCell:", .{cell_});
+    }
+
+    /// `-[NSView isDescendantOf:]`
+    pub fn isDescendantOf(self: Self, view: View) bool {
+        return self.object.msgSend(bool, "isDescendantOf:", .{view});
+    }
+
+    /// `-[NSView ancestorSharedWithView:]`
+    pub fn ancestorSharedWithView(self: Self, view: View) ?View {
+        return self.object.msgSend(?View, "ancestorSharedWithView:", .{view});
+    }
+
+    /// `-[NSView getRectsBeingDrawn:count:]`
+    pub fn getRectsBeingDrawnCount(self: Self, rects: ?*objc.abi.Id, count: ?*objc.Integer) void {
+        return self.object.msgSend(void, "getRectsBeingDrawn:count:", .{ rects, count });
+    }
+
+    /// `-[NSView needsToDrawRect:]`
+    pub fn needsToDrawRect(self: Self, rect: cg.Rect) bool {
+        return self.object.msgSend(bool, "needsToDrawRect:", .{rect});
+    }
+
+    /// `-[NSView viewDidHide]`
+    pub fn viewDidHide(self: Self) void {
+        return self.object.msgSend(void, "viewDidHide", .{});
+    }
+
+    /// `-[NSView viewDidUnhide]`
+    pub fn viewDidUnhide(self: Self) void {
+        return self.object.msgSend(void, "viewDidUnhide", .{});
+    }
+
+    /// `-[NSView addSubview:]`
+    pub fn addSubview(self: Self, view: View) void {
+        return self.object.msgSend(void, "addSubview:", .{view});
+    }
+
+    /// `-[NSView addSubview:positioned:relativeTo:]`
+    pub fn addSubviewPositionedRelativeTo(
+        self: Self,
+        view: View,
+        place: WindowOrderingMode,
+        other_view: ?View,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "addSubview:positioned:relativeTo:",
+            .{ view, place, other_view },
+        );
+    }
+
+    /// `-[NSView sortSubviewsUsingFunction:context:]`
+    pub fn sortSubviewsUsingFunctionContext(
+        self: Self,
+        compare: *const fn (View, View, ?*anyopaque) callconv(.c) ComparisonResult,
+        context: ?*anyopaque,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "sortSubviewsUsingFunction:context:",
+            .{ compare, context },
+        );
+    }
+
+    /// `-[NSView viewWillMoveToWindow:]`
+    pub fn viewWillMoveToWindow(self: Self, new_window: ?Window) void {
+        return self.object.msgSend(void, "viewWillMoveToWindow:", .{new_window});
+    }
+
+    /// `-[NSView viewDidMoveToWindow]`
+    pub fn viewDidMoveToWindow(self: Self) void {
+        return self.object.msgSend(void, "viewDidMoveToWindow", .{});
+    }
+
+    /// `-[NSView viewWillMoveToSuperview:]`
+    pub fn viewWillMoveToSuperview(self: Self, new_superview: ?View) void {
+        return self.object.msgSend(void, "viewWillMoveToSuperview:", .{new_superview});
+    }
+
+    /// `-[NSView viewDidMoveToSuperview]`
+    pub fn viewDidMoveToSuperview(self: Self) void {
+        return self.object.msgSend(void, "viewDidMoveToSuperview", .{});
+    }
+
+    /// `-[NSView didAddSubview:]`
+    pub fn didAddSubview(self: Self, subview: View) void {
+        return self.object.msgSend(void, "didAddSubview:", .{subview});
+    }
+
+    /// `-[NSView willRemoveSubview:]`
+    pub fn willRemoveSubview(self: Self, subview: View) void {
+        return self.object.msgSend(void, "willRemoveSubview:", .{subview});
+    }
+
+    /// `-[NSView removeFromSuperview]`
+    pub fn removeFromSuperview(self: Self) void {
+        return self.object.msgSend(void, "removeFromSuperview", .{});
+    }
+
+    /// `-[NSView replaceSubview:with:]`
+    pub fn replaceSubviewWith(self: Self, old_view: View, new_view: View) void {
+        return self.object.msgSend(void, "replaceSubview:with:", .{ old_view, new_view });
+    }
+
+    /// `-[NSView removeFromSuperviewWithoutNeedingDisplay]`
+    pub fn removeFromSuperviewWithoutNeedingDisplay(self: Self) void {
+        return self.object.msgSend(void, "removeFromSuperviewWithoutNeedingDisplay", .{});
+    }
+
+    /// `-[NSView viewDidChangeBackingProperties]`
+    pub fn viewDidChangeBackingProperties(self: Self) void {
+        return self.object.msgSend(void, "viewDidChangeBackingProperties", .{});
+    }
+
+    /// `-[NSView resizeSubviewsWithOldSize:]`
+    pub fn resizeSubviewsWithOldSize(self: Self, old_size: cg.Size) void {
+        return self.object.msgSend(void, "resizeSubviewsWithOldSize:", .{old_size});
+    }
+
+    /// `-[NSView resizeWithOldSuperviewSize:]`
+    pub fn resizeWithOldSuperviewSize(self: Self, old_size: cg.Size) void {
+        return self.object.msgSend(void, "resizeWithOldSuperviewSize:", .{old_size});
+    }
+
+    /// `-[NSView setFrameOrigin:]`
+    pub fn setFrameOrigin(self: Self, new_origin: cg.Point) void {
+        return self.object.msgSend(void, "setFrameOrigin:", .{new_origin});
+    }
+
+    /// `-[NSView setFrameSize:]`
+    pub fn setFrameSize(self: Self, new_size: cg.Size) void {
+        return self.object.msgSend(void, "setFrameSize:", .{new_size});
+    }
+
+    /// `-[NSView setBoundsOrigin:]`
+    pub fn setBoundsOrigin(self: Self, new_origin: cg.Point) void {
+        return self.object.msgSend(void, "setBoundsOrigin:", .{new_origin});
+    }
+
+    /// `-[NSView setBoundsSize:]`
+    pub fn setBoundsSize(self: Self, new_size: cg.Size) void {
+        return self.object.msgSend(void, "setBoundsSize:", .{new_size});
+    }
+
+    /// `-[NSView translateOriginToPoint:]`
+    pub fn translateOriginToPoint(self: Self, translation: cg.Point) void {
+        return self.object.msgSend(void, "translateOriginToPoint:", .{translation});
+    }
+
+    /// `-[NSView scaleUnitSquareToSize:]`
+    pub fn scaleUnitSquareToSize(self: Self, new_unit_size: cg.Size) void {
+        return self.object.msgSend(void, "scaleUnitSquareToSize:", .{new_unit_size});
+    }
+
+    /// `-[NSView rotateByAngle:]`
+    pub fn rotateByAngle(self: Self, angle: cg.Float) void {
+        return self.object.msgSend(void, "rotateByAngle:", .{angle});
+    }
+
+    /// `-[NSView convertPoint:fromView:]`
+    pub fn convertPointFromView(self: Self, point: cg.Point, view: ?View) cg.Point {
+        return self.object.msgSend(cg.Point, "convertPoint:fromView:", .{ point, view });
+    }
+
+    /// `-[NSView convertPoint:toView:]`
+    pub fn convertPointToView(self: Self, point: cg.Point, view: ?View) cg.Point {
+        return self.object.msgSend(cg.Point, "convertPoint:toView:", .{ point, view });
+    }
+
+    /// `-[NSView convertSize:fromView:]`
+    pub fn convertSizeFromView(self: Self, size: cg.Size, view: ?View) cg.Size {
+        return self.object.msgSend(cg.Size, "convertSize:fromView:", .{ size, view });
+    }
+
+    /// `-[NSView convertSize:toView:]`
+    pub fn convertSizeToView(self: Self, size: cg.Size, view: ?View) cg.Size {
+        return self.object.msgSend(cg.Size, "convertSize:toView:", .{ size, view });
+    }
+
+    /// `-[NSView convertRect:fromView:]`
+    pub fn convertRectFromView(self: Self, rect: cg.Rect, view: ?View) cg.Rect {
+        return self.object.msgSend(cg.Rect, "convertRect:fromView:", .{ rect, view });
+    }
+
+    /// `-[NSView convertRect:toView:]`
+    pub fn convertRectToView(self: Self, rect: cg.Rect, view: ?View) cg.Rect {
+        return self.object.msgSend(cg.Rect, "convertRect:toView:", .{ rect, view });
+    }
+
+    /// `-[NSView backingAlignedRect:options:]`
+    pub fn backingAlignedRectOptions(self: Self, rect: cg.Rect, options: AlignmentOptions) cg.Rect {
+        return self.object.msgSend(cg.Rect, "backingAlignedRect:options:", .{ rect, options });
+    }
+
+    /// `-[NSView centerScanRect:]`
+    pub fn centerScanRect(self: Self, rect: cg.Rect) cg.Rect {
+        return self.object.msgSend(cg.Rect, "centerScanRect:", .{rect});
+    }
+
+    /// `-[NSView convertPointToBacking:]`
+    pub fn convertPointToBacking(self: Self, point: cg.Point) cg.Point {
+        return self.object.msgSend(cg.Point, "convertPointToBacking:", .{point});
+    }
+
+    /// `-[NSView convertPointFromBacking:]`
+    pub fn convertPointFromBacking(self: Self, point: cg.Point) cg.Point {
+        return self.object.msgSend(cg.Point, "convertPointFromBacking:", .{point});
+    }
+
+    /// `-[NSView convertSizeToBacking:]`
+    pub fn convertSizeToBacking(self: Self, size: cg.Size) cg.Size {
+        return self.object.msgSend(cg.Size, "convertSizeToBacking:", .{size});
+    }
+
+    /// `-[NSView convertSizeFromBacking:]`
+    pub fn convertSizeFromBacking(self: Self, size: cg.Size) cg.Size {
+        return self.object.msgSend(cg.Size, "convertSizeFromBacking:", .{size});
+    }
+
+    /// `-[NSView convertRectToBacking:]`
+    pub fn convertRectToBacking(self: Self, rect: cg.Rect) cg.Rect {
+        return self.object.msgSend(cg.Rect, "convertRectToBacking:", .{rect});
+    }
+
+    /// `-[NSView convertRectFromBacking:]`
+    pub fn convertRectFromBacking(self: Self, rect: cg.Rect) cg.Rect {
+        return self.object.msgSend(cg.Rect, "convertRectFromBacking:", .{rect});
+    }
+
+    /// `-[NSView convertPointToLayer:]`
+    pub fn convertPointToLayer(self: Self, point: cg.Point) cg.Point {
+        return self.object.msgSend(cg.Point, "convertPointToLayer:", .{point});
+    }
+
+    /// `-[NSView convertPointFromLayer:]`
+    pub fn convertPointFromLayer(self: Self, point: cg.Point) cg.Point {
+        return self.object.msgSend(cg.Point, "convertPointFromLayer:", .{point});
+    }
+
+    /// `-[NSView convertSizeToLayer:]`
+    pub fn convertSizeToLayer(self: Self, size: cg.Size) cg.Size {
+        return self.object.msgSend(cg.Size, "convertSizeToLayer:", .{size});
+    }
+
+    /// `-[NSView convertSizeFromLayer:]`
+    pub fn convertSizeFromLayer(self: Self, size: cg.Size) cg.Size {
+        return self.object.msgSend(cg.Size, "convertSizeFromLayer:", .{size});
+    }
+
+    /// `-[NSView convertRectToLayer:]`
+    pub fn convertRectToLayer(self: Self, rect: cg.Rect) cg.Rect {
+        return self.object.msgSend(cg.Rect, "convertRectToLayer:", .{rect});
+    }
+
+    /// `-[NSView convertRectFromLayer:]`
+    pub fn convertRectFromLayer(self: Self, rect: cg.Rect) cg.Rect {
+        return self.object.msgSend(cg.Rect, "convertRectFromLayer:", .{rect});
+    }
+
+    /// `-[NSView setNeedsDisplayInRect:]`
+    pub fn setNeedsDisplayInRect(self: Self, invalid_rect: cg.Rect) void {
+        return self.object.msgSend(void, "setNeedsDisplayInRect:", .{invalid_rect});
+    }
+
+    /// `-[NSView lockFocus]`
+    pub fn lockFocus(self: Self) void {
+        return self.object.msgSend(void, "lockFocus", .{});
+    }
+
+    /// `-[NSView unlockFocus]`
+    pub fn unlockFocus(self: Self) void {
+        return self.object.msgSend(void, "unlockFocus", .{});
+    }
+
+    /// `-[NSView lockFocusIfCanDraw]`
+    pub fn lockFocusIfCanDraw(self: Self) bool {
+        return self.object.msgSend(bool, "lockFocusIfCanDraw", .{});
+    }
+
+    /// `-[NSView lockFocusIfCanDrawInContext:]`
+    pub fn lockFocusIfCanDrawInContext(self: Self, context: GraphicsContext) bool {
+        return self.object.msgSend(bool, "lockFocusIfCanDrawInContext:", .{context});
+    }
+
+    /// `-[NSView display]`
+    pub fn display(self: Self) void {
+        return self.object.msgSend(void, "display", .{});
+    }
+
+    /// `-[NSView displayIfNeeded]`
+    pub fn displayIfNeeded(self: Self) void {
+        return self.object.msgSend(void, "displayIfNeeded", .{});
+    }
+
+    /// `-[NSView displayIfNeededIgnoringOpacity]`
+    pub fn displayIfNeededIgnoringOpacity(self: Self) void {
+        return self.object.msgSend(void, "displayIfNeededIgnoringOpacity", .{});
+    }
+
+    /// `-[NSView displayRect:]`
+    pub fn displayRect(self: Self, rect: cg.Rect) void {
+        return self.object.msgSend(void, "displayRect:", .{rect});
+    }
+
+    /// `-[NSView displayIfNeededInRect:]`
+    pub fn displayIfNeededInRect(self: Self, rect: cg.Rect) void {
+        return self.object.msgSend(void, "displayIfNeededInRect:", .{rect});
+    }
+
+    /// `-[NSView displayRectIgnoringOpacity:]`
+    pub fn displayRectIgnoringOpacity(self: Self, rect: cg.Rect) void {
+        return self.object.msgSend(void, "displayRectIgnoringOpacity:", .{rect});
+    }
+
+    /// `-[NSView displayIfNeededInRectIgnoringOpacity:]`
+    pub fn displayIfNeededInRectIgnoringOpacity(self: Self, rect: cg.Rect) void {
+        return self.object.msgSend(void, "displayIfNeededInRectIgnoringOpacity:", .{rect});
+    }
+
+    /// `-[NSView drawRect:]`
+    pub fn drawRect(self: Self, dirty_rect: cg.Rect) void {
+        return self.object.msgSend(void, "drawRect:", .{dirty_rect});
+    }
+
+    /// `-[NSView displayRectIgnoringOpacity:inContext:]`
+    pub fn displayRectIgnoringOpacityInContext(
+        self: Self,
+        rect: cg.Rect,
+        context: GraphicsContext,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "displayRectIgnoringOpacity:inContext:",
+            .{ rect, context },
+        );
+    }
+
+    /// `-[NSView bitmapImageRepForCachingDisplayInRect:]`
+    pub fn bitmapImageRepForCachingDisplayInRect(self: Self, rect: cg.Rect) ?BitmapImageRep {
+        return self.object.msgSend(
+            ?BitmapImageRep,
+            "bitmapImageRepForCachingDisplayInRect:",
+            .{rect},
+        );
+    }
+
+    /// `-[NSView cacheDisplayInRect:toBitmapImageRep:]`
+    pub fn cacheDisplayInRectToBitmapImageRep(
+        self: Self,
+        rect: cg.Rect,
+        bitmap_image_rep: BitmapImageRep,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "cacheDisplayInRect:toBitmapImageRep:",
+            .{ rect, bitmap_image_rep },
+        );
+    }
+
+    /// `-[NSView viewWillDraw]`
+    pub fn viewWillDraw(self: Self) void {
+        return self.object.msgSend(void, "viewWillDraw", .{});
+    }
+
+    /// `-[NSView scrollPoint:]`
+    pub fn scrollPoint(self: Self, point: cg.Point) void {
+        return self.object.msgSend(void, "scrollPoint:", .{point});
+    }
+
+    /// `-[NSView scrollRectToVisible:]`
+    pub fn scrollRectToVisible(self: Self, rect: cg.Rect) bool {
+        return self.object.msgSend(bool, "scrollRectToVisible:", .{rect});
+    }
+
+    /// `-[NSView autoscroll:]`
+    pub fn autoscroll(self: Self, event: Event) bool {
+        return self.object.msgSend(bool, "autoscroll:", .{event});
+    }
+
+    /// `-[NSView adjustScroll:]`
+    pub fn adjustScroll(self: Self, new_visible: cg.Rect) cg.Rect {
+        return self.object.msgSend(cg.Rect, "adjustScroll:", .{new_visible});
+    }
+
+    /// `-[NSView scrollRect:by:]`
+    pub fn scrollRectBy(self: Self, rect: cg.Rect, delta: cg.Size) void {
+        return self.object.msgSend(void, "scrollRect:by:", .{ rect, delta });
+    }
+
+    /// `-[NSView translateRectsNeedingDisplayInRect:by:]`
+    pub fn translateRectsNeedingDisplayInRectBy(
+        self: Self,
+        clip_rect: cg.Rect,
+        delta: cg.Size,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "translateRectsNeedingDisplayInRect:by:",
+            .{ clip_rect, delta },
+        );
+    }
+
+    /// `-[NSView hitTest:]`
+    pub fn hitTest(self: Self, point: cg.Point) ?View {
+        return self.object.msgSend(?View, "hitTest:", .{point});
+    }
+
+    /// `-[NSView mouse:inRect:]`
+    pub fn mouseInRect(self: Self, point: cg.Point, rect: cg.Rect) bool {
+        return self.object.msgSend(bool, "mouse:inRect:", .{ point, rect });
+    }
+
+    /// `-[NSView viewWithTag:]`
+    pub fn viewWithTag(self: Self, tag_: objc.Integer) ?View {
+        return self.object.msgSend(?View, "viewWithTag:", .{tag_});
+    }
+
+    /// `-[NSView performKeyEquivalent:]`
+    pub fn performKeyEquivalent(self: Self, event: Event) bool {
+        return self.object.msgSend(bool, "performKeyEquivalent:", .{event});
+    }
+
+    /// `-[NSView acceptsFirstMouse:]`
+    pub fn acceptsFirstMouse(self: Self, event: ?Event) bool {
+        return self.object.msgSend(bool, "acceptsFirstMouse:", .{event});
+    }
+
+    /// `-[NSView shouldDelayWindowOrderingForEvent:]`
+    pub fn shouldDelayWindowOrderingForEvent(self: Self, event: Event) bool {
+        return self.object.msgSend(bool, "shouldDelayWindowOrderingForEvent:", .{event});
+    }
+
+    /// `-[NSView makeBackingLayer]`
+    pub fn makeBackingLayer(self: Self) objc.Object {
+        return self.object.msgSend(objc.Object, "makeBackingLayer", .{});
+    }
+
+    /// `-[NSView updateLayer]`
+    pub fn updateLayer(self: Self) void {
+        return self.object.msgSend(void, "updateLayer", .{});
+    }
+
+    /// `-[NSView layoutSubtreeIfNeeded]`
+    pub fn layoutSubtreeIfNeeded(self: Self) void {
+        return self.object.msgSend(void, "layoutSubtreeIfNeeded", .{});
+    }
+
+    /// `-[NSView layout]`
+    pub fn layout(self: Self) void {
+        return self.object.msgSend(void, "layout", .{});
+    }
+
+    /// `-[NSView menuForEvent:]`
+    pub fn menuForEvent(self: Self, event: Event) ?Menu {
+        return self.object.msgSend(?Menu, "menuForEvent:", .{event});
+    }
+
+    /// `-[NSView willOpenMenu:withEvent:]`
+    pub fn willOpenMenuWithEvent(self: Self, menu_: Menu, event: Event) void {
+        return self.object.msgSend(void, "willOpenMenu:withEvent:", .{ menu_, event });
+    }
+
+    /// `-[NSView didCloseMenu:withEvent:]`
+    pub fn didCloseMenuWithEvent(self: Self, menu_: Menu, event: ?Event) void {
+        return self.object.msgSend(void, "didCloseMenu:withEvent:", .{ menu_, event });
+    }
+
+    /// `-[NSView addToolTipRect:owner:userData:]`
+    pub fn addToolTipRectOwnerUserData(
+        self: Self,
+        rect: cg.Rect,
+        owner: objc.Object,
+        data: ?*anyopaque,
+    ) objc.Integer {
+        return self.object.msgSend(
+            objc.Integer,
+            "addToolTipRect:owner:userData:",
+            .{ rect, owner, data },
+        );
+    }
+
+    /// `-[NSView removeToolTip:]`
+    pub fn removeToolTip(self: Self, tag_: objc.Integer) void {
+        return self.object.msgSend(void, "removeToolTip:", .{tag_});
+    }
+
+    /// `-[NSView removeAllToolTips]`
+    pub fn removeAllToolTips(self: Self) void {
+        return self.object.msgSend(void, "removeAllToolTips", .{});
+    }
+
+    /// `-[NSView viewWillStartLiveResize]`
+    pub fn viewWillStartLiveResize(self: Self) void {
+        return self.object.msgSend(void, "viewWillStartLiveResize", .{});
+    }
+
+    /// `-[NSView viewDidEndLiveResize]`
+    pub fn viewDidEndLiveResize(self: Self) void {
+        return self.object.msgSend(void, "viewDidEndLiveResize", .{});
+    }
+
+    /// `-[NSView getRectsExposedDuringLiveResize:count:]`
+    pub fn getRectsExposedDuringLiveResizeCount(
+        self: Self,
+        exposed_rects: ?*cg.Rect,
+        count: ?*objc.Integer,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "getRectsExposedDuringLiveResize:count:",
+            .{ exposed_rects, count },
+        );
+    }
+
+    /// `-[NSView rectForSmartMagnificationAtPoint:inRect:]`
+    pub fn rectForSmartMagnificationAtPointInRect(
+        self: Self,
+        location: cg.Point,
+        visible_rect: cg.Rect,
+    ) cg.Rect {
+        return self.object.msgSend(
+            cg.Rect,
+            "rectForSmartMagnificationAtPoint:inRect:",
+            .{ location, visible_rect },
+        );
+    }
+
+    /// `-[NSView prepareForReuse]`
+    pub fn prepareForReuse(self: Self) void {
+        return self.object.msgSend(void, "prepareForReuse", .{});
+    }
+
+    /// `-[NSView prepareContentInRect:]`
+    pub fn prepareContentInRect(self: Self, rect: cg.Rect) void {
+        return self.object.msgSend(void, "prepareContentInRect:", .{rect});
+    }
+
+    /// `-[NSView viewDidChangeEffectiveAppearance]`
+    pub fn viewDidChangeEffectiveAppearance(self: Self) void {
+        return self.object.msgSend(void, "viewDidChangeEffectiveAppearance", .{});
+    }
+
+    /// `-[NSView window]`
+    pub fn window(self: Self) ?Window {
+        return self.object.msgSend(?Window, "window", .{});
+    }
+
+    /// `-[NSView superview]`
+    pub fn superview(self: Self) ?View {
+        return self.object.msgSend(?View, "superview", .{});
+    }
+
+    /// `-[NSView subviews]`
+    pub fn subviews(self: Self) foundation.Array(View) {
+        return self.object.msgSend(foundation.Array(View), "subviews", .{});
+    }
+
+    /// `-[NSView setSubviews:]`
+    pub fn setSubviews(self: Self, subviews_: foundation.Array(View)) void {
+        return self.object.msgSend(void, "setSubviews:", .{subviews_});
+    }
+
+    /// `-[NSView opaqueAncestor]`
+    pub fn opaqueAncestor(self: Self) ?View {
+        return self.object.msgSend(?View, "opaqueAncestor", .{});
+    }
+
+    /// `-[NSView isHidden]`
+    pub fn isHidden(self: Self) bool {
+        return self.object.msgSend(bool, "isHidden", .{});
+    }
+
+    /// `-[NSView setHidden:]`
+    pub fn setHidden(self: Self, hidden: bool) void {
+        return self.object.msgSend(void, "setHidden:", .{hidden});
+    }
+
+    /// `-[NSView isHiddenOrHasHiddenAncestor]`
+    pub fn isHiddenOrHasHiddenAncestor(self: Self) bool {
+        return self.object.msgSend(bool, "isHiddenOrHasHiddenAncestor", .{});
+    }
+
+    /// `-[NSView wantsDefaultClipping]`
+    pub fn wantsDefaultClipping(self: Self) bool {
+        return self.object.msgSend(bool, "wantsDefaultClipping", .{});
+    }
+
+    /// `-[NSView postsFrameChangedNotifications]`
+    pub fn postsFrameChangedNotifications(self: Self) bool {
+        return self.object.msgSend(bool, "postsFrameChangedNotifications", .{});
+    }
+
+    /// `-[NSView setPostsFrameChangedNotifications:]`
+    pub fn setPostsFrameChangedNotifications(
+        self: Self,
+        posts_frame_changed_notifications: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setPostsFrameChangedNotifications:",
+            .{posts_frame_changed_notifications},
+        );
+    }
+
+    /// `-[NSView autoresizesSubviews]`
+    pub fn autoresizesSubviews(self: Self) bool {
+        return self.object.msgSend(bool, "autoresizesSubviews", .{});
+    }
+
+    /// `-[NSView setAutoresizesSubviews:]`
+    pub fn setAutoresizesSubviews(self: Self, autoresizes_subviews: bool) void {
+        return self.object.msgSend(void, "setAutoresizesSubviews:", .{autoresizes_subviews});
+    }
+
+    /// `-[NSView autoresizingMask]`
+    pub fn autoresizingMask(self: Self) AutoresizingMaskOptions {
+        return self.object.msgSend(AutoresizingMaskOptions, "autoresizingMask", .{});
+    }
+
+    /// `-[NSView setAutoresizingMask:]`
+    pub fn setAutoresizingMask(self: Self, autoresizing_mask: AutoresizingMaskOptions) void {
+        return self.object.msgSend(void, "setAutoresizingMask:", .{autoresizing_mask});
+    }
+
+    /// `-[NSView frame]`
+    pub fn frame(self: Self) cg.Rect {
+        return self.object.msgSend(cg.Rect, "frame", .{});
+    }
+
+    /// `-[NSView setFrame:]`
+    pub fn setFrame(self: Self, frame_: cg.Rect) void {
+        return self.object.msgSend(void, "setFrame:", .{frame_});
+    }
+
+    /// `-[NSView frameRotation]`
+    pub fn frameRotation(self: Self) cg.Float {
+        return self.object.msgSend(cg.Float, "frameRotation", .{});
+    }
+
+    /// `-[NSView setFrameRotation:]`
+    pub fn setFrameRotation(self: Self, frame_rotation: cg.Float) void {
+        return self.object.msgSend(void, "setFrameRotation:", .{frame_rotation});
+    }
+
+    /// `-[NSView frameCenterRotation]`
+    pub fn frameCenterRotation(self: Self) cg.Float {
+        return self.object.msgSend(cg.Float, "frameCenterRotation", .{});
+    }
+
+    /// `-[NSView setFrameCenterRotation:]`
+    pub fn setFrameCenterRotation(self: Self, frame_center_rotation: cg.Float) void {
+        return self.object.msgSend(void, "setFrameCenterRotation:", .{frame_center_rotation});
+    }
+
+    /// `-[NSView boundsRotation]`
+    pub fn boundsRotation(self: Self) cg.Float {
+        return self.object.msgSend(cg.Float, "boundsRotation", .{});
+    }
+
+    /// `-[NSView setBoundsRotation:]`
+    pub fn setBoundsRotation(self: Self, bounds_rotation: cg.Float) void {
+        return self.object.msgSend(void, "setBoundsRotation:", .{bounds_rotation});
+    }
+
+    /// `-[NSView bounds]`
+    pub fn bounds(self: Self) cg.Rect {
+        return self.object.msgSend(cg.Rect, "bounds", .{});
+    }
+
+    /// `-[NSView setBounds:]`
+    pub fn setBounds(self: Self, bounds_: cg.Rect) void {
+        return self.object.msgSend(void, "setBounds:", .{bounds_});
+    }
+
+    /// `-[NSView isFlipped]`
+    pub fn isFlipped(self: Self) bool {
+        return self.object.msgSend(bool, "isFlipped", .{});
+    }
+
+    /// `-[NSView isRotatedFromBase]`
+    pub fn isRotatedFromBase(self: Self) bool {
+        return self.object.msgSend(bool, "isRotatedFromBase", .{});
+    }
+
+    /// `-[NSView isRotatedOrScaledFromBase]`
+    pub fn isRotatedOrScaledFromBase(self: Self) bool {
+        return self.object.msgSend(bool, "isRotatedOrScaledFromBase", .{});
+    }
+
+    /// `-[NSView isOpaque]`
+    pub fn isOpaque(self: Self) bool {
+        return self.object.msgSend(bool, "isOpaque", .{});
+    }
+
+    /// `-[NSView canDrawConcurrently]`
+    pub fn canDrawConcurrently(self: Self) bool {
+        return self.object.msgSend(bool, "canDrawConcurrently", .{});
+    }
+
+    /// `-[NSView setCanDrawConcurrently:]`
+    pub fn setCanDrawConcurrently(self: Self, can_draw_concurrently: bool) void {
+        return self.object.msgSend(void, "setCanDrawConcurrently:", .{can_draw_concurrently});
+    }
+
+    /// `-[NSView canDraw]`
+    pub fn canDraw(self: Self) bool {
+        return self.object.msgSend(bool, "canDraw", .{});
+    }
+
+    /// `-[NSView needsDisplay]`
+    pub fn needsDisplay(self: Self) bool {
+        return self.object.msgSend(bool, "needsDisplay", .{});
+    }
+
+    /// `-[NSView setNeedsDisplay:]`
+    pub fn setNeedsDisplay_(self: Self, needs_display: bool) void {
+        return self.object.msgSend(void, "setNeedsDisplay:", .{needs_display});
+    }
+
+    /// `+[NSView focusView]`
+    pub fn focusView() ?View {
+        return class().msgSend(?View, "focusView", .{});
+    }
+
+    /// `-[NSView visibleRect]`
+    pub fn visibleRect(self: Self) cg.Rect {
+        return self.object.msgSend(cg.Rect, "visibleRect", .{});
+    }
+
+    /// `-[NSView needsPanelToBecomeKey]`
+    pub fn needsPanelToBecomeKey(self: Self) bool {
+        return self.object.msgSend(bool, "needsPanelToBecomeKey", .{});
+    }
+
+    /// `-[NSView mouseDownCanMoveWindow]`
+    pub fn mouseDownCanMoveWindow(self: Self) bool {
+        return self.object.msgSend(bool, "mouseDownCanMoveWindow", .{});
+    }
+
+    /// `-[NSView acceptsTouchEvents]`
+    pub fn acceptsTouchEvents(self: Self) bool {
+        return self.object.msgSend(bool, "acceptsTouchEvents", .{});
+    }
+
+    /// `-[NSView setAcceptsTouchEvents:]`
+    pub fn setAcceptsTouchEvents(self: Self, accepts_touch_events: bool) void {
+        return self.object.msgSend(void, "setAcceptsTouchEvents:", .{accepts_touch_events});
+    }
+
+    /// `-[NSView wantsRestingTouches]`
+    pub fn wantsRestingTouches(self: Self) bool {
+        return self.object.msgSend(bool, "wantsRestingTouches", .{});
+    }
+
+    /// `-[NSView setWantsRestingTouches:]`
+    pub fn setWantsRestingTouches(self: Self, wants_resting_touches: bool) void {
+        return self.object.msgSend(void, "setWantsRestingTouches:", .{wants_resting_touches});
+    }
+
+    /// `-[NSView layerContentsRedrawPolicy]`
+    pub fn layerContentsRedrawPolicy(self: Self) ViewLayerContentsRedrawPolicy {
+        return self.object.msgSend(ViewLayerContentsRedrawPolicy, "layerContentsRedrawPolicy", .{});
+    }
+
+    /// `-[NSView setLayerContentsRedrawPolicy:]`
+    pub fn setLayerContentsRedrawPolicy(
+        self: Self,
+        layer_contents_redraw_policy: ViewLayerContentsRedrawPolicy,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setLayerContentsRedrawPolicy:",
+            .{layer_contents_redraw_policy},
+        );
+    }
+
+    /// `-[NSView layerContentsPlacement]`
+    pub fn layerContentsPlacement(self: Self) ViewLayerContentsPlacement {
+        return self.object.msgSend(ViewLayerContentsPlacement, "layerContentsPlacement", .{});
+    }
+
+    /// `-[NSView setLayerContentsPlacement:]`
+    pub fn setLayerContentsPlacement(
+        self: Self,
+        layer_contents_placement: ViewLayerContentsPlacement,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setLayerContentsPlacement:",
+            .{layer_contents_placement},
+        );
+    }
+
+    /// `-[NSView wantsLayer]`
+    pub fn wantsLayer(self: Self) bool {
+        return self.object.msgSend(bool, "wantsLayer", .{});
+    }
+
+    /// `-[NSView setWantsLayer:]`
+    pub fn setWantsLayer(self: Self, wants_layer: bool) void {
+        return self.object.msgSend(void, "setWantsLayer:", .{wants_layer});
+    }
+
+    /// `-[NSView layer]`
+    pub fn layer(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "layer", .{});
+    }
+
+    /// `-[NSView setLayer:]`
+    pub fn setLayer(self: Self, layer_: ?objc.Object) void {
+        return self.object.msgSend(void, "setLayer:", .{layer_});
+    }
+
+    /// `-[NSView wantsUpdateLayer]`
+    pub fn wantsUpdateLayer(self: Self) bool {
+        return self.object.msgSend(bool, "wantsUpdateLayer", .{});
+    }
+
+    /// `-[NSView canDrawSubviewsIntoLayer]`
+    pub fn canDrawSubviewsIntoLayer(self: Self) bool {
+        return self.object.msgSend(bool, "canDrawSubviewsIntoLayer", .{});
+    }
+
+    /// `-[NSView setCanDrawSubviewsIntoLayer:]`
+    pub fn setCanDrawSubviewsIntoLayer(self: Self, can_draw_subviews_into_layer: bool) void {
+        return self.object.msgSend(
+            void,
+            "setCanDrawSubviewsIntoLayer:",
+            .{can_draw_subviews_into_layer},
+        );
+    }
+
+    /// `-[NSView needsLayout]`
+    pub fn needsLayout(self: Self) bool {
+        return self.object.msgSend(bool, "needsLayout", .{});
+    }
+
+    /// `-[NSView setNeedsLayout:]`
+    pub fn setNeedsLayout(self: Self, needs_layout: bool) void {
+        return self.object.msgSend(void, "setNeedsLayout:", .{needs_layout});
+    }
+
+    /// `-[NSView alphaValue]`
+    pub fn alphaValue(self: Self) cg.Float {
+        return self.object.msgSend(cg.Float, "alphaValue", .{});
+    }
+
+    /// `-[NSView setAlphaValue:]`
+    pub fn setAlphaValue(self: Self, alpha_value: cg.Float) void {
+        return self.object.msgSend(void, "setAlphaValue:", .{alpha_value});
+    }
+
+    /// `-[NSView layerUsesCoreImageFilters]`
+    pub fn layerUsesCoreImageFilters(self: Self) bool {
+        return self.object.msgSend(bool, "layerUsesCoreImageFilters", .{});
+    }
+
+    /// `-[NSView setLayerUsesCoreImageFilters:]`
+    pub fn setLayerUsesCoreImageFilters(self: Self, layer_uses_core_image_filters: bool) void {
+        return self.object.msgSend(
+            void,
+            "setLayerUsesCoreImageFilters:",
+            .{layer_uses_core_image_filters},
+        );
+    }
+
+    /// `-[NSView backgroundFilters]`
+    pub fn backgroundFilters(self: Self) foundation.Array(objc.Object) {
+        return self.object.msgSend(foundation.Array(objc.Object), "backgroundFilters", .{});
+    }
+
+    /// `-[NSView setBackgroundFilters:]`
+    pub fn setBackgroundFilters(
+        self: Self,
+        background_filters: foundation.Array(objc.Object),
+    ) void {
+        return self.object.msgSend(void, "setBackgroundFilters:", .{background_filters});
+    }
+
+    /// `-[NSView compositingFilter]`
+    pub fn compositingFilter(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "compositingFilter", .{});
+    }
+
+    /// `-[NSView setCompositingFilter:]`
+    pub fn setCompositingFilter(self: Self, compositing_filter: ?objc.Object) void {
+        return self.object.msgSend(void, "setCompositingFilter:", .{compositing_filter});
+    }
+
+    /// `-[NSView contentFilters]`
+    pub fn contentFilters(self: Self) foundation.Array(objc.Object) {
+        return self.object.msgSend(foundation.Array(objc.Object), "contentFilters", .{});
+    }
+
+    /// `-[NSView setContentFilters:]`
+    pub fn setContentFilters(self: Self, content_filters: foundation.Array(objc.Object)) void {
+        return self.object.msgSend(void, "setContentFilters:", .{content_filters});
+    }
+
+    /// `-[NSView shadow]`
+    pub fn shadow(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "shadow", .{});
+    }
+
+    /// `-[NSView setShadow:]`
+    pub fn setShadow(self: Self, shadow_: ?objc.Object) void {
+        return self.object.msgSend(void, "setShadow:", .{shadow_});
+    }
+
+    /// `-[NSView clipsToBounds]`
+    pub fn clipsToBounds(self: Self) bool {
+        return self.object.msgSend(bool, "clipsToBounds", .{});
+    }
+
+    /// `-[NSView setClipsToBounds:]`
+    pub fn setClipsToBounds(self: Self, clips_to_bounds: bool) void {
+        return self.object.msgSend(void, "setClipsToBounds:", .{clips_to_bounds});
+    }
+
+    /// `-[NSView postsBoundsChangedNotifications]`
+    pub fn postsBoundsChangedNotifications(self: Self) bool {
+        return self.object.msgSend(bool, "postsBoundsChangedNotifications", .{});
+    }
+
+    /// `-[NSView setPostsBoundsChangedNotifications:]`
+    pub fn setPostsBoundsChangedNotifications(
+        self: Self,
+        posts_bounds_changed_notifications: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setPostsBoundsChangedNotifications:",
+            .{posts_bounds_changed_notifications},
+        );
+    }
+
+    /// `-[NSView enclosingScrollView]`
+    pub fn enclosingScrollView(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "enclosingScrollView", .{});
+    }
+
+    /// `+[NSView defaultMenu]`
+    pub fn defaultMenu() ?Menu {
+        return class().msgSend(?Menu, "defaultMenu", .{});
+    }
+
+    /// `-[NSView toolTip]`
+    pub fn toolTip(self: Self) ?foundation.String {
+        return self.object.msgSend(?foundation.String, "toolTip", .{});
+    }
+
+    /// `-[NSView setToolTip:]`
+    pub fn setToolTip(self: Self, tool_tip: ?foundation.String) void {
+        return self.object.msgSend(void, "setToolTip:", .{tool_tip});
+    }
+
+    /// `-[NSView inLiveResize]`
+    pub fn inLiveResize(self: Self) bool {
+        return self.object.msgSend(bool, "inLiveResize", .{});
+    }
+
+    /// `-[NSView preservesContentDuringLiveResize]`
+    pub fn preservesContentDuringLiveResize(self: Self) bool {
+        return self.object.msgSend(bool, "preservesContentDuringLiveResize", .{});
+    }
+
+    /// `-[NSView rectPreservedDuringLiveResize]`
+    pub fn rectPreservedDuringLiveResize(self: Self) cg.Rect {
+        return self.object.msgSend(cg.Rect, "rectPreservedDuringLiveResize", .{});
+    }
+
+    /// `-[NSView inputContext]`
+    pub fn inputContext(self: Self) ?TextInputContext {
+        return self.object.msgSend(?TextInputContext, "inputContext", .{});
+    }
+
+    /// `-[NSView userInterfaceLayoutDirection]`
+    pub fn userInterfaceLayoutDirection(self: Self) UserInterfaceLayoutDirection {
+        return self.object.msgSend(
+            UserInterfaceLayoutDirection,
+            "userInterfaceLayoutDirection",
+            .{},
+        );
+    }
+
+    /// `-[NSView setUserInterfaceLayoutDirection:]`
+    pub fn setUserInterfaceLayoutDirection(
+        self: Self,
+        user_interface_layout_direction: UserInterfaceLayoutDirection,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setUserInterfaceLayoutDirection:",
+            .{user_interface_layout_direction},
+        );
+    }
+
+    /// `+[NSView isCompatibleWithResponsiveScrolling]`
+    pub fn isCompatibleWithResponsiveScrolling() bool {
+        return class().msgSend(bool, "isCompatibleWithResponsiveScrolling", .{});
+    }
+
+    /// `-[NSView preparedContentRect]`
+    pub fn preparedContentRect(self: Self) cg.Rect {
+        return self.object.msgSend(cg.Rect, "preparedContentRect", .{});
+    }
+
+    /// `-[NSView setPreparedContentRect:]`
+    pub fn setPreparedContentRect(self: Self, prepared_content_rect: cg.Rect) void {
+        return self.object.msgSend(void, "setPreparedContentRect:", .{prepared_content_rect});
+    }
+
+    /// `-[NSView allowsVibrancy]`
+    pub fn allowsVibrancy(self: Self) bool {
+        return self.object.msgSend(bool, "allowsVibrancy", .{});
+    }
+
+    /// `-[NSView setKeyboardFocusRingNeedsDisplayInRect:]`
+    pub fn setKeyboardFocusRingNeedsDisplayInRect(self: Self, rect: cg.Rect) void {
+        return self.object.msgSend(void, "setKeyboardFocusRingNeedsDisplayInRect:", .{rect});
+    }
+
+    /// `-[NSView drawFocusRingMask]`
+    pub fn drawFocusRingMask(self: Self) void {
+        return self.object.msgSend(void, "drawFocusRingMask", .{});
+    }
+
+    /// `-[NSView noteFocusRingMaskChanged]`
+    pub fn noteFocusRingMaskChanged(self: Self) void {
+        return self.object.msgSend(void, "noteFocusRingMaskChanged", .{});
+    }
+
+    /// `-[NSView nextKeyView]`
+    pub fn nextKeyView(self: Self) ?View {
+        return self.object.msgSend(?View, "nextKeyView", .{});
+    }
+
+    /// `-[NSView setNextKeyView:]`
+    pub fn setNextKeyView(self: Self, next_key_view: ?View) void {
+        return self.object.msgSend(void, "setNextKeyView:", .{next_key_view});
+    }
+
+    /// `-[NSView previousKeyView]`
+    pub fn previousKeyView(self: Self) ?View {
+        return self.object.msgSend(?View, "previousKeyView", .{});
+    }
+
+    /// `-[NSView nextValidKeyView]`
+    pub fn nextValidKeyView(self: Self) ?View {
+        return self.object.msgSend(?View, "nextValidKeyView", .{});
+    }
+
+    /// `-[NSView previousValidKeyView]`
+    pub fn previousValidKeyView(self: Self) ?View {
+        return self.object.msgSend(?View, "previousValidKeyView", .{});
+    }
+
+    /// `-[NSView canBecomeKeyView]`
+    pub fn canBecomeKeyView(self: Self) bool {
+        return self.object.msgSend(bool, "canBecomeKeyView", .{});
+    }
+
+    /// `-[NSView focusRingType]`
+    pub fn focusRingType(self: Self) FocusRingType {
+        return self.object.msgSend(FocusRingType, "focusRingType", .{});
+    }
+
+    /// `-[NSView setFocusRingType:]`
+    pub fn setFocusRingType(self: Self, focus_ring_type: FocusRingType) void {
+        return self.object.msgSend(void, "setFocusRingType:", .{focus_ring_type});
+    }
+
+    /// `+[NSView defaultFocusRingType]`
+    pub fn defaultFocusRingType() FocusRingType {
+        return class().msgSend(FocusRingType, "defaultFocusRingType", .{});
+    }
+
+    /// `-[NSView focusRingMaskBounds]`
+    pub fn focusRingMaskBounds(self: Self) cg.Rect {
+        return self.object.msgSend(cg.Rect, "focusRingMaskBounds", .{});
+    }
+
+    /// `-[NSView writeEPSInsideRect:toPasteboard:]`
+    pub fn writeEPSInsideRectToPasteboard(self: Self, rect: cg.Rect, pasteboard: Pasteboard) void {
+        return self.object.msgSend(void, "writeEPSInsideRect:toPasteboard:", .{ rect, pasteboard });
+    }
+
+    /// `-[NSView dataWithEPSInsideRect:]`
+    pub fn dataWithEPSInsideRect(self: Self, rect: cg.Rect) foundation.Data {
+        return self.object.msgSend(foundation.Data, "dataWithEPSInsideRect:", .{rect});
+    }
+
+    /// `-[NSView writePDFInsideRect:toPasteboard:]`
+    pub fn writePDFInsideRectToPasteboard(self: Self, rect: cg.Rect, pasteboard: Pasteboard) void {
+        return self.object.msgSend(void, "writePDFInsideRect:toPasteboard:", .{ rect, pasteboard });
+    }
+
+    /// `-[NSView dataWithPDFInsideRect:]`
+    pub fn dataWithPDFInsideRect(self: Self, rect: cg.Rect) foundation.Data {
+        return self.object.msgSend(foundation.Data, "dataWithPDFInsideRect:", .{rect});
+    }
+
+    /// `-[NSView print:]`
+    pub fn print(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "print:", .{sender});
+    }
+
+    /// `-[NSView knowsPageRange:]`
+    pub fn knowsPageRange(self: Self, range: ?*objc.Range) bool {
+        return self.object.msgSend(bool, "knowsPageRange:", .{range});
+    }
+
+    /// `-[NSView adjustPageWidthNew:left:right:limit:]`
+    pub fn adjustPageWidthNewLeftRightLimit(
+        self: Self,
+        new_right: ?*cg.Float,
+        old_left: cg.Float,
+        old_right: cg.Float,
+        right_limit: cg.Float,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "adjustPageWidthNew:left:right:limit:",
+            .{ new_right, old_left, old_right, right_limit },
+        );
+    }
+
+    /// `-[NSView adjustPageHeightNew:top:bottom:limit:]`
+    pub fn adjustPageHeightNewTopBottomLimit(
+        self: Self,
+        new_bottom: ?*cg.Float,
+        old_top: cg.Float,
+        old_bottom: cg.Float,
+        bottom_limit: cg.Float,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "adjustPageHeightNew:top:bottom:limit:",
+            .{ new_bottom, old_top, old_bottom, bottom_limit },
+        );
+    }
+
+    /// `-[NSView rectForPage:]`
+    pub fn rectForPage(self: Self, page: objc.Integer) cg.Rect {
+        return self.object.msgSend(cg.Rect, "rectForPage:", .{page});
+    }
+
+    /// `-[NSView locationOfPrintRect:]`
+    pub fn locationOfPrintRect(self: Self, rect: cg.Rect) cg.Point {
+        return self.object.msgSend(cg.Point, "locationOfPrintRect:", .{rect});
+    }
+
+    /// `-[NSView drawPageBorderWithSize:]`
+    pub fn drawPageBorderWithSize(self: Self, border_size: cg.Size) void {
+        return self.object.msgSend(void, "drawPageBorderWithSize:", .{border_size});
+    }
+
+    /// `-[NSView drawSheetBorderWithSize:]`
+    pub fn drawSheetBorderWithSize(self: Self, border_size: cg.Size) void {
+        return self.object.msgSend(void, "drawSheetBorderWithSize:", .{border_size});
+    }
+
+    /// `-[NSView beginDocument]`
+    pub fn beginDocument(self: Self) void {
+        return self.object.msgSend(void, "beginDocument", .{});
+    }
+
+    /// `-[NSView endDocument]`
+    pub fn endDocument(self: Self) void {
+        return self.object.msgSend(void, "endDocument", .{});
+    }
+
+    /// `-[NSView beginPageInRect:atPlacement:]`
+    pub fn beginPageInRectAtPlacement(self: Self, rect: cg.Rect, location: cg.Point) void {
+        return self.object.msgSend(void, "beginPageInRect:atPlacement:", .{ rect, location });
+    }
+
+    /// `-[NSView endPage]`
+    pub fn endPage(self: Self) void {
+        return self.object.msgSend(void, "endPage", .{});
+    }
+
+    /// `-[NSView heightAdjustLimit]`
+    pub fn heightAdjustLimit(self: Self) cg.Float {
+        return self.object.msgSend(cg.Float, "heightAdjustLimit", .{});
+    }
+
+    /// `-[NSView widthAdjustLimit]`
+    pub fn widthAdjustLimit(self: Self) cg.Float {
+        return self.object.msgSend(cg.Float, "widthAdjustLimit", .{});
+    }
+
+    /// `-[NSView pageHeader]`
+    pub fn pageHeader(self: Self) foundation.all.AttributedString {
+        return self.object.msgSend(foundation.all.AttributedString, "pageHeader", .{});
+    }
+
+    /// `-[NSView pageFooter]`
+    pub fn pageFooter(self: Self) foundation.all.AttributedString {
+        return self.object.msgSend(foundation.all.AttributedString, "pageFooter", .{});
+    }
+
+    /// `-[NSView printJobTitle]`
+    pub fn printJobTitle(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "printJobTitle", .{});
+    }
+
+    /// `-[NSView beginDraggingSessionWithItems:gesture:source:]`
+    pub fn beginDraggingSessionWithItemsGestureSource(
+        self: Self,
+        items: foundation.Array(objc.Object),
+        gesture: objc.Object,
+        source: objc.Object,
+    ) ?objc.Object {
+        return self.object.msgSend(
+            ?objc.Object,
+            "beginDraggingSessionWithItems:gesture:source:",
+            .{ items, gesture, source },
+        );
+    }
+
+    /// `-[NSView beginDraggingSessionWithItems:event:source:]`
+    pub fn beginDraggingSessionWithItemsEventSource(
+        self: Self,
+        items: foundation.Array(objc.Object),
+        event: Event,
+        source: objc.Object,
+    ) objc.Object {
+        return self.object.msgSend(
+            objc.Object,
+            "beginDraggingSessionWithItems:event:source:",
+            .{ items, event, source },
+        );
+    }
+
+    /// `-[NSView registerForDraggedTypes:]`
+    pub fn registerForDraggedTypes(self: Self, new_types: foundation.Array(objc.Object)) void {
+        return self.object.msgSend(void, "registerForDraggedTypes:", .{new_types});
+    }
+
+    /// `-[NSView unregisterDraggedTypes]`
+    pub fn unregisterDraggedTypes(self: Self) void {
+        return self.object.msgSend(void, "unregisterDraggedTypes", .{});
+    }
+
+    /// `-[NSView registeredDraggedTypes]`
+    pub fn registeredDraggedTypes(self: Self) foundation.Array(objc.Object) {
+        return self.object.msgSend(foundation.Array(objc.Object), "registeredDraggedTypes", .{});
+    }
+
+    /// `-[NSView enterFullScreenMode:withOptions:]`
+    pub fn enterFullScreenModeWithOptions(
+        self: Self,
+        screen: Screen,
+        options: ?foundation.Dictionary(objc.Object, objc.Object),
+    ) bool {
+        return self.object.msgSend(bool, "enterFullScreenMode:withOptions:", .{ screen, options });
+    }
+
+    /// `-[NSView exitFullScreenModeWithOptions:]`
+    pub fn exitFullScreenModeWithOptions(
+        self: Self,
+        options: ?foundation.Dictionary(objc.Object, objc.Object),
+    ) void {
+        return self.object.msgSend(void, "exitFullScreenModeWithOptions:", .{options});
+    }
+
+    /// `-[NSView isInFullScreenMode]`
+    pub fn isInFullScreenMode(self: Self) bool {
+        return self.object.msgSend(bool, "isInFullScreenMode", .{});
+    }
+
+    /// `-[NSView showDefinitionForAttributedString:atPoint:]`
+    pub fn showDefinitionForAttributedStringAtPoint(
+        self: Self,
+        attr_string: ?foundation.all.AttributedString,
+        text_baseline_origin: cg.Point,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "showDefinitionForAttributedString:atPoint:",
+            .{ attr_string, text_baseline_origin },
+        );
+    }
+
+    /// `-[NSView showDefinitionForAttributedString:range:options:baselineOriginProvider:]`
+    pub fn showDefinitionForAttributedStringRangeOptionsBaselineOriginProvider(
+        self: Self,
+        attr_string: ?foundation.all.AttributedString,
+        target_range: objc.Range,
+        options: ?foundation.Dictionary(objc.Object, objc.Object),
+        origin_provider: ?objc.BlockRef(fn (objc.Range) cg.Point),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "showDefinitionForAttributedString:range:options:baselineOriginProvider:",
+            .{ attr_string, target_range, options, origin_provider },
+        );
+    }
+
+    /// `-[NSView isDrawingFindIndicator]`
+    pub fn isDrawingFindIndicator(self: Self) bool {
+        return self.object.msgSend(bool, "isDrawingFindIndicator", .{});
+    }
+
+    /// `-[NSView addGestureRecognizer:]`
+    pub fn addGestureRecognizer(self: Self, gesture_recognizer: objc.Object) void {
+        return self.object.msgSend(void, "addGestureRecognizer:", .{gesture_recognizer});
+    }
+
+    /// `-[NSView removeGestureRecognizer:]`
+    pub fn removeGestureRecognizer(self: Self, gesture_recognizer: objc.Object) void {
+        return self.object.msgSend(void, "removeGestureRecognizer:", .{gesture_recognizer});
+    }
+
+    /// `-[NSView gestureRecognizers]`
+    pub fn gestureRecognizers(self: Self) foundation.Array(objc.Object) {
+        return self.object.msgSend(foundation.Array(objc.Object), "gestureRecognizers", .{});
+    }
+
+    /// `-[NSView setGestureRecognizers:]`
+    pub fn setGestureRecognizers(
+        self: Self,
+        gesture_recognizers: foundation.Array(objc.Object),
+    ) void {
+        return self.object.msgSend(void, "setGestureRecognizers:", .{gesture_recognizers});
+    }
+
+    /// `-[NSView exclusiveGestureBehavior]`
+    pub fn exclusiveGestureBehavior(self: Self) ViewExclusiveGestureBehavior {
+        return self.object.msgSend(ViewExclusiveGestureBehavior, "exclusiveGestureBehavior", .{});
+    }
+
+    /// `-[NSView setExclusiveGestureBehavior:]`
+    pub fn setExclusiveGestureBehavior(
+        self: Self,
+        exclusive_gesture_behavior: ViewExclusiveGestureBehavior,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setExclusiveGestureBehavior:",
+            .{exclusive_gesture_behavior},
+        );
+    }
+
+    /// `-[NSView allowedTouchTypes]`
+    pub fn allowedTouchTypes(self: Self) TouchTypeMask {
+        return self.object.msgSend(TouchTypeMask, "allowedTouchTypes", .{});
+    }
+
+    /// `-[NSView setAllowedTouchTypes:]`
+    pub fn setAllowedTouchTypes(self: Self, allowed_touch_types: TouchTypeMask) void {
+        return self.object.msgSend(void, "setAllowedTouchTypes:", .{allowed_touch_types});
+    }
+
+    /// `-[NSView safeAreaInsets]`
+    pub fn safeAreaInsets(self: Self) EdgeInsets {
+        return self.object.msgSend(EdgeInsets, "safeAreaInsets", .{});
+    }
+
+    /// `-[NSView additionalSafeAreaInsets]`
+    pub fn additionalSafeAreaInsets(self: Self) EdgeInsets {
+        return self.object.msgSend(EdgeInsets, "additionalSafeAreaInsets", .{});
+    }
+
+    /// `-[NSView setAdditionalSafeAreaInsets:]`
+    pub fn setAdditionalSafeAreaInsets(self: Self, additional_safe_area_insets: EdgeInsets) void {
+        return self.object.msgSend(
+            void,
+            "setAdditionalSafeAreaInsets:",
+            .{additional_safe_area_insets},
+        );
+    }
+
+    /// `-[NSView safeAreaLayoutGuide]`
+    pub fn safeAreaLayoutGuide(self: Self) objc.Object {
+        return self.object.msgSend(objc.Object, "safeAreaLayoutGuide", .{});
+    }
+
+    /// `-[NSView safeAreaRect]`
+    pub fn safeAreaRect(self: Self) cg.Rect {
+        return self.object.msgSend(cg.Rect, "safeAreaRect", .{});
+    }
+
+    /// `-[NSView layoutMarginsGuide]`
+    pub fn layoutMarginsGuide(self: Self) objc.Object {
+        return self.object.msgSend(objc.Object, "layoutMarginsGuide", .{});
+    }
+
+    /// `-[NSView viewDidChangeEffectiveCornerRadii]`
+    pub fn viewDidChangeEffectiveCornerRadii(self: Self) void {
+        return self.object.msgSend(void, "viewDidChangeEffectiveCornerRadii", .{});
+    }
+
+    /// `-[NSView invalidateCornerConfiguration]`
+    pub fn invalidateCornerConfiguration(self: Self) void {
+        return self.object.msgSend(void, "invalidateCornerConfiguration", .{});
+    }
+
+    /// `-[NSView cornerConfiguration]`
+    pub fn cornerConfiguration(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "cornerConfiguration", .{});
+    }
+
+    /// `-[NSView effectiveCornerRadii]`
+    pub fn effectiveCornerRadii(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "effectiveCornerRadii", .{});
+    }
+
+    /// `-[NSView prefersCompactControlSizeMetrics]`
+    pub fn prefersCompactControlSizeMetrics(self: Self) bool {
+        return self.object.msgSend(bool, "prefersCompactControlSizeMetrics", .{});
+    }
+
+    /// `-[NSView setPrefersCompactControlSizeMetrics:]`
+    pub fn setPrefersCompactControlSizeMetrics(
+        self: Self,
+        prefers_compact_control_size_metrics: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setPrefersCompactControlSizeMetrics:",
+            .{prefers_compact_control_size_metrics},
+        );
+    }
+
+    /// `-[NSView addTrackingArea:]`
+    pub fn addTrackingArea(self: Self, tracking_area: TrackingArea) void {
+        return self.object.msgSend(void, "addTrackingArea:", .{tracking_area});
+    }
+
+    /// `-[NSView removeTrackingArea:]`
+    pub fn removeTrackingArea(self: Self, tracking_area: TrackingArea) void {
+        return self.object.msgSend(void, "removeTrackingArea:", .{tracking_area});
+    }
+
+    /// `-[NSView updateTrackingAreas]`
+    pub fn updateTrackingAreas(self: Self) void {
+        return self.object.msgSend(void, "updateTrackingAreas", .{});
+    }
+
+    /// `-[NSView addCursorRect:cursor:]`
+    pub fn addCursorRectCursor(self: Self, rect: cg.Rect, object_: Cursor) void {
+        return self.object.msgSend(void, "addCursorRect:cursor:", .{ rect, object_ });
+    }
+
+    /// `-[NSView removeCursorRect:cursor:]`
+    pub fn removeCursorRectCursor(self: Self, rect: cg.Rect, object_: Cursor) void {
+        return self.object.msgSend(void, "removeCursorRect:cursor:", .{ rect, object_ });
+    }
+
+    /// `-[NSView discardCursorRects]`
+    pub fn discardCursorRects(self: Self) void {
+        return self.object.msgSend(void, "discardCursorRects", .{});
+    }
+
+    /// `-[NSView resetCursorRects]`
+    pub fn resetCursorRects(self: Self) void {
+        return self.object.msgSend(void, "resetCursorRects", .{});
+    }
+
+    /// `-[NSView addTrackingRect:owner:userData:assumeInside:]`
+    pub fn addTrackingRectOwnerUserDataAssumeInside(
+        self: Self,
+        rect: cg.Rect,
+        owner: objc.Object,
+        data: ?*anyopaque,
+        flag: bool,
+    ) objc.Integer {
+        return self.object.msgSend(
+            objc.Integer,
+            "addTrackingRect:owner:userData:assumeInside:",
+            .{ rect, owner, data, flag },
+        );
+    }
+
+    /// `-[NSView removeTrackingRect:]`
+    pub fn removeTrackingRect(self: Self, tag_: objc.Integer) void {
+        return self.object.msgSend(void, "removeTrackingRect:", .{tag_});
+    }
+
+    /// `-[NSView trackingAreas]`
+    pub fn trackingAreas(self: Self) foundation.Array(TrackingArea) {
+        return self.object.msgSend(foundation.Array(TrackingArea), "trackingAreas", .{});
+    }
+
+    /// `-[NSView displayLinkWithTarget:selector:]`
+    pub fn displayLinkWithTargetSelector(
+        self: Self,
+        target_: objc.Object,
+        selector: objc.Sel,
+    ) objc.Object {
+        return self.object.msgSend(
+            objc.Object,
+            "displayLinkWithTarget:selector:",
+            .{ target_, selector },
+        );
+    }
+
+    /// `-[NSView dragImage:at:offset:event:pasteboard:source:slideBack:]`
+    pub fn dragImageAtOffsetEventPasteboardSourceSlideBack(
+        self: Self,
+        image: Image,
+        view_location: cg.Point,
+        initial_offset: cg.Size,
+        event: Event,
+        pboard: Pasteboard,
+        source_obj: objc.Object,
+        slide_flag: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "dragImage:at:offset:event:pasteboard:source:slideBack:",
+            .{ image, view_location, initial_offset, event, pboard, source_obj, slide_flag },
+        );
+    }
+
+    /// `-[NSView dragFile:fromRect:slideBack:event:]`
+    pub fn dragFileFromRectSlideBackEvent(
+        self: Self,
+        filename: foundation.String,
+        rect: cg.Rect,
+        flag: bool,
+        event: Event,
+    ) bool {
+        return self.object.msgSend(
+            bool,
+            "dragFile:fromRect:slideBack:event:",
+            .{ filename, rect, flag, event },
+        );
+    }
+
+    /// `-[NSView dragPromisedFilesOfTypes:fromRect:source:slideBack:event:]`
+    pub fn dragPromisedFilesOfTypesFromRectSourceSlideBackEvent(
+        self: Self,
+        type_array: foundation.Array(foundation.String),
+        rect: cg.Rect,
+        source_object: objc.Object,
+        flag: bool,
+        event: Event,
+    ) bool {
+        return self.object.msgSend(
+            bool,
+            "dragPromisedFilesOfTypes:fromRect:source:slideBack:event:",
+            .{ type_array, rect, source_object, flag, event },
+        );
+    }
+
+    /// `-[NSView convertPointToBase:]`
+    pub fn convertPointToBase(self: Self, point: cg.Point) cg.Point {
+        return self.object.msgSend(cg.Point, "convertPointToBase:", .{point});
+    }
+
+    /// `-[NSView convertPointFromBase:]`
+    pub fn convertPointFromBase(self: Self, point: cg.Point) cg.Point {
+        return self.object.msgSend(cg.Point, "convertPointFromBase:", .{point});
+    }
+
+    /// `-[NSView convertSizeToBase:]`
+    pub fn convertSizeToBase(self: Self, size: cg.Size) cg.Size {
+        return self.object.msgSend(cg.Size, "convertSizeToBase:", .{size});
+    }
+
+    /// `-[NSView convertSizeFromBase:]`
+    pub fn convertSizeFromBase(self: Self, size: cg.Size) cg.Size {
+        return self.object.msgSend(cg.Size, "convertSizeFromBase:", .{size});
+    }
+
+    /// `-[NSView convertRectToBase:]`
+    pub fn convertRectToBase(self: Self, rect: cg.Rect) cg.Rect {
+        return self.object.msgSend(cg.Rect, "convertRectToBase:", .{rect});
+    }
+
+    /// `-[NSView convertRectFromBase:]`
+    pub fn convertRectFromBase(self: Self, rect: cg.Rect) cg.Rect {
+        return self.object.msgSend(cg.Rect, "convertRectFromBase:", .{rect});
+    }
+
+    /// `-[NSView performMnemonic:]`
+    pub fn performMnemonic(self: Self, string: foundation.String) bool {
+        return self.object.msgSend(bool, "performMnemonic:", .{string});
+    }
+
+    /// `-[NSView shouldDrawColor]`
+    pub fn shouldDrawColor(self: Self) bool {
+        return self.object.msgSend(bool, "shouldDrawColor", .{});
+    }
+
+    /// `-[NSView gState]`
+    pub fn gState(self: Self) objc.Integer {
+        return self.object.msgSend(objc.Integer, "gState", .{});
+    }
+
+    /// `-[NSView allocateGState]`
+    pub fn allocateGState(self: Self) void {
+        return self.object.msgSend(void, "allocateGState", .{});
+    }
+
+    /// `-[NSView releaseGState]`
+    pub fn releaseGState(self: Self) void {
+        return self.object.msgSend(void, "releaseGState", .{});
+    }
+
+    /// `-[NSView setUpGState]`
+    pub fn setUpGState(self: Self) void {
+        return self.object.msgSend(void, "setUpGState", .{});
+    }
+
+    /// `-[NSView renewGState]`
+    pub fn renewGState(self: Self) void {
+        return self.object.msgSend(void, "renewGState", .{});
+    }
+
+    /// `-[NSView writingToolsCoordinator]`
+    pub fn writingToolsCoordinator(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "writingToolsCoordinator", .{});
+    }
+
+    /// `-[NSView setWritingToolsCoordinator:]`
+    pub fn setWritingToolsCoordinator(self: Self, writing_tools_coordinator: ?objc.Object) void {
+        return self.object.msgSend(
+            void,
+            "setWritingToolsCoordinator:",
+            .{writing_tools_coordinator},
+        );
+    }
+
+    /// `-[NSView enclosingMenuItem]`
+    pub fn enclosingMenuItem(self: Self) ?MenuItem {
+        return self.object.msgSend(?MenuItem, "enclosingMenuItem", .{});
+    }
+
+    /// `-[NSView candidateListTouchBarItem]`
+    pub fn candidateListTouchBarItem(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "candidateListTouchBarItem", .{});
+    }
+
+    /// `-[NSView reflectScrolledClipView:]`
+    pub fn reflectScrolledClipView(self: Self, clip_view: objc.Object) void {
+        return self.object.msgSend(void, "reflectScrolledClipView:", .{clip_view});
+    }
+
+    /// `-[NSView scrollClipView:toPoint:]`
+    pub fn scrollClipViewToPoint(self: Self, clip_view: objc.Object, point: cg.Point) void {
+        return self.object.msgSend(void, "scrollClipView:toPoint:", .{ clip_view, point });
+    }
+
+    /// `-[NSView addConstraint:]`
+    pub fn addConstraint(self: Self, constraint: objc.Object) void {
+        return self.object.msgSend(void, "addConstraint:", .{constraint});
+    }
+
+    /// `-[NSView addConstraints:]`
+    pub fn addConstraints(self: Self, constraints_: foundation.Array(objc.Object)) void {
+        return self.object.msgSend(void, "addConstraints:", .{constraints_});
+    }
+
+    /// `-[NSView removeConstraint:]`
+    pub fn removeConstraint(self: Self, constraint: objc.Object) void {
+        return self.object.msgSend(void, "removeConstraint:", .{constraint});
+    }
+
+    /// `-[NSView removeConstraints:]`
+    pub fn removeConstraints(self: Self, constraints_: foundation.Array(objc.Object)) void {
+        return self.object.msgSend(void, "removeConstraints:", .{constraints_});
+    }
+
+    /// `-[NSView leadingAnchor]`
+    pub fn leadingAnchor(self: Self) objc.Object {
+        return self.object.msgSend(objc.Object, "leadingAnchor", .{});
+    }
+
+    /// `-[NSView trailingAnchor]`
+    pub fn trailingAnchor(self: Self) objc.Object {
+        return self.object.msgSend(objc.Object, "trailingAnchor", .{});
+    }
+
+    /// `-[NSView leftAnchor]`
+    pub fn leftAnchor(self: Self) objc.Object {
+        return self.object.msgSend(objc.Object, "leftAnchor", .{});
+    }
+
+    /// `-[NSView rightAnchor]`
+    pub fn rightAnchor(self: Self) objc.Object {
+        return self.object.msgSend(objc.Object, "rightAnchor", .{});
+    }
+
+    /// `-[NSView topAnchor]`
+    pub fn topAnchor(self: Self) objc.Object {
+        return self.object.msgSend(objc.Object, "topAnchor", .{});
+    }
+
+    /// `-[NSView bottomAnchor]`
+    pub fn bottomAnchor(self: Self) objc.Object {
+        return self.object.msgSend(objc.Object, "bottomAnchor", .{});
+    }
+
+    /// `-[NSView widthAnchor]`
+    pub fn widthAnchor(self: Self) objc.Object {
+        return self.object.msgSend(objc.Object, "widthAnchor", .{});
+    }
+
+    /// `-[NSView heightAnchor]`
+    pub fn heightAnchor(self: Self) objc.Object {
+        return self.object.msgSend(objc.Object, "heightAnchor", .{});
+    }
+
+    /// `-[NSView centerXAnchor]`
+    pub fn centerXAnchor(self: Self) objc.Object {
+        return self.object.msgSend(objc.Object, "centerXAnchor", .{});
+    }
+
+    /// `-[NSView centerYAnchor]`
+    pub fn centerYAnchor(self: Self) objc.Object {
+        return self.object.msgSend(objc.Object, "centerYAnchor", .{});
+    }
+
+    /// `-[NSView firstBaselineAnchor]`
+    pub fn firstBaselineAnchor(self: Self) objc.Object {
+        return self.object.msgSend(objc.Object, "firstBaselineAnchor", .{});
+    }
+
+    /// `-[NSView lastBaselineAnchor]`
+    pub fn lastBaselineAnchor(self: Self) objc.Object {
+        return self.object.msgSend(objc.Object, "lastBaselineAnchor", .{});
+    }
+
+    /// `-[NSView constraints]`
+    pub fn constraints(self: Self) foundation.Array(objc.Object) {
+        return self.object.msgSend(foundation.Array(objc.Object), "constraints", .{});
+    }
+
+    /// `-[NSView updateConstraintsForSubtreeIfNeeded]`
+    pub fn updateConstraintsForSubtreeIfNeeded(self: Self) void {
+        return self.object.msgSend(void, "updateConstraintsForSubtreeIfNeeded", .{});
+    }
+
+    /// `-[NSView updateConstraints]`
+    pub fn updateConstraints(self: Self) void {
+        return self.object.msgSend(void, "updateConstraints", .{});
+    }
+
+    /// `-[NSView needsUpdateConstraints]`
+    pub fn needsUpdateConstraints(self: Self) bool {
+        return self.object.msgSend(bool, "needsUpdateConstraints", .{});
+    }
+
+    /// `-[NSView setNeedsUpdateConstraints:]`
+    pub fn setNeedsUpdateConstraints(self: Self, needs_update_constraints: bool) void {
+        return self.object.msgSend(
+            void,
+            "setNeedsUpdateConstraints:",
+            .{needs_update_constraints},
+        );
+    }
+
+    /// `-[NSView translatesAutoresizingMaskIntoConstraints]`
+    pub fn translatesAutoresizingMaskIntoConstraints(self: Self) bool {
+        return self.object.msgSend(bool, "translatesAutoresizingMaskIntoConstraints", .{});
+    }
+
+    /// `-[NSView setTranslatesAutoresizingMaskIntoConstraints:]`
+    pub fn setTranslatesAutoresizingMaskIntoConstraints(
+        self: Self,
+        translates_autoresizing_mask_into_constraints: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setTranslatesAutoresizingMaskIntoConstraints:",
+            .{translates_autoresizing_mask_into_constraints},
+        );
+    }
+
+    /// `+[NSView requiresConstraintBasedLayout]`
+    pub fn requiresConstraintBasedLayout() bool {
+        return class().msgSend(bool, "requiresConstraintBasedLayout", .{});
+    }
+
+    /// `-[NSView alignmentRectForFrame:]`
+    pub fn alignmentRectForFrame(self: Self, frame_: cg.Rect) cg.Rect {
+        return self.object.msgSend(cg.Rect, "alignmentRectForFrame:", .{frame_});
+    }
+
+    /// `-[NSView frameForAlignmentRect:]`
+    pub fn frameForAlignmentRect(self: Self, alignment_rect: cg.Rect) cg.Rect {
+        return self.object.msgSend(cg.Rect, "frameForAlignmentRect:", .{alignment_rect});
+    }
+
+    /// `-[NSView invalidateIntrinsicContentSize]`
+    pub fn invalidateIntrinsicContentSize(self: Self) void {
+        return self.object.msgSend(void, "invalidateIntrinsicContentSize", .{});
+    }
+
+    /// `-[NSView contentHuggingPriorityForOrientation:]`
+    pub fn contentHuggingPriorityForOrientation(
+        self: Self,
+        orientation: LayoutConstraintOrientation,
+    ) f32 {
+        return self.object.msgSend(f32, "contentHuggingPriorityForOrientation:", .{orientation});
+    }
+
+    /// `-[NSView setContentHuggingPriority:forOrientation:]`
+    pub fn setContentHuggingPriorityForOrientation(
+        self: Self,
+        priority: f32,
+        orientation: LayoutConstraintOrientation,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setContentHuggingPriority:forOrientation:",
+            .{ priority, orientation },
+        );
+    }
+
+    /// `-[NSView contentCompressionResistancePriorityForOrientation:]`
+    pub fn contentCompressionResistancePriorityForOrientation(
+        self: Self,
+        orientation: LayoutConstraintOrientation,
+    ) f32 {
+        return self.object.msgSend(
+            f32,
+            "contentCompressionResistancePriorityForOrientation:",
+            .{orientation},
+        );
+    }
+
+    /// `-[NSView setContentCompressionResistancePriority:forOrientation:]`
+    pub fn setContentCompressionResistancePriorityForOrientation(
+        self: Self,
+        priority: f32,
+        orientation: LayoutConstraintOrientation,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setContentCompressionResistancePriority:forOrientation:",
+            .{ priority, orientation },
+        );
+    }
+
+    /// `-[NSView alignmentRectInsets]`
+    pub fn alignmentRectInsets(self: Self) EdgeInsets {
+        return self.object.msgSend(EdgeInsets, "alignmentRectInsets", .{});
+    }
+
+    /// `-[NSView firstBaselineOffsetFromTop]`
+    pub fn firstBaselineOffsetFromTop(self: Self) cg.Float {
+        return self.object.msgSend(cg.Float, "firstBaselineOffsetFromTop", .{});
+    }
+
+    /// `-[NSView lastBaselineOffsetFromBottom]`
+    pub fn lastBaselineOffsetFromBottom(self: Self) cg.Float {
+        return self.object.msgSend(cg.Float, "lastBaselineOffsetFromBottom", .{});
+    }
+
+    /// `-[NSView baselineOffsetFromBottom]`
+    pub fn baselineOffsetFromBottom(self: Self) cg.Float {
+        return self.object.msgSend(cg.Float, "baselineOffsetFromBottom", .{});
+    }
+
+    /// `-[NSView intrinsicContentSize]`
+    pub fn intrinsicContentSize(self: Self) cg.Size {
+        return self.object.msgSend(cg.Size, "intrinsicContentSize", .{});
+    }
+
+    /// `-[NSView isHorizontalContentSizeConstraintActive]`
+    pub fn isHorizontalContentSizeConstraintActive(self: Self) bool {
+        return self.object.msgSend(bool, "isHorizontalContentSizeConstraintActive", .{});
+    }
+
+    /// `-[NSView setHorizontalContentSizeConstraintActive:]`
+    pub fn setHorizontalContentSizeConstraintActive(
+        self: Self,
+        horizontal_content_size_constraint_active: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setHorizontalContentSizeConstraintActive:",
+            .{horizontal_content_size_constraint_active},
+        );
+    }
+
+    /// `-[NSView isVerticalContentSizeConstraintActive]`
+    pub fn isVerticalContentSizeConstraintActive(self: Self) bool {
+        return self.object.msgSend(bool, "isVerticalContentSizeConstraintActive", .{});
+    }
+
+    /// `-[NSView setVerticalContentSizeConstraintActive:]`
+    pub fn setVerticalContentSizeConstraintActive(
+        self: Self,
+        vertical_content_size_constraint_active: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setVerticalContentSizeConstraintActive:",
+            .{vertical_content_size_constraint_active},
+        );
+    }
+
+    /// `-[NSView fittingSize]`
+    pub fn fittingSize(self: Self) cg.Size {
+        return self.object.msgSend(cg.Size, "fittingSize", .{});
+    }
+
+    /// `-[NSView constraintsAffectingLayoutForOrientation:]`
+    pub fn constraintsAffectingLayoutForOrientation(
+        self: Self,
+        orientation: LayoutConstraintOrientation,
+    ) foundation.Array(objc.Object) {
+        return self.object.msgSend(
+            foundation.Array(objc.Object),
+            "constraintsAffectingLayoutForOrientation:",
+            .{orientation},
+        );
+    }
+
+    /// `-[NSView exerciseAmbiguityInLayout]`
+    pub fn exerciseAmbiguityInLayout(self: Self) void {
+        return self.object.msgSend(void, "exerciseAmbiguityInLayout", .{});
+    }
+
+    /// `-[NSView hasAmbiguousLayout]`
+    pub fn hasAmbiguousLayout(self: Self) bool {
+        return self.object.msgSend(bool, "hasAmbiguousLayout", .{});
+    }
+
+    /// `-[NSView addLayoutGuide:]`
+    pub fn addLayoutGuide(self: Self, guide: objc.Object) void {
+        return self.object.msgSend(void, "addLayoutGuide:", .{guide});
+    }
+
+    /// `-[NSView removeLayoutGuide:]`
+    pub fn removeLayoutGuide(self: Self, guide: objc.Object) void {
+        return self.object.msgSend(void, "removeLayoutGuide:", .{guide});
+    }
+
+    /// `-[NSView layoutGuides]`
+    pub fn layoutGuides(self: Self) foundation.Array(objc.Object) {
+        return self.object.msgSend(foundation.Array(objc.Object), "layoutGuides", .{});
+    }
+
+    /// `-[NSView rulerView:shouldMoveMarker:]`
+    pub fn rulerViewShouldMoveMarker(self: Self, ruler: objc.Object, marker: objc.Object) bool {
+        return self.object.msgSend(bool, "rulerView:shouldMoveMarker:", .{ ruler, marker });
+    }
+
+    /// `-[NSView rulerView:willMoveMarker:toLocation:]`
+    pub fn rulerViewWillMoveMarkerToLocation(
+        self: Self,
+        ruler: objc.Object,
+        marker: objc.Object,
+        location: cg.Float,
+    ) cg.Float {
+        return self.object.msgSend(
+            cg.Float,
+            "rulerView:willMoveMarker:toLocation:",
+            .{ ruler, marker, location },
+        );
+    }
+
+    /// `-[NSView rulerView:didMoveMarker:]`
+    pub fn rulerViewDidMoveMarker(self: Self, ruler: objc.Object, marker: objc.Object) void {
+        return self.object.msgSend(void, "rulerView:didMoveMarker:", .{ ruler, marker });
+    }
+
+    /// `-[NSView rulerView:shouldRemoveMarker:]`
+    pub fn rulerViewShouldRemoveMarker(self: Self, ruler: objc.Object, marker: objc.Object) bool {
+        return self.object.msgSend(bool, "rulerView:shouldRemoveMarker:", .{ ruler, marker });
+    }
+
+    /// `-[NSView rulerView:didRemoveMarker:]`
+    pub fn rulerViewDidRemoveMarker(self: Self, ruler: objc.Object, marker: objc.Object) void {
+        return self.object.msgSend(void, "rulerView:didRemoveMarker:", .{ ruler, marker });
+    }
+
+    /// `-[NSView rulerView:shouldAddMarker:]`
+    pub fn rulerViewShouldAddMarker(self: Self, ruler: objc.Object, marker: objc.Object) bool {
+        return self.object.msgSend(bool, "rulerView:shouldAddMarker:", .{ ruler, marker });
+    }
+
+    /// `-[NSView rulerView:willAddMarker:atLocation:]`
+    pub fn rulerViewWillAddMarkerAtLocation(
+        self: Self,
+        ruler: objc.Object,
+        marker: objc.Object,
+        location: cg.Float,
+    ) cg.Float {
+        return self.object.msgSend(
+            cg.Float,
+            "rulerView:willAddMarker:atLocation:",
+            .{ ruler, marker, location },
+        );
+    }
+
+    /// `-[NSView rulerView:didAddMarker:]`
+    pub fn rulerViewDidAddMarker(self: Self, ruler: objc.Object, marker: objc.Object) void {
+        return self.object.msgSend(void, "rulerView:didAddMarker:", .{ ruler, marker });
+    }
+
+    /// `-[NSView rulerView:handleMouseDown:]`
+    pub fn rulerViewHandleMouseDown(self: Self, ruler: objc.Object, event: Event) void {
+        return self.object.msgSend(void, "rulerView:handleMouseDown:", .{ ruler, event });
+    }
+
+    /// `-[NSView rulerView:willSetClientView:]`
+    pub fn rulerViewWillSetClientView(self: Self, ruler: objc.Object, new_client: View) void {
+        return self.object.msgSend(void, "rulerView:willSetClientView:", .{ ruler, new_client });
+    }
+
+    /// `-[NSView rulerView:locationForPoint:]`
+    pub fn rulerViewLocationForPoint(self: Self, ruler: objc.Object, point: cg.Point) cg.Float {
+        return self.object.msgSend(cg.Float, "rulerView:locationForPoint:", .{ ruler, point });
+    }
+
+    /// `-[NSView rulerView:pointForLocation:]`
+    pub fn rulerViewPointForLocation(self: Self, ruler: objc.Object, point: cg.Float) cg.Point {
+        return self.object.msgSend(cg.Point, "rulerView:pointForLocation:", .{ ruler, point });
+    }
+
+    /// `-[NSView wantsBestResolutionOpenGLSurface]`
+    pub fn wantsBestResolutionOpenGLSurface(self: Self) bool {
+        return self.object.msgSend(bool, "wantsBestResolutionOpenGLSurface", .{});
+    }
+
+    /// `-[NSView setWantsBestResolutionOpenGLSurface:]`
+    pub fn setWantsBestResolutionOpenGLSurface(
+        self: Self,
+        wants_best_resolution_open_gl_surface: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setWantsBestResolutionOpenGLSurface:",
+            .{wants_best_resolution_open_gl_surface},
+        );
+    }
+
+    /// `-[NSView wantsExtendedDynamicRangeOpenGLSurface]`
+    pub fn wantsExtendedDynamicRangeOpenGLSurface(self: Self) bool {
+        return self.object.msgSend(bool, "wantsExtendedDynamicRangeOpenGLSurface", .{});
+    }
+
+    /// `-[NSView setWantsExtendedDynamicRangeOpenGLSurface:]`
+    pub fn setWantsExtendedDynamicRangeOpenGLSurface(
+        self: Self,
+        wants_extended_dynamic_range_open_gl_surface: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setWantsExtendedDynamicRangeOpenGLSurface:",
+            .{wants_extended_dynamic_range_open_gl_surface},
+        );
+    }
+
+    /// `-[NSView pressureConfiguration]`
+    pub fn pressureConfiguration(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "pressureConfiguration", .{});
+    }
+
+    /// `-[NSView setPressureConfiguration:]`
+    pub fn setPressureConfiguration(self: Self, pressure_configuration: ?objc.Object) void {
+        return self.object.msgSend(void, "setPressureConfiguration:", .{pressure_configuration});
+    }
+
+    /// `-[NSView animator]`
+    pub fn animator(self: Self) Control {
+        return self.object.msgSend(Control, "animator", .{});
+    }
+
+    /// `-[NSView animationForKey:]`
+    pub fn animationForKey(self: Self, key: foundation.String) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "animationForKey:", .{key});
+    }
+
+    /// `+[NSView defaultAnimationForKey:]`
+    pub fn defaultAnimationForKey(key: foundation.String) ?objc.Object {
+        return class().msgSend(?objc.Object, "defaultAnimationForKey:", .{key});
+    }
+
+    /// `-[NSView animations]`
+    pub fn animations(self: Self) foundation.Dictionary(objc.Object, objc.Object) {
+        return self.object.msgSend(
+            foundation.Dictionary(objc.Object, objc.Object),
+            "animations",
+            .{},
+        );
+    }
+
+    /// `-[NSView setAnimations:]`
+    pub fn setAnimations(
+        self: Self,
+        animations_: foundation.Dictionary(objc.Object, objc.Object),
+    ) void {
+        return self.object.msgSend(void, "setAnimations:", .{animations_});
+    }
+
+    /// `-[NSView identifier]`
+    pub fn identifier(self: Self) ?foundation.String {
+        return self.object.msgSend(?foundation.String, "identifier", .{});
+    }
+
+    /// `-[NSView setIdentifier:]`
+    pub fn setIdentifier(self: Self, identifier_: ?foundation.String) void {
+        return self.object.msgSend(void, "setIdentifier:", .{identifier_});
+    }
+
+    /// `-[NSView appearance]`
+    pub fn appearance(self: Self) ?Appearance {
+        return self.object.msgSend(?Appearance, "appearance", .{});
+    }
+
+    /// `-[NSView setAppearance:]`
+    pub fn setAppearance(self: Self, appearance_: ?Appearance) void {
+        return self.object.msgSend(void, "setAppearance:", .{appearance_});
+    }
+
+    /// `-[NSView effectiveAppearance]`
+    pub fn effectiveAppearance(self: Self) Appearance {
+        return self.object.msgSend(Appearance, "effectiveAppearance", .{});
+    }
+
+    /// `-[NSResponder init]`
+    pub fn init(self: Self) Control {
+        return self.object.msgSend(Control, "init", .{});
+    }
+
+    /// `-[NSResponder tryToPerform:with:]`
+    pub fn tryToPerformWith(self: Self, action_: objc.Sel, object_: ?objc.Object) bool {
+        return self.object.msgSend(bool, "tryToPerform:with:", .{ action_, object_ });
+    }
+
+    /// `-[NSResponder validRequestorForSendType:returnType:]`
+    pub fn validRequestorForSendTypeReturnType(
+        self: Self,
+        send_type: ?foundation.String,
+        return_type: ?foundation.String,
+    ) ?objc.Object {
+        return self.object.msgSend(
+            ?objc.Object,
+            "validRequestorForSendType:returnType:",
+            .{ send_type, return_type },
+        );
+    }
+
+    /// `-[NSResponder mouseDown:]`
+    pub fn mouseDown(self: Self, event: Event) void {
+        return self.object.msgSend(void, "mouseDown:", .{event});
+    }
+
+    /// `-[NSResponder rightMouseDown:]`
+    pub fn rightMouseDown(self: Self, event: Event) void {
+        return self.object.msgSend(void, "rightMouseDown:", .{event});
+    }
+
+    /// `-[NSResponder otherMouseDown:]`
+    pub fn otherMouseDown(self: Self, event: Event) void {
+        return self.object.msgSend(void, "otherMouseDown:", .{event});
+    }
+
+    /// `-[NSResponder mouseUp:]`
+    pub fn mouseUp(self: Self, event: Event) void {
+        return self.object.msgSend(void, "mouseUp:", .{event});
+    }
+
+    /// `-[NSResponder rightMouseUp:]`
+    pub fn rightMouseUp(self: Self, event: Event) void {
+        return self.object.msgSend(void, "rightMouseUp:", .{event});
+    }
+
+    /// `-[NSResponder otherMouseUp:]`
+    pub fn otherMouseUp(self: Self, event: Event) void {
+        return self.object.msgSend(void, "otherMouseUp:", .{event});
+    }
+
+    /// `-[NSResponder mouseMoved:]`
+    pub fn mouseMoved(self: Self, event: Event) void {
+        return self.object.msgSend(void, "mouseMoved:", .{event});
+    }
+
+    /// `-[NSResponder mouseDragged:]`
+    pub fn mouseDragged(self: Self, event: Event) void {
+        return self.object.msgSend(void, "mouseDragged:", .{event});
+    }
+
+    /// `-[NSResponder mouseCancelled:]`
+    pub fn mouseCancelled(self: Self, event: Event) void {
+        return self.object.msgSend(void, "mouseCancelled:", .{event});
+    }
+
+    /// `-[NSResponder scrollWheel:]`
+    pub fn scrollWheel(self: Self, event: Event) void {
+        return self.object.msgSend(void, "scrollWheel:", .{event});
+    }
+
+    /// `-[NSResponder rightMouseDragged:]`
+    pub fn rightMouseDragged(self: Self, event: Event) void {
+        return self.object.msgSend(void, "rightMouseDragged:", .{event});
+    }
+
+    /// `-[NSResponder otherMouseDragged:]`
+    pub fn otherMouseDragged(self: Self, event: Event) void {
+        return self.object.msgSend(void, "otherMouseDragged:", .{event});
+    }
+
+    /// `-[NSResponder mouseEntered:]`
+    pub fn mouseEntered(self: Self, event: Event) void {
+        return self.object.msgSend(void, "mouseEntered:", .{event});
+    }
+
+    /// `-[NSResponder mouseExited:]`
+    pub fn mouseExited(self: Self, event: Event) void {
+        return self.object.msgSend(void, "mouseExited:", .{event});
+    }
+
+    /// `-[NSResponder keyDown:]`
+    pub fn keyDown(self: Self, event: Event) void {
+        return self.object.msgSend(void, "keyDown:", .{event});
+    }
+
+    /// `-[NSResponder keyUp:]`
+    pub fn keyUp(self: Self, event: Event) void {
+        return self.object.msgSend(void, "keyUp:", .{event});
+    }
+
+    /// `-[NSResponder flagsChanged:]`
+    pub fn flagsChanged(self: Self, event: Event) void {
+        return self.object.msgSend(void, "flagsChanged:", .{event});
+    }
+
+    /// `-[NSResponder tabletPoint:]`
+    pub fn tabletPoint(self: Self, event: Event) void {
+        return self.object.msgSend(void, "tabletPoint:", .{event});
+    }
+
+    /// `-[NSResponder tabletProximity:]`
+    pub fn tabletProximity(self: Self, event: Event) void {
+        return self.object.msgSend(void, "tabletProximity:", .{event});
+    }
+
+    /// `-[NSResponder cursorUpdate:]`
+    pub fn cursorUpdate(self: Self, event: Event) void {
+        return self.object.msgSend(void, "cursorUpdate:", .{event});
+    }
+
+    /// `-[NSResponder magnifyWithEvent:]`
+    pub fn magnifyWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "magnifyWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder rotateWithEvent:]`
+    pub fn rotateWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "rotateWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder swipeWithEvent:]`
+    pub fn swipeWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "swipeWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder beginGestureWithEvent:]`
+    pub fn beginGestureWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "beginGestureWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder endGestureWithEvent:]`
+    pub fn endGestureWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "endGestureWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder smartMagnifyWithEvent:]`
+    pub fn smartMagnifyWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "smartMagnifyWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder changeModeWithEvent:]`
+    pub fn changeModeWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "changeModeWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder touchesBeganWithEvent:]`
+    pub fn touchesBeganWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "touchesBeganWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder touchesMovedWithEvent:]`
+    pub fn touchesMovedWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "touchesMovedWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder touchesEndedWithEvent:]`
+    pub fn touchesEndedWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "touchesEndedWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder touchesCancelledWithEvent:]`
+    pub fn touchesCancelledWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "touchesCancelledWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder quickLookWithEvent:]`
+    pub fn quickLookWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "quickLookWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder pressureChangeWithEvent:]`
+    pub fn pressureChangeWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "pressureChangeWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder contextMenuKeyDown:]`
+    pub fn contextMenuKeyDown(self: Self, event: Event) void {
+        return self.object.msgSend(void, "contextMenuKeyDown:", .{event});
+    }
+
+    /// `-[NSResponder noResponderFor:]`
+    pub fn noResponderFor(self: Self, event_selector: objc.Sel) void {
+        return self.object.msgSend(void, "noResponderFor:", .{event_selector});
+    }
+
+    /// `-[NSResponder becomeFirstResponder]`
+    pub fn becomeFirstResponder(self: Self) bool {
+        return self.object.msgSend(bool, "becomeFirstResponder", .{});
+    }
+
+    /// `-[NSResponder resignFirstResponder]`
+    pub fn resignFirstResponder(self: Self) bool {
+        return self.object.msgSend(bool, "resignFirstResponder", .{});
+    }
+
+    /// `-[NSResponder interpretKeyEvents:]`
+    pub fn interpretKeyEvents(self: Self, event_array: foundation.Array(Event)) void {
+        return self.object.msgSend(void, "interpretKeyEvents:", .{event_array});
+    }
+
+    /// `-[NSResponder flushBufferedKeyEvents]`
+    pub fn flushBufferedKeyEvents(self: Self) void {
+        return self.object.msgSend(void, "flushBufferedKeyEvents", .{});
+    }
+
+    /// `-[NSResponder showContextHelp:]`
+    pub fn showContextHelp(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "showContextHelp:", .{sender});
+    }
+
+    /// `-[NSResponder helpRequested:]`
+    pub fn helpRequested(self: Self, event_ptr: Event) void {
+        return self.object.msgSend(void, "helpRequested:", .{event_ptr});
+    }
+
+    /// `-[NSResponder shouldBeTreatedAsInkEvent:]`
+    pub fn shouldBeTreatedAsInkEvent(self: Self, event: Event) bool {
+        return self.object.msgSend(bool, "shouldBeTreatedAsInkEvent:", .{event});
+    }
+
+    /// `-[NSResponder wantsScrollEventsForSwipeTrackingOnAxis:]`
+    pub fn wantsScrollEventsForSwipeTrackingOnAxis(self: Self, axis: EventGestureAxis) bool {
+        return self.object.msgSend(bool, "wantsScrollEventsForSwipeTrackingOnAxis:", .{axis});
+    }
+
+    /// `-[NSResponder wantsForwardedScrollEventsForAxis:]`
+    pub fn wantsForwardedScrollEventsForAxis(self: Self, axis: EventGestureAxis) bool {
+        return self.object.msgSend(bool, "wantsForwardedScrollEventsForAxis:", .{axis});
+    }
+
+    /// `-[NSResponder supplementalTargetForAction:sender:]`
+    pub fn supplementalTargetForActionSender(
+        self: Self,
+        action_: objc.Sel,
+        sender: ?objc.Object,
+    ) ?objc.Object {
+        return self.object.msgSend(
+            ?objc.Object,
+            "supplementalTargetForAction:sender:",
+            .{ action_, sender },
+        );
+    }
+
+    /// `-[NSResponder nextResponder]`
+    pub fn nextResponder(self: Self) ?Responder {
+        return self.object.msgSend(?Responder, "nextResponder", .{});
+    }
+
+    /// `-[NSResponder setNextResponder:]`
+    pub fn setNextResponder(self: Self, next_responder: ?Responder) void {
+        return self.object.msgSend(void, "setNextResponder:", .{next_responder});
+    }
+
+    /// `-[NSResponder acceptsFirstResponder]`
+    pub fn acceptsFirstResponder(self: Self) bool {
+        return self.object.msgSend(bool, "acceptsFirstResponder", .{});
+    }
+
+    /// `-[NSResponder menu]`
+    pub fn menu(self: Self) ?Menu {
+        return self.object.msgSend(?Menu, "menu", .{});
+    }
+
+    /// `-[NSResponder setMenu:]`
+    pub fn setMenu(self: Self, menu_: ?Menu) void {
+        return self.object.msgSend(void, "setMenu:", .{menu_});
+    }
+
+    /// `-[NSResponder undoManager]`
+    pub fn undoManager(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "undoManager", .{});
+    }
+
+    /// `-[NSResponder validateProposedFirstResponder:forEvent:]`
+    pub fn validateProposedFirstResponderForEvent(
+        self: Self,
+        responder: Responder,
+        event: ?Event,
+    ) bool {
+        return self.object.msgSend(
+            bool,
+            "validateProposedFirstResponder:forEvent:",
+            .{ responder, event },
+        );
+    }
+
+    /// `-[NSResponder presentError:modalForWindow:delegate:didPresentSelector:contextInfo:]`
+    pub fn presentErrorModalForWindowDelegateDidPresentSelectorContextInfo(
+        self: Self,
+        @"error": foundation.ErrorObject,
+        window_: Window,
+        delegate: ?objc.Object,
+        did_present_selector: ?objc.Sel,
+        context_info: ?*anyopaque,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "presentError:modalForWindow:delegate:didPresentSelector:contextInfo:",
+            .{ @"error", window_, delegate, did_present_selector, context_info },
+        );
+    }
+
+    /// `-[NSResponder presentError:]`
+    pub fn presentError(self: Self, @"error": foundation.ErrorObject) bool {
+        return self.object.msgSend(bool, "presentError:", .{@"error"});
+    }
+
+    /// `-[NSResponder willPresentError:]`
+    pub fn willPresentError(self: Self, @"error": foundation.ErrorObject) foundation.ErrorObject {
+        return self.object.msgSend(foundation.ErrorObject, "willPresentError:", .{@"error"});
+    }
+
+    /// `-[NSResponder performTextFinderAction:]`
+    pub fn performTextFinderAction(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "performTextFinderAction:", .{sender});
+    }
+
+    /// `-[NSResponder newWindowForTab:]`
+    pub fn newWindowForTab(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "newWindowForTab:", .{sender});
+    }
+
+    /// `-[NSResponder showWritingTools:]`
+    pub fn showWritingTools(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "showWritingTools:", .{sender});
+    }
+
+    /// `-[NSResponder updateUserActivityState:]`
+    pub fn updateUserActivityState(self: Self, user_activity: objc.Object) void {
+        return self.object.msgSend(void, "updateUserActivityState:", .{user_activity});
+    }
+
+    /// `-[NSResponder userActivity]`
+    pub fn userActivity(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "userActivity", .{});
+    }
+
+    /// `-[NSResponder setUserActivity:]`
+    pub fn setUserActivity(self: Self, user_activity: ?objc.Object) void {
+        return self.object.msgSend(void, "setUserActivity:", .{user_activity});
+    }
+
+    /// `-[NSResponder makeTouchBar]`
+    pub fn makeTouchBar(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "makeTouchBar", .{});
+    }
+
+    /// `-[NSResponder touchBar]`
+    pub fn touchBar(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "touchBar", .{});
+    }
+
+    /// `-[NSResponder setTouchBar:]`
+    pub fn setTouchBar(self: Self, touch_bar: ?objc.Object) void {
+        return self.object.msgSend(void, "setTouchBar:", .{touch_bar});
+    }
+
+    /// `-[NSResponder interfaceStyle]`
+    pub fn interfaceStyle(self: Self) objc.UInteger {
+        return self.object.msgSend(objc.UInteger, "interfaceStyle", .{});
+    }
+
+    /// `-[NSResponder setInterfaceStyle:]`
+    pub fn setInterfaceStyle(self: Self, interface_style: objc.UInteger) void {
+        return self.object.msgSend(void, "setInterfaceStyle:", .{interface_style});
+    }
+
+    /// `-[NSResponder encodeRestorableStateWithCoder:]`
+    pub fn encodeRestorableStateWithCoder(self: Self, coder: objc.Object) void {
+        return self.object.msgSend(void, "encodeRestorableStateWithCoder:", .{coder});
+    }
+
+    /// `-[NSResponder encodeRestorableStateWithCoder:backgroundQueue:]`
+    pub fn encodeRestorableStateWithCoderBackgroundQueue(
+        self: Self,
+        coder: objc.Object,
+        queue: objc.Object,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "encodeRestorableStateWithCoder:backgroundQueue:",
+            .{ coder, queue },
+        );
+    }
+
+    /// `-[NSResponder restoreStateWithCoder:]`
+    pub fn restoreStateWithCoder(self: Self, coder: objc.Object) void {
+        return self.object.msgSend(void, "restoreStateWithCoder:", .{coder});
+    }
+
+    /// `-[NSResponder invalidateRestorableState]`
+    pub fn invalidateRestorableState(self: Self) void {
+        return self.object.msgSend(void, "invalidateRestorableState", .{});
+    }
+
+    /// `+[NSResponder allowedClassesForRestorableStateKeyPath:]`
+    pub fn allowedClassesForRestorableStateKeyPath(
+        key_path: foundation.String,
+    ) foundation.Array(objc.Object) {
+        return class().msgSend(
+            foundation.Array(objc.Object),
+            "allowedClassesForRestorableStateKeyPath:",
+            .{key_path},
+        );
+    }
+
+    /// `+[NSResponder restorableStateKeyPaths]`
+    pub fn restorableStateKeyPaths() foundation.Array(foundation.String) {
+        return class().msgSend(foundation.Array(foundation.String), "restorableStateKeyPaths", .{});
+    }
+
+    /// Each method's signature, for `objc.Subclass` to check overrides against.
+    pub const signatures = struct {
+        pub const @"-initWithFrame:" = fn (cg.Rect) Control;
+        pub const @"-initWithCoder:" = fn (objc.Object) ?Control;
+        pub const @"-sizeThatFits:" = fn (cg.Size) cg.Size;
+        pub const @"-sizeToFit" = fn () void;
+        pub const @"-sendActionOn:" = fn (EventMask) objc.Integer;
+        pub const @"-sendAction:to:" = fn (?objc.Sel, ?objc.Object) bool;
+        pub const @"-takeIntValueFrom:" = fn (?objc.Object) void;
+        pub const @"-takeFloatValueFrom:" = fn (?objc.Object) void;
+        pub const @"-takeDoubleValueFrom:" = fn (?objc.Object) void;
+        pub const @"-takeStringValueFrom:" = fn (?objc.Object) void;
+        pub const @"-takeObjectValueFrom:" = fn (?objc.Object) void;
+        pub const @"-takeIntegerValueFrom:" = fn (?objc.Object) void;
+        pub const @"-performClick:" = fn (?objc.Object) void;
+        pub const @"-expansionFrameWithFrame:" = fn (cg.Rect) cg.Rect;
+        pub const @"-drawWithExpansionFrame:inView:" = fn (cg.Rect, View) void;
+        pub const @"-target" = fn () ?objc.Object;
+        pub const @"-setTarget:" = fn (?objc.Object) void;
+        pub const @"-action" = fn () ?objc.Sel;
+        pub const @"-setAction:" = fn (?objc.Sel) void;
+        pub const @"-tag" = fn () objc.Integer;
+        pub const @"-setTag:" = fn (objc.Integer) void;
+        pub const @"-ignoresMultiClick" = fn () bool;
+        pub const @"-setIgnoresMultiClick:" = fn (bool) void;
+        pub const @"-isContinuous" = fn () bool;
+        pub const @"-setContinuous:" = fn (bool) void;
+        pub const @"-isEnabled" = fn () bool;
+        pub const @"-setEnabled:" = fn (bool) void;
+        pub const @"-refusesFirstResponder" = fn () bool;
+        pub const @"-setRefusesFirstResponder:" = fn (bool) void;
+        pub const @"-isHighlighted" = fn () bool;
+        pub const @"-setHighlighted:" = fn (bool) void;
+        pub const @"-controlSize" = fn () ControlSize;
+        pub const @"-setControlSize:" = fn (ControlSize) void;
+        pub const @"-formatter" = fn () ?objc.Object;
+        pub const @"-setFormatter:" = fn (?objc.Object) void;
+        pub const @"-objectValue" = fn () ?objc.Object;
+        pub const @"-setObjectValue:" = fn (?objc.Object) void;
+        pub const @"-stringValue" = fn () foundation.String;
+        pub const @"-setStringValue:" = fn (foundation.String) void;
+        pub const @"-attributedStringValue" = fn () foundation.all.AttributedString;
+        pub const @"-setAttributedStringValue:" = fn (foundation.all.AttributedString) void;
+        pub const @"-intValue" = fn () c_int;
+        pub const @"-setIntValue:" = fn (c_int) void;
+        pub const @"-integerValue" = fn () objc.Integer;
+        pub const @"-setIntegerValue:" = fn (objc.Integer) void;
+        pub const @"-floatValue" = fn () f32;
+        pub const @"-setFloatValue:" = fn (f32) void;
+        pub const @"-doubleValue" = fn () f64;
+        pub const @"-setDoubleValue:" = fn (f64) void;
+        pub const @"-font" = fn () ?objc.Object;
+        pub const @"-setFont:" = fn (?objc.Object) void;
+        pub const @"-usesSingleLineMode" = fn () bool;
+        pub const @"-setUsesSingleLineMode:" = fn (bool) void;
+        pub const @"-lineBreakMode" = fn () LineBreakMode;
+        pub const @"-setLineBreakMode:" = fn (LineBreakMode) void;
+        pub const @"-alignment" = fn () TextAlignment;
+        pub const @"-setAlignment:" = fn (TextAlignment) void;
+        pub const @"-baseWritingDirection" = fn () WritingDirection;
+        pub const @"-setBaseWritingDirection:" = fn (WritingDirection) void;
+        pub const @"-allowsExpansionToolTips" = fn () bool;
+        pub const @"-setAllowsExpansionToolTips:" = fn (bool) void;
+        pub const @"-currentEditor" = fn () ?objc.Object;
+        pub const @"-abortEditing" = fn () bool;
+        pub const @"-validateEditing" = fn () void;
+        pub const @"-editWithFrame:editor:delegate:event:" = fn (
+            cg.Rect,
+            objc.Object,
+            ?objc.Object,
+            Event,
+        ) void;
+        pub const @"-selectWithFrame:editor:delegate:start:length:" = fn (
+            cg.Rect,
+            objc.Object,
+            ?objc.Object,
+            objc.Integer,
+            objc.Integer,
+        ) void;
+        pub const @"-endEditing:" = fn (objc.Object) void;
+        pub const @"-setFloatingPointFormat:left:right:" = fn (
+            bool,
+            objc.UInteger,
+            objc.UInteger,
+        ) void;
+        pub const @"-selectedCell" = fn () ?objc.Object;
+        pub const @"-selectedTag" = fn () objc.Integer;
+        pub const @"-setNeedsDisplay" = fn () void;
+        pub const @"-calcSize" = fn () void;
+        pub const @"-updateCell:" = fn (objc.Object) void;
+        pub const @"-updateCellInside:" = fn (objc.Object) void;
+        pub const @"-drawCellInside:" = fn (objc.Object) void;
+        pub const @"-drawCell:" = fn (objc.Object) void;
+        pub const @"-selectCell:" = fn (objc.Object) void;
+        pub const @"+cellClass" = fn () ?objc.Class;
+        pub const @"+setCellClass:" = fn (?objc.Class) void;
+        pub const @"-cell" = fn () ?objc.Object;
+        pub const @"-setCell:" = fn (?objc.Object) void;
+        pub const @"-addTarget:action:forControlEvents:" = fn (
+            ?objc.Object,
+            objc.Sel,
+            ControlEvents,
+        ) void;
+        pub const @"-removeTarget:action:forControlEvents:" = fn (
+            ?objc.Object,
+            ?objc.Sel,
+            ControlEvents,
+        ) void;
+        pub const @"-invalidateIntrinsicContentSizeForCell:" = fn (objc.Object) void;
+    };
+};
+
+/// `NSButton`, a subclass of `NSControl`.
+pub const Button = extern struct {
+    object: objc.Object,
+
+    const Self = @This();
+    pub const Super = Control;
+    pub const class_name = "NSButton";
+
+    pub fn class() objc.Class {
+        return lookUp(class_name);
+    }
+
+    /// Whether the running macOS has this class. Without it, `class`
+    /// panics, and so does everything that makes an instance.
+    pub fn classExists() bool {
+        return objc.getClass(class_name) != null;
+    }
+
+    /// An uninitialised instance, for an `init...` method. Yours.
+    pub fn alloc() Self {
+        return class().msgSend(Self, "alloc", .{});
+    }
+
+    /// `[[NSButton alloc] init]`. Yours.
+    pub fn new() Self {
+        return class().msgSend(Self, "new", .{});
+    }
+
+    /// An object that came from elsewhere, taken to be a
+    /// `NSButton`.
+    pub fn from(object: objc.Object) Self {
+        return .{ .object = object };
+    }
+
+    /// This object as a superclass's wrapper, or `objc.Object`.
+    pub fn into(self: Self, comptime T: type) T {
+        if (!comptime inherits(Self, T)) {
+            @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        }
+        return objc.abi.wrap(T, self.object);
+    }
+
+    pub fn retain(self: Self) Self {
+        return .{ .object = self.object.retain() };
+    }
+
+    pub fn release(self: Self) void {
+        self.object.release();
+    }
+
+    pub fn autorelease(self: Self) Self {
+        return .{ .object = self.object.autorelease() };
+    }
+
+    /// `+[NSButton buttonWithTitle:image:target:action:]`
+    pub fn buttonWithTitleImageTargetAction(
+        title_: foundation.String,
+        image_: Image,
+        target_: ?objc.Object,
+        action_: ?objc.Sel,
+    ) Button {
+        return class().msgSend(
+            Button,
+            "buttonWithTitle:image:target:action:",
+            .{ title_, image_, target_, action_ },
+        );
+    }
+
+    /// `+[NSButton buttonWithTitle:target:action:]`
+    pub fn buttonWithTitleTargetAction(
+        title_: foundation.String,
+        target_: ?objc.Object,
+        action_: ?objc.Sel,
+    ) Button {
+        return class().msgSend(
+            Button,
+            "buttonWithTitle:target:action:",
+            .{ title_, target_, action_ },
+        );
+    }
+
+    /// `+[NSButton buttonWithImage:target:action:]`
+    pub fn buttonWithImageTargetAction(
+        image_: Image,
+        target_: ?objc.Object,
+        action_: ?objc.Sel,
+    ) Button {
+        return class().msgSend(
+            Button,
+            "buttonWithImage:target:action:",
+            .{ image_, target_, action_ },
+        );
+    }
+
+    /// `+[NSButton checkboxWithTitle:target:action:]`
+    pub fn checkboxWithTitleTargetAction(
+        title_: foundation.String,
+        target_: ?objc.Object,
+        action_: ?objc.Sel,
+    ) Button {
+        return class().msgSend(
+            Button,
+            "checkboxWithTitle:target:action:",
+            .{ title_, target_, action_ },
+        );
+    }
+
+    /// `+[NSButton radioButtonWithTitle:target:action:]`
+    pub fn radioButtonWithTitleTargetAction(
+        title_: foundation.String,
+        target_: ?objc.Object,
+        action_: ?objc.Sel,
+    ) Button {
+        return class().msgSend(
+            Button,
+            "radioButtonWithTitle:target:action:",
+            .{ title_, target_, action_ },
+        );
+    }
+
+    /// `-[NSButton setButtonType:]`
+    pub fn setButtonType(self: Self, @"type": ButtonType) void {
+        return self.object.msgSend(void, "setButtonType:", .{@"type"});
+    }
+
+    /// `-[NSButton setPeriodicDelay:interval:]`
+    pub fn setPeriodicDelayInterval(self: Self, delay: f32, interval: f32) void {
+        return self.object.msgSend(void, "setPeriodicDelay:interval:", .{ delay, interval });
+    }
+
+    /// `-[NSButton getPeriodicDelay:interval:]`
+    pub fn getPeriodicDelayInterval(self: Self, delay: ?*f32, interval: ?*f32) void {
+        return self.object.msgSend(void, "getPeriodicDelay:interval:", .{ delay, interval });
+    }
+
+    /// `-[NSButton setNextState]`
+    pub fn setNextState(self: Self) void {
+        return self.object.msgSend(void, "setNextState", .{});
+    }
+
+    /// `-[NSButton highlight:]`
+    pub fn highlight(self: Self, flag: bool) void {
+        return self.object.msgSend(void, "highlight:", .{flag});
+    }
+
+    /// `-[NSButton performKeyEquivalent:]`
+    pub fn performKeyEquivalent(self: Self, key: Event) bool {
+        return self.object.msgSend(bool, "performKeyEquivalent:", .{key});
+    }
+
+    /// `-[NSButton compressWithPrioritizedCompressionOptions:]`
+    pub fn compressWithPrioritizedCompressionOptions(
+        self: Self,
+        prioritized_options: foundation.Array(objc.Object),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "compressWithPrioritizedCompressionOptions:",
+            .{prioritized_options},
+        );
+    }
+
+    /// `-[NSButton minimumSizeWithPrioritizedCompressionOptions:]`
+    pub fn minimumSizeWithPrioritizedCompressionOptions(
+        self: Self,
+        prioritized_options: foundation.Array(objc.Object),
+    ) cg.Size {
+        return self.object.msgSend(
+            cg.Size,
+            "minimumSizeWithPrioritizedCompressionOptions:",
+            .{prioritized_options},
+        );
+    }
+
+    /// `-[NSButton title]`
+    pub fn title(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "title", .{});
+    }
+
+    /// `-[NSButton setTitle:]`
+    pub fn setTitle(self: Self, title_: foundation.String) void {
+        return self.object.msgSend(void, "setTitle:", .{title_});
+    }
+
+    /// `-[NSButton attributedTitle]`
+    pub fn attributedTitle(self: Self) foundation.all.AttributedString {
+        return self.object.msgSend(foundation.all.AttributedString, "attributedTitle", .{});
+    }
+
+    /// `-[NSButton setAttributedTitle:]`
+    pub fn setAttributedTitle(self: Self, attributed_title: foundation.all.AttributedString) void {
+        return self.object.msgSend(void, "setAttributedTitle:", .{attributed_title});
+    }
+
+    /// `-[NSButton alternateTitle]`
+    pub fn alternateTitle(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "alternateTitle", .{});
+    }
+
+    /// `-[NSButton setAlternateTitle:]`
+    pub fn setAlternateTitle(self: Self, alternate_title: foundation.String) void {
+        return self.object.msgSend(void, "setAlternateTitle:", .{alternate_title});
+    }
+
+    /// `-[NSButton attributedAlternateTitle]`
+    pub fn attributedAlternateTitle(self: Self) foundation.all.AttributedString {
+        return self.object.msgSend(
+            foundation.all.AttributedString,
+            "attributedAlternateTitle",
+            .{},
+        );
+    }
+
+    /// `-[NSButton setAttributedAlternateTitle:]`
+    pub fn setAttributedAlternateTitle(
+        self: Self,
+        attributed_alternate_title: foundation.all.AttributedString,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAttributedAlternateTitle:",
+            .{attributed_alternate_title},
+        );
+    }
+
+    /// `-[NSButton hasDestructiveAction]`
+    pub fn hasDestructiveAction(self: Self) bool {
+        return self.object.msgSend(bool, "hasDestructiveAction", .{});
+    }
+
+    /// `-[NSButton setHasDestructiveAction:]`
+    pub fn setHasDestructiveAction(self: Self, has_destructive_action: bool) void {
+        return self.object.msgSend(void, "setHasDestructiveAction:", .{has_destructive_action});
+    }
+
+    /// `-[NSButton sound]`
+    pub fn sound(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "sound", .{});
+    }
+
+    /// `-[NSButton setSound:]`
+    pub fn setSound(self: Self, sound_: ?objc.Object) void {
+        return self.object.msgSend(void, "setSound:", .{sound_});
+    }
+
+    /// `-[NSButton isSpringLoaded]`
+    pub fn isSpringLoaded(self: Self) bool {
+        return self.object.msgSend(bool, "isSpringLoaded", .{});
+    }
+
+    /// `-[NSButton setSpringLoaded:]`
+    pub fn setSpringLoaded(self: Self, spring_loaded: bool) void {
+        return self.object.msgSend(void, "setSpringLoaded:", .{spring_loaded});
+    }
+
+    /// `-[NSButton maxAcceleratorLevel]`
+    pub fn maxAcceleratorLevel(self: Self) objc.Integer {
+        return self.object.msgSend(objc.Integer, "maxAcceleratorLevel", .{});
+    }
+
+    /// `-[NSButton setMaxAcceleratorLevel:]`
+    pub fn setMaxAcceleratorLevel(self: Self, max_accelerator_level: objc.Integer) void {
+        return self.object.msgSend(void, "setMaxAcceleratorLevel:", .{max_accelerator_level});
+    }
+
+    /// `-[NSButton bezelStyle]`
+    pub fn bezelStyle(self: Self) BezelStyle {
+        return self.object.msgSend(BezelStyle, "bezelStyle", .{});
+    }
+
+    /// `-[NSButton setBezelStyle:]`
+    pub fn setBezelStyle(self: Self, bezel_style: BezelStyle) void {
+        return self.object.msgSend(void, "setBezelStyle:", .{bezel_style});
+    }
+
+    /// `-[NSButton isBordered]`
+    pub fn isBordered(self: Self) bool {
+        return self.object.msgSend(bool, "isBordered", .{});
+    }
+
+    /// `-[NSButton setBordered:]`
+    pub fn setBordered(self: Self, bordered: bool) void {
+        return self.object.msgSend(void, "setBordered:", .{bordered});
+    }
+
+    /// `-[NSButton isTransparent]`
+    pub fn isTransparent(self: Self) bool {
+        return self.object.msgSend(bool, "isTransparent", .{});
+    }
+
+    /// `-[NSButton setTransparent:]`
+    pub fn setTransparent(self: Self, transparent: bool) void {
+        return self.object.msgSend(void, "setTransparent:", .{transparent});
+    }
+
+    /// `-[NSButton showsBorderOnlyWhileMouseInside]`
+    pub fn showsBorderOnlyWhileMouseInside(self: Self) bool {
+        return self.object.msgSend(bool, "showsBorderOnlyWhileMouseInside", .{});
+    }
+
+    /// `-[NSButton setShowsBorderOnlyWhileMouseInside:]`
+    pub fn setShowsBorderOnlyWhileMouseInside(
+        self: Self,
+        shows_border_only_while_mouse_inside: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setShowsBorderOnlyWhileMouseInside:",
+            .{shows_border_only_while_mouse_inside},
+        );
+    }
+
+    /// `-[NSButton bezelColor]`
+    pub fn bezelColor(self: Self) ?Color {
+        return self.object.msgSend(?Color, "bezelColor", .{});
+    }
+
+    /// `-[NSButton setBezelColor:]`
+    pub fn setBezelColor(self: Self, bezel_color: ?Color) void {
+        return self.object.msgSend(void, "setBezelColor:", .{bezel_color});
+    }
+
+    /// `-[NSButton contentTintColor]`
+    pub fn contentTintColor(self: Self) ?Color {
+        return self.object.msgSend(?Color, "contentTintColor", .{});
+    }
+
+    /// `-[NSButton setContentTintColor:]`
+    pub fn setContentTintColor(self: Self, content_tint_color: ?Color) void {
+        return self.object.msgSend(void, "setContentTintColor:", .{content_tint_color});
+    }
+
+    /// `-[NSButton tintProminence]`
+    pub fn tintProminence(self: Self) TintProminence {
+        return self.object.msgSend(TintProminence, "tintProminence", .{});
+    }
+
+    /// `-[NSButton setTintProminence:]`
+    pub fn setTintProminence(self: Self, tint_prominence: TintProminence) void {
+        return self.object.msgSend(void, "setTintProminence:", .{tint_prominence});
+    }
+
+    /// `-[NSButton image]`
+    pub fn image(self: Self) ?Image {
+        return self.object.msgSend(?Image, "image", .{});
+    }
+
+    /// `-[NSButton setImage:]`
+    pub fn setImage(self: Self, image_: ?Image) void {
+        return self.object.msgSend(void, "setImage:", .{image_});
+    }
+
+    /// `-[NSButton alternateImage]`
+    pub fn alternateImage(self: Self) ?Image {
+        return self.object.msgSend(?Image, "alternateImage", .{});
+    }
+
+    /// `-[NSButton setAlternateImage:]`
+    pub fn setAlternateImage(self: Self, alternate_image: ?Image) void {
+        return self.object.msgSend(void, "setAlternateImage:", .{alternate_image});
+    }
+
+    /// `-[NSButton imagePosition]`
+    pub fn imagePosition(self: Self) CellImagePosition {
+        return self.object.msgSend(CellImagePosition, "imagePosition", .{});
+    }
+
+    /// `-[NSButton setImagePosition:]`
+    pub fn setImagePosition(self: Self, image_position: CellImagePosition) void {
+        return self.object.msgSend(void, "setImagePosition:", .{image_position});
+    }
+
+    /// `-[NSButton imageScaling]`
+    pub fn imageScaling(self: Self) ImageScaling {
+        return self.object.msgSend(ImageScaling, "imageScaling", .{});
+    }
+
+    /// `-[NSButton setImageScaling:]`
+    pub fn setImageScaling(self: Self, image_scaling: ImageScaling) void {
+        return self.object.msgSend(void, "setImageScaling:", .{image_scaling});
+    }
+
+    /// `-[NSButton imageHugsTitle]`
+    pub fn imageHugsTitle(self: Self) bool {
+        return self.object.msgSend(bool, "imageHugsTitle", .{});
+    }
+
+    /// `-[NSButton setImageHugsTitle:]`
+    pub fn setImageHugsTitle(self: Self, image_hugs_title: bool) void {
+        return self.object.msgSend(void, "setImageHugsTitle:", .{image_hugs_title});
+    }
+
+    /// `-[NSButton symbolConfiguration]`
+    pub fn symbolConfiguration(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "symbolConfiguration", .{});
+    }
+
+    /// `-[NSButton setSymbolConfiguration:]`
+    pub fn setSymbolConfiguration(self: Self, symbol_configuration: ?objc.Object) void {
+        return self.object.msgSend(void, "setSymbolConfiguration:", .{symbol_configuration});
+    }
+
+    /// `-[NSButton state]`
+    pub fn state(self: Self) ControlStateValue {
+        return self.object.msgSend(ControlStateValue, "state", .{});
+    }
+
+    /// `-[NSButton setState:]`
+    pub fn setState(self: Self, state_: ControlStateValue) void {
+        return self.object.msgSend(void, "setState:", .{state_});
+    }
+
+    /// `-[NSButton allowsMixedState]`
+    pub fn allowsMixedState(self: Self) bool {
+        return self.object.msgSend(bool, "allowsMixedState", .{});
+    }
+
+    /// `-[NSButton setAllowsMixedState:]`
+    pub fn setAllowsMixedState(self: Self, allows_mixed_state: bool) void {
+        return self.object.msgSend(void, "setAllowsMixedState:", .{allows_mixed_state});
+    }
+
+    /// `-[NSButton keyEquivalent]`
+    pub fn keyEquivalent(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "keyEquivalent", .{});
+    }
+
+    /// `-[NSButton setKeyEquivalent:]`
+    pub fn setKeyEquivalent(self: Self, key_equivalent: foundation.String) void {
+        return self.object.msgSend(void, "setKeyEquivalent:", .{key_equivalent});
+    }
+
+    /// `-[NSButton keyEquivalentModifierMask]`
+    pub fn keyEquivalentModifierMask(self: Self) EventModifierFlags {
+        return self.object.msgSend(EventModifierFlags, "keyEquivalentModifierMask", .{});
+    }
+
+    /// `-[NSButton setKeyEquivalentModifierMask:]`
+    pub fn setKeyEquivalentModifierMask(
+        self: Self,
+        key_equivalent_modifier_mask: EventModifierFlags,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setKeyEquivalentModifierMask:",
+            .{key_equivalent_modifier_mask},
+        );
+    }
+
+    /// `-[NSButton activeCompressionOptions]`
+    pub fn activeCompressionOptions(self: Self) objc.Object {
+        return self.object.msgSend(objc.Object, "activeCompressionOptions", .{});
+    }
+
+    /// `-[NSButton borderShape]`
+    pub fn borderShape(self: Self) ControlBorderShape {
+        return self.object.msgSend(ControlBorderShape, "borderShape", .{});
+    }
+
+    /// `-[NSButton setBorderShape:]`
+    pub fn setBorderShape(self: Self, border_shape: ControlBorderShape) void {
+        return self.object.msgSend(void, "setBorderShape:", .{border_shape});
+    }
+
+    /// `-[NSButton setTitleWithMnemonic:]`
+    pub fn setTitleWithMnemonic(self: Self, string_with_ampersand: ?foundation.String) void {
+        return self.object.msgSend(void, "setTitleWithMnemonic:", .{string_with_ampersand});
+    }
+
+    /// `-[NSControl initWithFrame:]`
+    pub fn initWithFrame(self: Self, frame_rect: cg.Rect) Button {
+        return self.object.msgSend(Button, "initWithFrame:", .{frame_rect});
+    }
+
+    /// `-[NSControl initWithCoder:]`
+    pub fn initWithCoder(self: Self, coder: objc.Object) ?Button {
+        return self.object.msgSend(?Button, "initWithCoder:", .{coder});
+    }
+
+    /// `-[NSControl sizeThatFits:]`
+    pub fn sizeThatFits(self: Self, size: cg.Size) cg.Size {
+        return self.object.msgSend(cg.Size, "sizeThatFits:", .{size});
+    }
+
+    /// `-[NSControl sizeToFit]`
+    pub fn sizeToFit(self: Self) void {
+        return self.object.msgSend(void, "sizeToFit", .{});
+    }
+
+    /// `-[NSControl sendActionOn:]`
+    pub fn sendActionOn(self: Self, mask: EventMask) objc.Integer {
+        return self.object.msgSend(objc.Integer, "sendActionOn:", .{mask});
+    }
+
+    /// `-[NSControl sendAction:to:]`
+    pub fn sendActionTo(self: Self, action_: ?objc.Sel, target_: ?objc.Object) bool {
+        return self.object.msgSend(bool, "sendAction:to:", .{ action_, target_ });
+    }
+
+    /// `-[NSControl takeIntValueFrom:]`
+    pub fn takeIntValueFrom(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "takeIntValueFrom:", .{sender});
+    }
+
+    /// `-[NSControl takeFloatValueFrom:]`
+    pub fn takeFloatValueFrom(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "takeFloatValueFrom:", .{sender});
+    }
+
+    /// `-[NSControl takeDoubleValueFrom:]`
+    pub fn takeDoubleValueFrom(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "takeDoubleValueFrom:", .{sender});
+    }
+
+    /// `-[NSControl takeStringValueFrom:]`
+    pub fn takeStringValueFrom(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "takeStringValueFrom:", .{sender});
+    }
+
+    /// `-[NSControl takeObjectValueFrom:]`
+    pub fn takeObjectValueFrom(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "takeObjectValueFrom:", .{sender});
+    }
+
+    /// `-[NSControl takeIntegerValueFrom:]`
+    pub fn takeIntegerValueFrom(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "takeIntegerValueFrom:", .{sender});
+    }
+
+    /// `-[NSControl performClick:]`
+    pub fn performClick(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "performClick:", .{sender});
+    }
+
+    /// `-[NSControl expansionFrameWithFrame:]`
+    pub fn expansionFrameWithFrame(self: Self, content_frame: cg.Rect) cg.Rect {
+        return self.object.msgSend(cg.Rect, "expansionFrameWithFrame:", .{content_frame});
+    }
+
+    /// `-[NSControl drawWithExpansionFrame:inView:]`
+    pub fn drawWithExpansionFrameInView(self: Self, content_frame: cg.Rect, view: View) void {
+        return self.object.msgSend(
+            void,
+            "drawWithExpansionFrame:inView:",
+            .{ content_frame, view },
+        );
+    }
+
+    /// `-[NSControl target]`
+    pub fn target(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "target", .{});
+    }
+
+    /// `-[NSControl setTarget:]`
+    pub fn setTarget(self: Self, target_: ?objc.Object) void {
+        return self.object.msgSend(void, "setTarget:", .{target_});
+    }
+
+    /// `-[NSControl action]`
+    pub fn action(self: Self) ?objc.Sel {
+        return self.object.msgSend(?objc.Sel, "action", .{});
+    }
+
+    /// `-[NSControl setAction:]`
+    pub fn setAction(self: Self, action_: ?objc.Sel) void {
+        return self.object.msgSend(void, "setAction:", .{action_});
+    }
+
+    /// `-[NSControl tag]`
+    pub fn tag(self: Self) objc.Integer {
+        return self.object.msgSend(objc.Integer, "tag", .{});
+    }
+
+    /// `-[NSControl setTag:]`
+    pub fn setTag(self: Self, tag_: objc.Integer) void {
+        return self.object.msgSend(void, "setTag:", .{tag_});
+    }
+
+    /// `-[NSControl ignoresMultiClick]`
+    pub fn ignoresMultiClick(self: Self) bool {
+        return self.object.msgSend(bool, "ignoresMultiClick", .{});
+    }
+
+    /// `-[NSControl setIgnoresMultiClick:]`
+    pub fn setIgnoresMultiClick(self: Self, ignores_multi_click: bool) void {
+        return self.object.msgSend(void, "setIgnoresMultiClick:", .{ignores_multi_click});
+    }
+
+    /// `-[NSControl isContinuous]`
+    pub fn isContinuous(self: Self) bool {
+        return self.object.msgSend(bool, "isContinuous", .{});
+    }
+
+    /// `-[NSControl setContinuous:]`
+    pub fn setContinuous(self: Self, continuous: bool) void {
+        return self.object.msgSend(void, "setContinuous:", .{continuous});
+    }
+
+    /// `-[NSControl isEnabled]`
+    pub fn isEnabled(self: Self) bool {
+        return self.object.msgSend(bool, "isEnabled", .{});
+    }
+
+    /// `-[NSControl setEnabled:]`
+    pub fn setEnabled(self: Self, enabled: bool) void {
+        return self.object.msgSend(void, "setEnabled:", .{enabled});
+    }
+
+    /// `-[NSControl refusesFirstResponder]`
+    pub fn refusesFirstResponder(self: Self) bool {
+        return self.object.msgSend(bool, "refusesFirstResponder", .{});
+    }
+
+    /// `-[NSControl setRefusesFirstResponder:]`
+    pub fn setRefusesFirstResponder(self: Self, refuses_first_responder: bool) void {
+        return self.object.msgSend(void, "setRefusesFirstResponder:", .{refuses_first_responder});
+    }
+
+    /// `-[NSControl isHighlighted]`
+    pub fn isHighlighted(self: Self) bool {
+        return self.object.msgSend(bool, "isHighlighted", .{});
+    }
+
+    /// `-[NSControl setHighlighted:]`
+    pub fn setHighlighted(self: Self, highlighted: bool) void {
+        return self.object.msgSend(void, "setHighlighted:", .{highlighted});
+    }
+
+    /// `-[NSControl controlSize]`
+    pub fn controlSize(self: Self) ControlSize {
+        return self.object.msgSend(ControlSize, "controlSize", .{});
+    }
+
+    /// `-[NSControl setControlSize:]`
+    pub fn setControlSize(self: Self, control_size: ControlSize) void {
+        return self.object.msgSend(void, "setControlSize:", .{control_size});
+    }
+
+    /// `-[NSControl formatter]`
+    pub fn formatter(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "formatter", .{});
+    }
+
+    /// `-[NSControl setFormatter:]`
+    pub fn setFormatter(self: Self, formatter_: ?objc.Object) void {
+        return self.object.msgSend(void, "setFormatter:", .{formatter_});
+    }
+
+    /// `-[NSControl objectValue]`
+    pub fn objectValue(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "objectValue", .{});
+    }
+
+    /// `-[NSControl setObjectValue:]`
+    pub fn setObjectValue(self: Self, object_value: ?objc.Object) void {
+        return self.object.msgSend(void, "setObjectValue:", .{object_value});
+    }
+
+    /// `-[NSControl stringValue]`
+    pub fn stringValue(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "stringValue", .{});
+    }
+
+    /// `-[NSControl setStringValue:]`
+    pub fn setStringValue(self: Self, string_value: foundation.String) void {
+        return self.object.msgSend(void, "setStringValue:", .{string_value});
+    }
+
+    /// `-[NSControl attributedStringValue]`
+    pub fn attributedStringValue(self: Self) foundation.all.AttributedString {
+        return self.object.msgSend(foundation.all.AttributedString, "attributedStringValue", .{});
+    }
+
+    /// `-[NSControl setAttributedStringValue:]`
+    pub fn setAttributedStringValue(
+        self: Self,
+        attributed_string_value: foundation.all.AttributedString,
+    ) void {
+        return self.object.msgSend(void, "setAttributedStringValue:", .{attributed_string_value});
+    }
+
+    /// `-[NSControl intValue]`
+    pub fn intValue(self: Self) c_int {
+        return self.object.msgSend(c_int, "intValue", .{});
+    }
+
+    /// `-[NSControl setIntValue:]`
+    pub fn setIntValue(self: Self, int_value: c_int) void {
+        return self.object.msgSend(void, "setIntValue:", .{int_value});
+    }
+
+    /// `-[NSControl integerValue]`
+    pub fn integerValue(self: Self) objc.Integer {
+        return self.object.msgSend(objc.Integer, "integerValue", .{});
+    }
+
+    /// `-[NSControl setIntegerValue:]`
+    pub fn setIntegerValue(self: Self, integer_value: objc.Integer) void {
+        return self.object.msgSend(void, "setIntegerValue:", .{integer_value});
+    }
+
+    /// `-[NSControl floatValue]`
+    pub fn floatValue(self: Self) f32 {
+        return self.object.msgSend(f32, "floatValue", .{});
+    }
+
+    /// `-[NSControl setFloatValue:]`
+    pub fn setFloatValue(self: Self, float_value: f32) void {
+        return self.object.msgSend(void, "setFloatValue:", .{float_value});
+    }
+
+    /// `-[NSControl doubleValue]`
+    pub fn doubleValue(self: Self) f64 {
+        return self.object.msgSend(f64, "doubleValue", .{});
+    }
+
+    /// `-[NSControl setDoubleValue:]`
+    pub fn setDoubleValue(self: Self, double_value: f64) void {
+        return self.object.msgSend(void, "setDoubleValue:", .{double_value});
+    }
+
+    /// `-[NSControl font]`
+    pub fn font(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "font", .{});
+    }
+
+    /// `-[NSControl setFont:]`
+    pub fn setFont(self: Self, font_: ?objc.Object) void {
+        return self.object.msgSend(void, "setFont:", .{font_});
+    }
+
+    /// `-[NSControl usesSingleLineMode]`
+    pub fn usesSingleLineMode(self: Self) bool {
+        return self.object.msgSend(bool, "usesSingleLineMode", .{});
+    }
+
+    /// `-[NSControl setUsesSingleLineMode:]`
+    pub fn setUsesSingleLineMode(self: Self, uses_single_line_mode: bool) void {
+        return self.object.msgSend(void, "setUsesSingleLineMode:", .{uses_single_line_mode});
+    }
+
+    /// `-[NSControl lineBreakMode]`
+    pub fn lineBreakMode(self: Self) LineBreakMode {
+        return self.object.msgSend(LineBreakMode, "lineBreakMode", .{});
+    }
+
+    /// `-[NSControl setLineBreakMode:]`
+    pub fn setLineBreakMode(self: Self, line_break_mode: LineBreakMode) void {
+        return self.object.msgSend(void, "setLineBreakMode:", .{line_break_mode});
+    }
+
+    /// `-[NSControl alignment]`
+    pub fn alignment(self: Self) TextAlignment {
+        return self.object.msgSend(TextAlignment, "alignment", .{});
+    }
+
+    /// `-[NSControl setAlignment:]`
+    pub fn setAlignment(self: Self, alignment_: TextAlignment) void {
+        return self.object.msgSend(void, "setAlignment:", .{alignment_});
+    }
+
+    /// `-[NSControl baseWritingDirection]`
+    pub fn baseWritingDirection(self: Self) WritingDirection {
+        return self.object.msgSend(WritingDirection, "baseWritingDirection", .{});
+    }
+
+    /// `-[NSControl setBaseWritingDirection:]`
+    pub fn setBaseWritingDirection(self: Self, base_writing_direction: WritingDirection) void {
+        return self.object.msgSend(void, "setBaseWritingDirection:", .{base_writing_direction});
+    }
+
+    /// `-[NSControl allowsExpansionToolTips]`
+    pub fn allowsExpansionToolTips(self: Self) bool {
+        return self.object.msgSend(bool, "allowsExpansionToolTips", .{});
+    }
+
+    /// `-[NSControl setAllowsExpansionToolTips:]`
+    pub fn setAllowsExpansionToolTips(self: Self, allows_expansion_tool_tips: bool) void {
+        return self.object.msgSend(
+            void,
+            "setAllowsExpansionToolTips:",
+            .{allows_expansion_tool_tips},
+        );
+    }
+
+    /// `-[NSControl currentEditor]`
+    pub fn currentEditor(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "currentEditor", .{});
+    }
+
+    /// `-[NSControl abortEditing]`
+    pub fn abortEditing(self: Self) bool {
+        return self.object.msgSend(bool, "abortEditing", .{});
+    }
+
+    /// `-[NSControl validateEditing]`
+    pub fn validateEditing(self: Self) void {
+        return self.object.msgSend(void, "validateEditing", .{});
+    }
+
+    /// `-[NSControl editWithFrame:editor:delegate:event:]`
+    pub fn editWithFrameEditorDelegateEvent(
+        self: Self,
+        rect: cg.Rect,
+        text_obj: objc.Object,
+        delegate: ?objc.Object,
+        event: Event,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "editWithFrame:editor:delegate:event:",
+            .{ rect, text_obj, delegate, event },
+        );
+    }
+
+    /// `-[NSControl selectWithFrame:editor:delegate:start:length:]`
+    pub fn selectWithFrameEditorDelegateStartLength(
+        self: Self,
+        rect: cg.Rect,
+        text_obj: objc.Object,
+        delegate: ?objc.Object,
+        sel_start: objc.Integer,
+        sel_length: objc.Integer,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "selectWithFrame:editor:delegate:start:length:",
+            .{ rect, text_obj, delegate, sel_start, sel_length },
+        );
+    }
+
+    /// `-[NSControl endEditing:]`
+    pub fn endEditing(self: Self, text_obj: objc.Object) void {
+        return self.object.msgSend(void, "endEditing:", .{text_obj});
+    }
+
+    /// `-[NSControl setFloatingPointFormat:left:right:]`
+    pub fn setFloatingPointFormatLeftRight(
+        self: Self,
+        auto_range: bool,
+        left_digits: objc.UInteger,
+        right_digits: objc.UInteger,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setFloatingPointFormat:left:right:",
+            .{ auto_range, left_digits, right_digits },
+        );
+    }
+
+    /// `-[NSControl selectedCell]`
+    pub fn selectedCell(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "selectedCell", .{});
+    }
+
+    /// `-[NSControl selectedTag]`
+    pub fn selectedTag(self: Self) objc.Integer {
+        return self.object.msgSend(objc.Integer, "selectedTag", .{});
+    }
+
+    /// `-[NSControl setNeedsDisplay]`
+    pub fn setNeedsDisplay(self: Self) void {
+        return self.object.msgSend(void, "setNeedsDisplay", .{});
+    }
+
+    /// `-[NSControl calcSize]`
+    pub fn calcSize(self: Self) void {
+        return self.object.msgSend(void, "calcSize", .{});
+    }
+
+    /// `-[NSControl updateCell:]`
+    pub fn updateCell(self: Self, cell_: objc.Object) void {
+        return self.object.msgSend(void, "updateCell:", .{cell_});
+    }
+
+    /// `-[NSControl updateCellInside:]`
+    pub fn updateCellInside(self: Self, cell_: objc.Object) void {
+        return self.object.msgSend(void, "updateCellInside:", .{cell_});
+    }
+
+    /// `-[NSControl drawCellInside:]`
+    pub fn drawCellInside(self: Self, cell_: objc.Object) void {
+        return self.object.msgSend(void, "drawCellInside:", .{cell_});
+    }
+
+    /// `-[NSControl drawCell:]`
+    pub fn drawCell(self: Self, cell_: objc.Object) void {
+        return self.object.msgSend(void, "drawCell:", .{cell_});
+    }
+
+    /// `-[NSControl selectCell:]`
+    pub fn selectCell(self: Self, cell_: objc.Object) void {
+        return self.object.msgSend(void, "selectCell:", .{cell_});
+    }
+
+    /// `+[NSControl cellClass]`
+    pub fn cellClass() ?objc.Class {
+        return class().msgSend(?objc.Class, "cellClass", .{});
+    }
+
+    /// `+[NSControl setCellClass:]`
+    pub fn setCellClass(cell_class: ?objc.Class) void {
+        return class().msgSend(void, "setCellClass:", .{cell_class});
+    }
+
+    /// `-[NSControl cell]`
+    pub fn cell(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "cell", .{});
+    }
+
+    /// `-[NSControl setCell:]`
+    pub fn setCell(self: Self, cell_: ?objc.Object) void {
+        return self.object.msgSend(void, "setCell:", .{cell_});
+    }
+
+    /// `-[NSControl addTarget:action:forControlEvents:]`
+    pub fn addTargetActionForControlEvents(
+        self: Self,
+        target_: ?objc.Object,
+        action_: objc.Sel,
+        control_events: ControlEvents,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "addTarget:action:forControlEvents:",
+            .{ target_, action_, control_events },
+        );
+    }
+
+    /// `-[NSControl removeTarget:action:forControlEvents:]`
+    pub fn removeTargetActionForControlEvents(
+        self: Self,
+        target_: ?objc.Object,
+        action_: ?objc.Sel,
+        control_events: ControlEvents,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "removeTarget:action:forControlEvents:",
+            .{ target_, action_, control_events },
+        );
+    }
+
+    /// `-[NSControl invalidateIntrinsicContentSizeForCell:]`
+    pub fn invalidateIntrinsicContentSizeForCell(self: Self, cell_: objc.Object) void {
+        return self.object.msgSend(void, "invalidateIntrinsicContentSizeForCell:", .{cell_});
+    }
+
+    /// `-[NSView isDescendantOf:]`
+    pub fn isDescendantOf(self: Self, view: View) bool {
+        return self.object.msgSend(bool, "isDescendantOf:", .{view});
+    }
+
+    /// `-[NSView ancestorSharedWithView:]`
+    pub fn ancestorSharedWithView(self: Self, view: View) ?View {
+        return self.object.msgSend(?View, "ancestorSharedWithView:", .{view});
+    }
+
+    /// `-[NSView getRectsBeingDrawn:count:]`
+    pub fn getRectsBeingDrawnCount(self: Self, rects: ?*objc.abi.Id, count: ?*objc.Integer) void {
+        return self.object.msgSend(void, "getRectsBeingDrawn:count:", .{ rects, count });
+    }
+
+    /// `-[NSView needsToDrawRect:]`
+    pub fn needsToDrawRect(self: Self, rect: cg.Rect) bool {
+        return self.object.msgSend(bool, "needsToDrawRect:", .{rect});
+    }
+
+    /// `-[NSView viewDidHide]`
+    pub fn viewDidHide(self: Self) void {
+        return self.object.msgSend(void, "viewDidHide", .{});
+    }
+
+    /// `-[NSView viewDidUnhide]`
+    pub fn viewDidUnhide(self: Self) void {
+        return self.object.msgSend(void, "viewDidUnhide", .{});
+    }
+
+    /// `-[NSView addSubview:]`
+    pub fn addSubview(self: Self, view: View) void {
+        return self.object.msgSend(void, "addSubview:", .{view});
+    }
+
+    /// `-[NSView addSubview:positioned:relativeTo:]`
+    pub fn addSubviewPositionedRelativeTo(
+        self: Self,
+        view: View,
+        place: WindowOrderingMode,
+        other_view: ?View,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "addSubview:positioned:relativeTo:",
+            .{ view, place, other_view },
+        );
+    }
+
+    /// `-[NSView sortSubviewsUsingFunction:context:]`
+    pub fn sortSubviewsUsingFunctionContext(
+        self: Self,
+        compare: *const fn (View, View, ?*anyopaque) callconv(.c) ComparisonResult,
+        context: ?*anyopaque,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "sortSubviewsUsingFunction:context:",
+            .{ compare, context },
+        );
+    }
+
+    /// `-[NSView viewWillMoveToWindow:]`
+    pub fn viewWillMoveToWindow(self: Self, new_window: ?Window) void {
+        return self.object.msgSend(void, "viewWillMoveToWindow:", .{new_window});
+    }
+
+    /// `-[NSView viewDidMoveToWindow]`
+    pub fn viewDidMoveToWindow(self: Self) void {
+        return self.object.msgSend(void, "viewDidMoveToWindow", .{});
+    }
+
+    /// `-[NSView viewWillMoveToSuperview:]`
+    pub fn viewWillMoveToSuperview(self: Self, new_superview: ?View) void {
+        return self.object.msgSend(void, "viewWillMoveToSuperview:", .{new_superview});
+    }
+
+    /// `-[NSView viewDidMoveToSuperview]`
+    pub fn viewDidMoveToSuperview(self: Self) void {
+        return self.object.msgSend(void, "viewDidMoveToSuperview", .{});
+    }
+
+    /// `-[NSView didAddSubview:]`
+    pub fn didAddSubview(self: Self, subview: View) void {
+        return self.object.msgSend(void, "didAddSubview:", .{subview});
+    }
+
+    /// `-[NSView willRemoveSubview:]`
+    pub fn willRemoveSubview(self: Self, subview: View) void {
+        return self.object.msgSend(void, "willRemoveSubview:", .{subview});
+    }
+
+    /// `-[NSView removeFromSuperview]`
+    pub fn removeFromSuperview(self: Self) void {
+        return self.object.msgSend(void, "removeFromSuperview", .{});
+    }
+
+    /// `-[NSView replaceSubview:with:]`
+    pub fn replaceSubviewWith(self: Self, old_view: View, new_view: View) void {
+        return self.object.msgSend(void, "replaceSubview:with:", .{ old_view, new_view });
+    }
+
+    /// `-[NSView removeFromSuperviewWithoutNeedingDisplay]`
+    pub fn removeFromSuperviewWithoutNeedingDisplay(self: Self) void {
+        return self.object.msgSend(void, "removeFromSuperviewWithoutNeedingDisplay", .{});
+    }
+
+    /// `-[NSView viewDidChangeBackingProperties]`
+    pub fn viewDidChangeBackingProperties(self: Self) void {
+        return self.object.msgSend(void, "viewDidChangeBackingProperties", .{});
+    }
+
+    /// `-[NSView resizeSubviewsWithOldSize:]`
+    pub fn resizeSubviewsWithOldSize(self: Self, old_size: cg.Size) void {
+        return self.object.msgSend(void, "resizeSubviewsWithOldSize:", .{old_size});
+    }
+
+    /// `-[NSView resizeWithOldSuperviewSize:]`
+    pub fn resizeWithOldSuperviewSize(self: Self, old_size: cg.Size) void {
+        return self.object.msgSend(void, "resizeWithOldSuperviewSize:", .{old_size});
+    }
+
+    /// `-[NSView setFrameOrigin:]`
+    pub fn setFrameOrigin(self: Self, new_origin: cg.Point) void {
+        return self.object.msgSend(void, "setFrameOrigin:", .{new_origin});
+    }
+
+    /// `-[NSView setFrameSize:]`
+    pub fn setFrameSize(self: Self, new_size: cg.Size) void {
+        return self.object.msgSend(void, "setFrameSize:", .{new_size});
+    }
+
+    /// `-[NSView setBoundsOrigin:]`
+    pub fn setBoundsOrigin(self: Self, new_origin: cg.Point) void {
+        return self.object.msgSend(void, "setBoundsOrigin:", .{new_origin});
+    }
+
+    /// `-[NSView setBoundsSize:]`
+    pub fn setBoundsSize(self: Self, new_size: cg.Size) void {
+        return self.object.msgSend(void, "setBoundsSize:", .{new_size});
+    }
+
+    /// `-[NSView translateOriginToPoint:]`
+    pub fn translateOriginToPoint(self: Self, translation: cg.Point) void {
+        return self.object.msgSend(void, "translateOriginToPoint:", .{translation});
+    }
+
+    /// `-[NSView scaleUnitSquareToSize:]`
+    pub fn scaleUnitSquareToSize(self: Self, new_unit_size: cg.Size) void {
+        return self.object.msgSend(void, "scaleUnitSquareToSize:", .{new_unit_size});
+    }
+
+    /// `-[NSView rotateByAngle:]`
+    pub fn rotateByAngle(self: Self, angle: cg.Float) void {
+        return self.object.msgSend(void, "rotateByAngle:", .{angle});
+    }
+
+    /// `-[NSView convertPoint:fromView:]`
+    pub fn convertPointFromView(self: Self, point: cg.Point, view: ?View) cg.Point {
+        return self.object.msgSend(cg.Point, "convertPoint:fromView:", .{ point, view });
+    }
+
+    /// `-[NSView convertPoint:toView:]`
+    pub fn convertPointToView(self: Self, point: cg.Point, view: ?View) cg.Point {
+        return self.object.msgSend(cg.Point, "convertPoint:toView:", .{ point, view });
+    }
+
+    /// `-[NSView convertSize:fromView:]`
+    pub fn convertSizeFromView(self: Self, size: cg.Size, view: ?View) cg.Size {
+        return self.object.msgSend(cg.Size, "convertSize:fromView:", .{ size, view });
+    }
+
+    /// `-[NSView convertSize:toView:]`
+    pub fn convertSizeToView(self: Self, size: cg.Size, view: ?View) cg.Size {
+        return self.object.msgSend(cg.Size, "convertSize:toView:", .{ size, view });
+    }
+
+    /// `-[NSView convertRect:fromView:]`
+    pub fn convertRectFromView(self: Self, rect: cg.Rect, view: ?View) cg.Rect {
+        return self.object.msgSend(cg.Rect, "convertRect:fromView:", .{ rect, view });
+    }
+
+    /// `-[NSView convertRect:toView:]`
+    pub fn convertRectToView(self: Self, rect: cg.Rect, view: ?View) cg.Rect {
+        return self.object.msgSend(cg.Rect, "convertRect:toView:", .{ rect, view });
+    }
+
+    /// `-[NSView backingAlignedRect:options:]`
+    pub fn backingAlignedRectOptions(self: Self, rect: cg.Rect, options: AlignmentOptions) cg.Rect {
+        return self.object.msgSend(cg.Rect, "backingAlignedRect:options:", .{ rect, options });
+    }
+
+    /// `-[NSView centerScanRect:]`
+    pub fn centerScanRect(self: Self, rect: cg.Rect) cg.Rect {
+        return self.object.msgSend(cg.Rect, "centerScanRect:", .{rect});
+    }
+
+    /// `-[NSView convertPointToBacking:]`
+    pub fn convertPointToBacking(self: Self, point: cg.Point) cg.Point {
+        return self.object.msgSend(cg.Point, "convertPointToBacking:", .{point});
+    }
+
+    /// `-[NSView convertPointFromBacking:]`
+    pub fn convertPointFromBacking(self: Self, point: cg.Point) cg.Point {
+        return self.object.msgSend(cg.Point, "convertPointFromBacking:", .{point});
+    }
+
+    /// `-[NSView convertSizeToBacking:]`
+    pub fn convertSizeToBacking(self: Self, size: cg.Size) cg.Size {
+        return self.object.msgSend(cg.Size, "convertSizeToBacking:", .{size});
+    }
+
+    /// `-[NSView convertSizeFromBacking:]`
+    pub fn convertSizeFromBacking(self: Self, size: cg.Size) cg.Size {
+        return self.object.msgSend(cg.Size, "convertSizeFromBacking:", .{size});
+    }
+
+    /// `-[NSView convertRectToBacking:]`
+    pub fn convertRectToBacking(self: Self, rect: cg.Rect) cg.Rect {
+        return self.object.msgSend(cg.Rect, "convertRectToBacking:", .{rect});
+    }
+
+    /// `-[NSView convertRectFromBacking:]`
+    pub fn convertRectFromBacking(self: Self, rect: cg.Rect) cg.Rect {
+        return self.object.msgSend(cg.Rect, "convertRectFromBacking:", .{rect});
+    }
+
+    /// `-[NSView convertPointToLayer:]`
+    pub fn convertPointToLayer(self: Self, point: cg.Point) cg.Point {
+        return self.object.msgSend(cg.Point, "convertPointToLayer:", .{point});
+    }
+
+    /// `-[NSView convertPointFromLayer:]`
+    pub fn convertPointFromLayer(self: Self, point: cg.Point) cg.Point {
+        return self.object.msgSend(cg.Point, "convertPointFromLayer:", .{point});
+    }
+
+    /// `-[NSView convertSizeToLayer:]`
+    pub fn convertSizeToLayer(self: Self, size: cg.Size) cg.Size {
+        return self.object.msgSend(cg.Size, "convertSizeToLayer:", .{size});
+    }
+
+    /// `-[NSView convertSizeFromLayer:]`
+    pub fn convertSizeFromLayer(self: Self, size: cg.Size) cg.Size {
+        return self.object.msgSend(cg.Size, "convertSizeFromLayer:", .{size});
+    }
+
+    /// `-[NSView convertRectToLayer:]`
+    pub fn convertRectToLayer(self: Self, rect: cg.Rect) cg.Rect {
+        return self.object.msgSend(cg.Rect, "convertRectToLayer:", .{rect});
+    }
+
+    /// `-[NSView convertRectFromLayer:]`
+    pub fn convertRectFromLayer(self: Self, rect: cg.Rect) cg.Rect {
+        return self.object.msgSend(cg.Rect, "convertRectFromLayer:", .{rect});
+    }
+
+    /// `-[NSView setNeedsDisplayInRect:]`
+    pub fn setNeedsDisplayInRect(self: Self, invalid_rect: cg.Rect) void {
+        return self.object.msgSend(void, "setNeedsDisplayInRect:", .{invalid_rect});
+    }
+
+    /// `-[NSView lockFocus]`
+    pub fn lockFocus(self: Self) void {
+        return self.object.msgSend(void, "lockFocus", .{});
+    }
+
+    /// `-[NSView unlockFocus]`
+    pub fn unlockFocus(self: Self) void {
+        return self.object.msgSend(void, "unlockFocus", .{});
+    }
+
+    /// `-[NSView lockFocusIfCanDraw]`
+    pub fn lockFocusIfCanDraw(self: Self) bool {
+        return self.object.msgSend(bool, "lockFocusIfCanDraw", .{});
+    }
+
+    /// `-[NSView lockFocusIfCanDrawInContext:]`
+    pub fn lockFocusIfCanDrawInContext(self: Self, context: GraphicsContext) bool {
+        return self.object.msgSend(bool, "lockFocusIfCanDrawInContext:", .{context});
+    }
+
+    /// `-[NSView display]`
+    pub fn display(self: Self) void {
+        return self.object.msgSend(void, "display", .{});
+    }
+
+    /// `-[NSView displayIfNeeded]`
+    pub fn displayIfNeeded(self: Self) void {
+        return self.object.msgSend(void, "displayIfNeeded", .{});
+    }
+
+    /// `-[NSView displayIfNeededIgnoringOpacity]`
+    pub fn displayIfNeededIgnoringOpacity(self: Self) void {
+        return self.object.msgSend(void, "displayIfNeededIgnoringOpacity", .{});
+    }
+
+    /// `-[NSView displayRect:]`
+    pub fn displayRect(self: Self, rect: cg.Rect) void {
+        return self.object.msgSend(void, "displayRect:", .{rect});
+    }
+
+    /// `-[NSView displayIfNeededInRect:]`
+    pub fn displayIfNeededInRect(self: Self, rect: cg.Rect) void {
+        return self.object.msgSend(void, "displayIfNeededInRect:", .{rect});
+    }
+
+    /// `-[NSView displayRectIgnoringOpacity:]`
+    pub fn displayRectIgnoringOpacity(self: Self, rect: cg.Rect) void {
+        return self.object.msgSend(void, "displayRectIgnoringOpacity:", .{rect});
+    }
+
+    /// `-[NSView displayIfNeededInRectIgnoringOpacity:]`
+    pub fn displayIfNeededInRectIgnoringOpacity(self: Self, rect: cg.Rect) void {
+        return self.object.msgSend(void, "displayIfNeededInRectIgnoringOpacity:", .{rect});
+    }
+
+    /// `-[NSView drawRect:]`
+    pub fn drawRect(self: Self, dirty_rect: cg.Rect) void {
+        return self.object.msgSend(void, "drawRect:", .{dirty_rect});
+    }
+
+    /// `-[NSView displayRectIgnoringOpacity:inContext:]`
+    pub fn displayRectIgnoringOpacityInContext(
+        self: Self,
+        rect: cg.Rect,
+        context: GraphicsContext,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "displayRectIgnoringOpacity:inContext:",
+            .{ rect, context },
+        );
+    }
+
+    /// `-[NSView bitmapImageRepForCachingDisplayInRect:]`
+    pub fn bitmapImageRepForCachingDisplayInRect(self: Self, rect: cg.Rect) ?BitmapImageRep {
+        return self.object.msgSend(
+            ?BitmapImageRep,
+            "bitmapImageRepForCachingDisplayInRect:",
+            .{rect},
+        );
+    }
+
+    /// `-[NSView cacheDisplayInRect:toBitmapImageRep:]`
+    pub fn cacheDisplayInRectToBitmapImageRep(
+        self: Self,
+        rect: cg.Rect,
+        bitmap_image_rep: BitmapImageRep,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "cacheDisplayInRect:toBitmapImageRep:",
+            .{ rect, bitmap_image_rep },
+        );
+    }
+
+    /// `-[NSView viewWillDraw]`
+    pub fn viewWillDraw(self: Self) void {
+        return self.object.msgSend(void, "viewWillDraw", .{});
+    }
+
+    /// `-[NSView scrollPoint:]`
+    pub fn scrollPoint(self: Self, point: cg.Point) void {
+        return self.object.msgSend(void, "scrollPoint:", .{point});
+    }
+
+    /// `-[NSView scrollRectToVisible:]`
+    pub fn scrollRectToVisible(self: Self, rect: cg.Rect) bool {
+        return self.object.msgSend(bool, "scrollRectToVisible:", .{rect});
+    }
+
+    /// `-[NSView autoscroll:]`
+    pub fn autoscroll(self: Self, event: Event) bool {
+        return self.object.msgSend(bool, "autoscroll:", .{event});
+    }
+
+    /// `-[NSView adjustScroll:]`
+    pub fn adjustScroll(self: Self, new_visible: cg.Rect) cg.Rect {
+        return self.object.msgSend(cg.Rect, "adjustScroll:", .{new_visible});
+    }
+
+    /// `-[NSView scrollRect:by:]`
+    pub fn scrollRectBy(self: Self, rect: cg.Rect, delta: cg.Size) void {
+        return self.object.msgSend(void, "scrollRect:by:", .{ rect, delta });
+    }
+
+    /// `-[NSView translateRectsNeedingDisplayInRect:by:]`
+    pub fn translateRectsNeedingDisplayInRectBy(
+        self: Self,
+        clip_rect: cg.Rect,
+        delta: cg.Size,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "translateRectsNeedingDisplayInRect:by:",
+            .{ clip_rect, delta },
+        );
+    }
+
+    /// `-[NSView hitTest:]`
+    pub fn hitTest(self: Self, point: cg.Point) ?View {
+        return self.object.msgSend(?View, "hitTest:", .{point});
+    }
+
+    /// `-[NSView mouse:inRect:]`
+    pub fn mouseInRect(self: Self, point: cg.Point, rect: cg.Rect) bool {
+        return self.object.msgSend(bool, "mouse:inRect:", .{ point, rect });
+    }
+
+    /// `-[NSView viewWithTag:]`
+    pub fn viewWithTag(self: Self, tag_: objc.Integer) ?View {
+        return self.object.msgSend(?View, "viewWithTag:", .{tag_});
+    }
+
+    /// `-[NSView acceptsFirstMouse:]`
+    pub fn acceptsFirstMouse(self: Self, event: ?Event) bool {
+        return self.object.msgSend(bool, "acceptsFirstMouse:", .{event});
+    }
+
+    /// `-[NSView shouldDelayWindowOrderingForEvent:]`
+    pub fn shouldDelayWindowOrderingForEvent(self: Self, event: Event) bool {
+        return self.object.msgSend(bool, "shouldDelayWindowOrderingForEvent:", .{event});
+    }
+
+    /// `-[NSView makeBackingLayer]`
+    pub fn makeBackingLayer(self: Self) objc.Object {
+        return self.object.msgSend(objc.Object, "makeBackingLayer", .{});
+    }
+
+    /// `-[NSView updateLayer]`
+    pub fn updateLayer(self: Self) void {
+        return self.object.msgSend(void, "updateLayer", .{});
+    }
+
+    /// `-[NSView layoutSubtreeIfNeeded]`
+    pub fn layoutSubtreeIfNeeded(self: Self) void {
+        return self.object.msgSend(void, "layoutSubtreeIfNeeded", .{});
+    }
+
+    /// `-[NSView layout]`
+    pub fn layout(self: Self) void {
+        return self.object.msgSend(void, "layout", .{});
+    }
+
+    /// `-[NSView menuForEvent:]`
+    pub fn menuForEvent(self: Self, event: Event) ?Menu {
+        return self.object.msgSend(?Menu, "menuForEvent:", .{event});
+    }
+
+    /// `-[NSView willOpenMenu:withEvent:]`
+    pub fn willOpenMenuWithEvent(self: Self, menu_: Menu, event: Event) void {
+        return self.object.msgSend(void, "willOpenMenu:withEvent:", .{ menu_, event });
+    }
+
+    /// `-[NSView didCloseMenu:withEvent:]`
+    pub fn didCloseMenuWithEvent(self: Self, menu_: Menu, event: ?Event) void {
+        return self.object.msgSend(void, "didCloseMenu:withEvent:", .{ menu_, event });
+    }
+
+    /// `-[NSView addToolTipRect:owner:userData:]`
+    pub fn addToolTipRectOwnerUserData(
+        self: Self,
+        rect: cg.Rect,
+        owner: objc.Object,
+        data: ?*anyopaque,
+    ) objc.Integer {
+        return self.object.msgSend(
+            objc.Integer,
+            "addToolTipRect:owner:userData:",
+            .{ rect, owner, data },
+        );
+    }
+
+    /// `-[NSView removeToolTip:]`
+    pub fn removeToolTip(self: Self, tag_: objc.Integer) void {
+        return self.object.msgSend(void, "removeToolTip:", .{tag_});
+    }
+
+    /// `-[NSView removeAllToolTips]`
+    pub fn removeAllToolTips(self: Self) void {
+        return self.object.msgSend(void, "removeAllToolTips", .{});
+    }
+
+    /// `-[NSView viewWillStartLiveResize]`
+    pub fn viewWillStartLiveResize(self: Self) void {
+        return self.object.msgSend(void, "viewWillStartLiveResize", .{});
+    }
+
+    /// `-[NSView viewDidEndLiveResize]`
+    pub fn viewDidEndLiveResize(self: Self) void {
+        return self.object.msgSend(void, "viewDidEndLiveResize", .{});
+    }
+
+    /// `-[NSView getRectsExposedDuringLiveResize:count:]`
+    pub fn getRectsExposedDuringLiveResizeCount(
+        self: Self,
+        exposed_rects: ?*cg.Rect,
+        count: ?*objc.Integer,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "getRectsExposedDuringLiveResize:count:",
+            .{ exposed_rects, count },
+        );
+    }
+
+    /// `-[NSView rectForSmartMagnificationAtPoint:inRect:]`
+    pub fn rectForSmartMagnificationAtPointInRect(
+        self: Self,
+        location: cg.Point,
+        visible_rect: cg.Rect,
+    ) cg.Rect {
+        return self.object.msgSend(
+            cg.Rect,
+            "rectForSmartMagnificationAtPoint:inRect:",
+            .{ location, visible_rect },
+        );
+    }
+
+    /// `-[NSView prepareForReuse]`
+    pub fn prepareForReuse(self: Self) void {
+        return self.object.msgSend(void, "prepareForReuse", .{});
+    }
+
+    /// `-[NSView prepareContentInRect:]`
+    pub fn prepareContentInRect(self: Self, rect: cg.Rect) void {
+        return self.object.msgSend(void, "prepareContentInRect:", .{rect});
+    }
+
+    /// `-[NSView viewDidChangeEffectiveAppearance]`
+    pub fn viewDidChangeEffectiveAppearance(self: Self) void {
+        return self.object.msgSend(void, "viewDidChangeEffectiveAppearance", .{});
+    }
+
+    /// `-[NSView window]`
+    pub fn window(self: Self) ?Window {
+        return self.object.msgSend(?Window, "window", .{});
+    }
+
+    /// `-[NSView superview]`
+    pub fn superview(self: Self) ?View {
+        return self.object.msgSend(?View, "superview", .{});
+    }
+
+    /// `-[NSView subviews]`
+    pub fn subviews(self: Self) foundation.Array(View) {
+        return self.object.msgSend(foundation.Array(View), "subviews", .{});
+    }
+
+    /// `-[NSView setSubviews:]`
+    pub fn setSubviews(self: Self, subviews_: foundation.Array(View)) void {
+        return self.object.msgSend(void, "setSubviews:", .{subviews_});
+    }
+
+    /// `-[NSView opaqueAncestor]`
+    pub fn opaqueAncestor(self: Self) ?View {
+        return self.object.msgSend(?View, "opaqueAncestor", .{});
+    }
+
+    /// `-[NSView isHidden]`
+    pub fn isHidden(self: Self) bool {
+        return self.object.msgSend(bool, "isHidden", .{});
+    }
+
+    /// `-[NSView setHidden:]`
+    pub fn setHidden(self: Self, hidden: bool) void {
+        return self.object.msgSend(void, "setHidden:", .{hidden});
+    }
+
+    /// `-[NSView isHiddenOrHasHiddenAncestor]`
+    pub fn isHiddenOrHasHiddenAncestor(self: Self) bool {
+        return self.object.msgSend(bool, "isHiddenOrHasHiddenAncestor", .{});
+    }
+
+    /// `-[NSView wantsDefaultClipping]`
+    pub fn wantsDefaultClipping(self: Self) bool {
+        return self.object.msgSend(bool, "wantsDefaultClipping", .{});
+    }
+
+    /// `-[NSView postsFrameChangedNotifications]`
+    pub fn postsFrameChangedNotifications(self: Self) bool {
+        return self.object.msgSend(bool, "postsFrameChangedNotifications", .{});
+    }
+
+    /// `-[NSView setPostsFrameChangedNotifications:]`
+    pub fn setPostsFrameChangedNotifications(
+        self: Self,
+        posts_frame_changed_notifications: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setPostsFrameChangedNotifications:",
+            .{posts_frame_changed_notifications},
+        );
+    }
+
+    /// `-[NSView autoresizesSubviews]`
+    pub fn autoresizesSubviews(self: Self) bool {
+        return self.object.msgSend(bool, "autoresizesSubviews", .{});
+    }
+
+    /// `-[NSView setAutoresizesSubviews:]`
+    pub fn setAutoresizesSubviews(self: Self, autoresizes_subviews: bool) void {
+        return self.object.msgSend(void, "setAutoresizesSubviews:", .{autoresizes_subviews});
+    }
+
+    /// `-[NSView autoresizingMask]`
+    pub fn autoresizingMask(self: Self) AutoresizingMaskOptions {
+        return self.object.msgSend(AutoresizingMaskOptions, "autoresizingMask", .{});
+    }
+
+    /// `-[NSView setAutoresizingMask:]`
+    pub fn setAutoresizingMask(self: Self, autoresizing_mask: AutoresizingMaskOptions) void {
+        return self.object.msgSend(void, "setAutoresizingMask:", .{autoresizing_mask});
+    }
+
+    /// `-[NSView frame]`
+    pub fn frame(self: Self) cg.Rect {
+        return self.object.msgSend(cg.Rect, "frame", .{});
+    }
+
+    /// `-[NSView setFrame:]`
+    pub fn setFrame(self: Self, frame_: cg.Rect) void {
+        return self.object.msgSend(void, "setFrame:", .{frame_});
+    }
+
+    /// `-[NSView frameRotation]`
+    pub fn frameRotation(self: Self) cg.Float {
+        return self.object.msgSend(cg.Float, "frameRotation", .{});
+    }
+
+    /// `-[NSView setFrameRotation:]`
+    pub fn setFrameRotation(self: Self, frame_rotation: cg.Float) void {
+        return self.object.msgSend(void, "setFrameRotation:", .{frame_rotation});
+    }
+
+    /// `-[NSView frameCenterRotation]`
+    pub fn frameCenterRotation(self: Self) cg.Float {
+        return self.object.msgSend(cg.Float, "frameCenterRotation", .{});
+    }
+
+    /// `-[NSView setFrameCenterRotation:]`
+    pub fn setFrameCenterRotation(self: Self, frame_center_rotation: cg.Float) void {
+        return self.object.msgSend(void, "setFrameCenterRotation:", .{frame_center_rotation});
+    }
+
+    /// `-[NSView boundsRotation]`
+    pub fn boundsRotation(self: Self) cg.Float {
+        return self.object.msgSend(cg.Float, "boundsRotation", .{});
+    }
+
+    /// `-[NSView setBoundsRotation:]`
+    pub fn setBoundsRotation(self: Self, bounds_rotation: cg.Float) void {
+        return self.object.msgSend(void, "setBoundsRotation:", .{bounds_rotation});
+    }
+
+    /// `-[NSView bounds]`
+    pub fn bounds(self: Self) cg.Rect {
+        return self.object.msgSend(cg.Rect, "bounds", .{});
+    }
+
+    /// `-[NSView setBounds:]`
+    pub fn setBounds(self: Self, bounds_: cg.Rect) void {
+        return self.object.msgSend(void, "setBounds:", .{bounds_});
+    }
+
+    /// `-[NSView isFlipped]`
+    pub fn isFlipped(self: Self) bool {
+        return self.object.msgSend(bool, "isFlipped", .{});
+    }
+
+    /// `-[NSView isRotatedFromBase]`
+    pub fn isRotatedFromBase(self: Self) bool {
+        return self.object.msgSend(bool, "isRotatedFromBase", .{});
+    }
+
+    /// `-[NSView isRotatedOrScaledFromBase]`
+    pub fn isRotatedOrScaledFromBase(self: Self) bool {
+        return self.object.msgSend(bool, "isRotatedOrScaledFromBase", .{});
+    }
+
+    /// `-[NSView isOpaque]`
+    pub fn isOpaque(self: Self) bool {
+        return self.object.msgSend(bool, "isOpaque", .{});
+    }
+
+    /// `-[NSView canDrawConcurrently]`
+    pub fn canDrawConcurrently(self: Self) bool {
+        return self.object.msgSend(bool, "canDrawConcurrently", .{});
+    }
+
+    /// `-[NSView setCanDrawConcurrently:]`
+    pub fn setCanDrawConcurrently(self: Self, can_draw_concurrently: bool) void {
+        return self.object.msgSend(void, "setCanDrawConcurrently:", .{can_draw_concurrently});
+    }
+
+    /// `-[NSView canDraw]`
+    pub fn canDraw(self: Self) bool {
+        return self.object.msgSend(bool, "canDraw", .{});
+    }
+
+    /// `-[NSView needsDisplay]`
+    pub fn needsDisplay(self: Self) bool {
+        return self.object.msgSend(bool, "needsDisplay", .{});
+    }
+
+    /// `-[NSView setNeedsDisplay:]`
+    pub fn setNeedsDisplay_(self: Self, needs_display: bool) void {
+        return self.object.msgSend(void, "setNeedsDisplay:", .{needs_display});
+    }
+
+    /// `+[NSView focusView]`
+    pub fn focusView() ?View {
+        return class().msgSend(?View, "focusView", .{});
+    }
+
+    /// `-[NSView visibleRect]`
+    pub fn visibleRect(self: Self) cg.Rect {
+        return self.object.msgSend(cg.Rect, "visibleRect", .{});
+    }
+
+    /// `-[NSView needsPanelToBecomeKey]`
+    pub fn needsPanelToBecomeKey(self: Self) bool {
+        return self.object.msgSend(bool, "needsPanelToBecomeKey", .{});
+    }
+
+    /// `-[NSView mouseDownCanMoveWindow]`
+    pub fn mouseDownCanMoveWindow(self: Self) bool {
+        return self.object.msgSend(bool, "mouseDownCanMoveWindow", .{});
+    }
+
+    /// `-[NSView acceptsTouchEvents]`
+    pub fn acceptsTouchEvents(self: Self) bool {
+        return self.object.msgSend(bool, "acceptsTouchEvents", .{});
+    }
+
+    /// `-[NSView setAcceptsTouchEvents:]`
+    pub fn setAcceptsTouchEvents(self: Self, accepts_touch_events: bool) void {
+        return self.object.msgSend(void, "setAcceptsTouchEvents:", .{accepts_touch_events});
+    }
+
+    /// `-[NSView wantsRestingTouches]`
+    pub fn wantsRestingTouches(self: Self) bool {
+        return self.object.msgSend(bool, "wantsRestingTouches", .{});
+    }
+
+    /// `-[NSView setWantsRestingTouches:]`
+    pub fn setWantsRestingTouches(self: Self, wants_resting_touches: bool) void {
+        return self.object.msgSend(void, "setWantsRestingTouches:", .{wants_resting_touches});
+    }
+
+    /// `-[NSView layerContentsRedrawPolicy]`
+    pub fn layerContentsRedrawPolicy(self: Self) ViewLayerContentsRedrawPolicy {
+        return self.object.msgSend(ViewLayerContentsRedrawPolicy, "layerContentsRedrawPolicy", .{});
+    }
+
+    /// `-[NSView setLayerContentsRedrawPolicy:]`
+    pub fn setLayerContentsRedrawPolicy(
+        self: Self,
+        layer_contents_redraw_policy: ViewLayerContentsRedrawPolicy,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setLayerContentsRedrawPolicy:",
+            .{layer_contents_redraw_policy},
+        );
+    }
+
+    /// `-[NSView layerContentsPlacement]`
+    pub fn layerContentsPlacement(self: Self) ViewLayerContentsPlacement {
+        return self.object.msgSend(ViewLayerContentsPlacement, "layerContentsPlacement", .{});
+    }
+
+    /// `-[NSView setLayerContentsPlacement:]`
+    pub fn setLayerContentsPlacement(
+        self: Self,
+        layer_contents_placement: ViewLayerContentsPlacement,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setLayerContentsPlacement:",
+            .{layer_contents_placement},
+        );
+    }
+
+    /// `-[NSView wantsLayer]`
+    pub fn wantsLayer(self: Self) bool {
+        return self.object.msgSend(bool, "wantsLayer", .{});
+    }
+
+    /// `-[NSView setWantsLayer:]`
+    pub fn setWantsLayer(self: Self, wants_layer: bool) void {
+        return self.object.msgSend(void, "setWantsLayer:", .{wants_layer});
+    }
+
+    /// `-[NSView layer]`
+    pub fn layer(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "layer", .{});
+    }
+
+    /// `-[NSView setLayer:]`
+    pub fn setLayer(self: Self, layer_: ?objc.Object) void {
+        return self.object.msgSend(void, "setLayer:", .{layer_});
+    }
+
+    /// `-[NSView wantsUpdateLayer]`
+    pub fn wantsUpdateLayer(self: Self) bool {
+        return self.object.msgSend(bool, "wantsUpdateLayer", .{});
+    }
+
+    /// `-[NSView canDrawSubviewsIntoLayer]`
+    pub fn canDrawSubviewsIntoLayer(self: Self) bool {
+        return self.object.msgSend(bool, "canDrawSubviewsIntoLayer", .{});
+    }
+
+    /// `-[NSView setCanDrawSubviewsIntoLayer:]`
+    pub fn setCanDrawSubviewsIntoLayer(self: Self, can_draw_subviews_into_layer: bool) void {
+        return self.object.msgSend(
+            void,
+            "setCanDrawSubviewsIntoLayer:",
+            .{can_draw_subviews_into_layer},
+        );
+    }
+
+    /// `-[NSView needsLayout]`
+    pub fn needsLayout(self: Self) bool {
+        return self.object.msgSend(bool, "needsLayout", .{});
+    }
+
+    /// `-[NSView setNeedsLayout:]`
+    pub fn setNeedsLayout(self: Self, needs_layout: bool) void {
+        return self.object.msgSend(void, "setNeedsLayout:", .{needs_layout});
+    }
+
+    /// `-[NSView alphaValue]`
+    pub fn alphaValue(self: Self) cg.Float {
+        return self.object.msgSend(cg.Float, "alphaValue", .{});
+    }
+
+    /// `-[NSView setAlphaValue:]`
+    pub fn setAlphaValue(self: Self, alpha_value: cg.Float) void {
+        return self.object.msgSend(void, "setAlphaValue:", .{alpha_value});
+    }
+
+    /// `-[NSView layerUsesCoreImageFilters]`
+    pub fn layerUsesCoreImageFilters(self: Self) bool {
+        return self.object.msgSend(bool, "layerUsesCoreImageFilters", .{});
+    }
+
+    /// `-[NSView setLayerUsesCoreImageFilters:]`
+    pub fn setLayerUsesCoreImageFilters(self: Self, layer_uses_core_image_filters: bool) void {
+        return self.object.msgSend(
+            void,
+            "setLayerUsesCoreImageFilters:",
+            .{layer_uses_core_image_filters},
+        );
+    }
+
+    /// `-[NSView backgroundFilters]`
+    pub fn backgroundFilters(self: Self) foundation.Array(objc.Object) {
+        return self.object.msgSend(foundation.Array(objc.Object), "backgroundFilters", .{});
+    }
+
+    /// `-[NSView setBackgroundFilters:]`
+    pub fn setBackgroundFilters(
+        self: Self,
+        background_filters: foundation.Array(objc.Object),
+    ) void {
+        return self.object.msgSend(void, "setBackgroundFilters:", .{background_filters});
+    }
+
+    /// `-[NSView compositingFilter]`
+    pub fn compositingFilter(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "compositingFilter", .{});
+    }
+
+    /// `-[NSView setCompositingFilter:]`
+    pub fn setCompositingFilter(self: Self, compositing_filter: ?objc.Object) void {
+        return self.object.msgSend(void, "setCompositingFilter:", .{compositing_filter});
+    }
+
+    /// `-[NSView contentFilters]`
+    pub fn contentFilters(self: Self) foundation.Array(objc.Object) {
+        return self.object.msgSend(foundation.Array(objc.Object), "contentFilters", .{});
+    }
+
+    /// `-[NSView setContentFilters:]`
+    pub fn setContentFilters(self: Self, content_filters: foundation.Array(objc.Object)) void {
+        return self.object.msgSend(void, "setContentFilters:", .{content_filters});
+    }
+
+    /// `-[NSView shadow]`
+    pub fn shadow(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "shadow", .{});
+    }
+
+    /// `-[NSView setShadow:]`
+    pub fn setShadow(self: Self, shadow_: ?objc.Object) void {
+        return self.object.msgSend(void, "setShadow:", .{shadow_});
+    }
+
+    /// `-[NSView clipsToBounds]`
+    pub fn clipsToBounds(self: Self) bool {
+        return self.object.msgSend(bool, "clipsToBounds", .{});
+    }
+
+    /// `-[NSView setClipsToBounds:]`
+    pub fn setClipsToBounds(self: Self, clips_to_bounds: bool) void {
+        return self.object.msgSend(void, "setClipsToBounds:", .{clips_to_bounds});
+    }
+
+    /// `-[NSView postsBoundsChangedNotifications]`
+    pub fn postsBoundsChangedNotifications(self: Self) bool {
+        return self.object.msgSend(bool, "postsBoundsChangedNotifications", .{});
+    }
+
+    /// `-[NSView setPostsBoundsChangedNotifications:]`
+    pub fn setPostsBoundsChangedNotifications(
+        self: Self,
+        posts_bounds_changed_notifications: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setPostsBoundsChangedNotifications:",
+            .{posts_bounds_changed_notifications},
+        );
+    }
+
+    /// `-[NSView enclosingScrollView]`
+    pub fn enclosingScrollView(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "enclosingScrollView", .{});
+    }
+
+    /// `+[NSView defaultMenu]`
+    pub fn defaultMenu() ?Menu {
+        return class().msgSend(?Menu, "defaultMenu", .{});
+    }
+
+    /// `-[NSView toolTip]`
+    pub fn toolTip(self: Self) ?foundation.String {
+        return self.object.msgSend(?foundation.String, "toolTip", .{});
+    }
+
+    /// `-[NSView setToolTip:]`
+    pub fn setToolTip(self: Self, tool_tip: ?foundation.String) void {
+        return self.object.msgSend(void, "setToolTip:", .{tool_tip});
+    }
+
+    /// `-[NSView inLiveResize]`
+    pub fn inLiveResize(self: Self) bool {
+        return self.object.msgSend(bool, "inLiveResize", .{});
+    }
+
+    /// `-[NSView preservesContentDuringLiveResize]`
+    pub fn preservesContentDuringLiveResize(self: Self) bool {
+        return self.object.msgSend(bool, "preservesContentDuringLiveResize", .{});
+    }
+
+    /// `-[NSView rectPreservedDuringLiveResize]`
+    pub fn rectPreservedDuringLiveResize(self: Self) cg.Rect {
+        return self.object.msgSend(cg.Rect, "rectPreservedDuringLiveResize", .{});
+    }
+
+    /// `-[NSView inputContext]`
+    pub fn inputContext(self: Self) ?TextInputContext {
+        return self.object.msgSend(?TextInputContext, "inputContext", .{});
+    }
+
+    /// `-[NSView userInterfaceLayoutDirection]`
+    pub fn userInterfaceLayoutDirection(self: Self) UserInterfaceLayoutDirection {
+        return self.object.msgSend(
+            UserInterfaceLayoutDirection,
+            "userInterfaceLayoutDirection",
+            .{},
+        );
+    }
+
+    /// `-[NSView setUserInterfaceLayoutDirection:]`
+    pub fn setUserInterfaceLayoutDirection(
+        self: Self,
+        user_interface_layout_direction: UserInterfaceLayoutDirection,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setUserInterfaceLayoutDirection:",
+            .{user_interface_layout_direction},
+        );
+    }
+
+    /// `+[NSView isCompatibleWithResponsiveScrolling]`
+    pub fn isCompatibleWithResponsiveScrolling() bool {
+        return class().msgSend(bool, "isCompatibleWithResponsiveScrolling", .{});
+    }
+
+    /// `-[NSView preparedContentRect]`
+    pub fn preparedContentRect(self: Self) cg.Rect {
+        return self.object.msgSend(cg.Rect, "preparedContentRect", .{});
+    }
+
+    /// `-[NSView setPreparedContentRect:]`
+    pub fn setPreparedContentRect(self: Self, prepared_content_rect: cg.Rect) void {
+        return self.object.msgSend(void, "setPreparedContentRect:", .{prepared_content_rect});
+    }
+
+    /// `-[NSView allowsVibrancy]`
+    pub fn allowsVibrancy(self: Self) bool {
+        return self.object.msgSend(bool, "allowsVibrancy", .{});
+    }
+
+    /// `-[NSView setKeyboardFocusRingNeedsDisplayInRect:]`
+    pub fn setKeyboardFocusRingNeedsDisplayInRect(self: Self, rect: cg.Rect) void {
+        return self.object.msgSend(void, "setKeyboardFocusRingNeedsDisplayInRect:", .{rect});
+    }
+
+    /// `-[NSView drawFocusRingMask]`
+    pub fn drawFocusRingMask(self: Self) void {
+        return self.object.msgSend(void, "drawFocusRingMask", .{});
+    }
+
+    /// `-[NSView noteFocusRingMaskChanged]`
+    pub fn noteFocusRingMaskChanged(self: Self) void {
+        return self.object.msgSend(void, "noteFocusRingMaskChanged", .{});
+    }
+
+    /// `-[NSView nextKeyView]`
+    pub fn nextKeyView(self: Self) ?View {
+        return self.object.msgSend(?View, "nextKeyView", .{});
+    }
+
+    /// `-[NSView setNextKeyView:]`
+    pub fn setNextKeyView(self: Self, next_key_view: ?View) void {
+        return self.object.msgSend(void, "setNextKeyView:", .{next_key_view});
+    }
+
+    /// `-[NSView previousKeyView]`
+    pub fn previousKeyView(self: Self) ?View {
+        return self.object.msgSend(?View, "previousKeyView", .{});
+    }
+
+    /// `-[NSView nextValidKeyView]`
+    pub fn nextValidKeyView(self: Self) ?View {
+        return self.object.msgSend(?View, "nextValidKeyView", .{});
+    }
+
+    /// `-[NSView previousValidKeyView]`
+    pub fn previousValidKeyView(self: Self) ?View {
+        return self.object.msgSend(?View, "previousValidKeyView", .{});
+    }
+
+    /// `-[NSView canBecomeKeyView]`
+    pub fn canBecomeKeyView(self: Self) bool {
+        return self.object.msgSend(bool, "canBecomeKeyView", .{});
+    }
+
+    /// `-[NSView focusRingType]`
+    pub fn focusRingType(self: Self) FocusRingType {
+        return self.object.msgSend(FocusRingType, "focusRingType", .{});
+    }
+
+    /// `-[NSView setFocusRingType:]`
+    pub fn setFocusRingType(self: Self, focus_ring_type: FocusRingType) void {
+        return self.object.msgSend(void, "setFocusRingType:", .{focus_ring_type});
+    }
+
+    /// `+[NSView defaultFocusRingType]`
+    pub fn defaultFocusRingType() FocusRingType {
+        return class().msgSend(FocusRingType, "defaultFocusRingType", .{});
+    }
+
+    /// `-[NSView focusRingMaskBounds]`
+    pub fn focusRingMaskBounds(self: Self) cg.Rect {
+        return self.object.msgSend(cg.Rect, "focusRingMaskBounds", .{});
+    }
+
+    /// `-[NSView writeEPSInsideRect:toPasteboard:]`
+    pub fn writeEPSInsideRectToPasteboard(self: Self, rect: cg.Rect, pasteboard: Pasteboard) void {
+        return self.object.msgSend(void, "writeEPSInsideRect:toPasteboard:", .{ rect, pasteboard });
+    }
+
+    /// `-[NSView dataWithEPSInsideRect:]`
+    pub fn dataWithEPSInsideRect(self: Self, rect: cg.Rect) foundation.Data {
+        return self.object.msgSend(foundation.Data, "dataWithEPSInsideRect:", .{rect});
+    }
+
+    /// `-[NSView writePDFInsideRect:toPasteboard:]`
+    pub fn writePDFInsideRectToPasteboard(self: Self, rect: cg.Rect, pasteboard: Pasteboard) void {
+        return self.object.msgSend(void, "writePDFInsideRect:toPasteboard:", .{ rect, pasteboard });
+    }
+
+    /// `-[NSView dataWithPDFInsideRect:]`
+    pub fn dataWithPDFInsideRect(self: Self, rect: cg.Rect) foundation.Data {
+        return self.object.msgSend(foundation.Data, "dataWithPDFInsideRect:", .{rect});
+    }
+
+    /// `-[NSView print:]`
+    pub fn print(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "print:", .{sender});
+    }
+
+    /// `-[NSView knowsPageRange:]`
+    pub fn knowsPageRange(self: Self, range: ?*objc.Range) bool {
+        return self.object.msgSend(bool, "knowsPageRange:", .{range});
+    }
+
+    /// `-[NSView adjustPageWidthNew:left:right:limit:]`
+    pub fn adjustPageWidthNewLeftRightLimit(
+        self: Self,
+        new_right: ?*cg.Float,
+        old_left: cg.Float,
+        old_right: cg.Float,
+        right_limit: cg.Float,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "adjustPageWidthNew:left:right:limit:",
+            .{ new_right, old_left, old_right, right_limit },
+        );
+    }
+
+    /// `-[NSView adjustPageHeightNew:top:bottom:limit:]`
+    pub fn adjustPageHeightNewTopBottomLimit(
+        self: Self,
+        new_bottom: ?*cg.Float,
+        old_top: cg.Float,
+        old_bottom: cg.Float,
+        bottom_limit: cg.Float,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "adjustPageHeightNew:top:bottom:limit:",
+            .{ new_bottom, old_top, old_bottom, bottom_limit },
+        );
+    }
+
+    /// `-[NSView rectForPage:]`
+    pub fn rectForPage(self: Self, page: objc.Integer) cg.Rect {
+        return self.object.msgSend(cg.Rect, "rectForPage:", .{page});
+    }
+
+    /// `-[NSView locationOfPrintRect:]`
+    pub fn locationOfPrintRect(self: Self, rect: cg.Rect) cg.Point {
+        return self.object.msgSend(cg.Point, "locationOfPrintRect:", .{rect});
+    }
+
+    /// `-[NSView drawPageBorderWithSize:]`
+    pub fn drawPageBorderWithSize(self: Self, border_size: cg.Size) void {
+        return self.object.msgSend(void, "drawPageBorderWithSize:", .{border_size});
+    }
+
+    /// `-[NSView drawSheetBorderWithSize:]`
+    pub fn drawSheetBorderWithSize(self: Self, border_size: cg.Size) void {
+        return self.object.msgSend(void, "drawSheetBorderWithSize:", .{border_size});
+    }
+
+    /// `-[NSView beginDocument]`
+    pub fn beginDocument(self: Self) void {
+        return self.object.msgSend(void, "beginDocument", .{});
+    }
+
+    /// `-[NSView endDocument]`
+    pub fn endDocument(self: Self) void {
+        return self.object.msgSend(void, "endDocument", .{});
+    }
+
+    /// `-[NSView beginPageInRect:atPlacement:]`
+    pub fn beginPageInRectAtPlacement(self: Self, rect: cg.Rect, location: cg.Point) void {
+        return self.object.msgSend(void, "beginPageInRect:atPlacement:", .{ rect, location });
+    }
+
+    /// `-[NSView endPage]`
+    pub fn endPage(self: Self) void {
+        return self.object.msgSend(void, "endPage", .{});
+    }
+
+    /// `-[NSView heightAdjustLimit]`
+    pub fn heightAdjustLimit(self: Self) cg.Float {
+        return self.object.msgSend(cg.Float, "heightAdjustLimit", .{});
+    }
+
+    /// `-[NSView widthAdjustLimit]`
+    pub fn widthAdjustLimit(self: Self) cg.Float {
+        return self.object.msgSend(cg.Float, "widthAdjustLimit", .{});
+    }
+
+    /// `-[NSView pageHeader]`
+    pub fn pageHeader(self: Self) foundation.all.AttributedString {
+        return self.object.msgSend(foundation.all.AttributedString, "pageHeader", .{});
+    }
+
+    /// `-[NSView pageFooter]`
+    pub fn pageFooter(self: Self) foundation.all.AttributedString {
+        return self.object.msgSend(foundation.all.AttributedString, "pageFooter", .{});
+    }
+
+    /// `-[NSView printJobTitle]`
+    pub fn printJobTitle(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "printJobTitle", .{});
+    }
+
+    /// `-[NSView beginDraggingSessionWithItems:gesture:source:]`
+    pub fn beginDraggingSessionWithItemsGestureSource(
+        self: Self,
+        items: foundation.Array(objc.Object),
+        gesture: objc.Object,
+        source: objc.Object,
+    ) ?objc.Object {
+        return self.object.msgSend(
+            ?objc.Object,
+            "beginDraggingSessionWithItems:gesture:source:",
+            .{ items, gesture, source },
+        );
+    }
+
+    /// `-[NSView beginDraggingSessionWithItems:event:source:]`
+    pub fn beginDraggingSessionWithItemsEventSource(
+        self: Self,
+        items: foundation.Array(objc.Object),
+        event: Event,
+        source: objc.Object,
+    ) objc.Object {
+        return self.object.msgSend(
+            objc.Object,
+            "beginDraggingSessionWithItems:event:source:",
+            .{ items, event, source },
+        );
+    }
+
+    /// `-[NSView registerForDraggedTypes:]`
+    pub fn registerForDraggedTypes(self: Self, new_types: foundation.Array(objc.Object)) void {
+        return self.object.msgSend(void, "registerForDraggedTypes:", .{new_types});
+    }
+
+    /// `-[NSView unregisterDraggedTypes]`
+    pub fn unregisterDraggedTypes(self: Self) void {
+        return self.object.msgSend(void, "unregisterDraggedTypes", .{});
+    }
+
+    /// `-[NSView registeredDraggedTypes]`
+    pub fn registeredDraggedTypes(self: Self) foundation.Array(objc.Object) {
+        return self.object.msgSend(foundation.Array(objc.Object), "registeredDraggedTypes", .{});
+    }
+
+    /// `-[NSView enterFullScreenMode:withOptions:]`
+    pub fn enterFullScreenModeWithOptions(
+        self: Self,
+        screen: Screen,
+        options: ?foundation.Dictionary(objc.Object, objc.Object),
+    ) bool {
+        return self.object.msgSend(bool, "enterFullScreenMode:withOptions:", .{ screen, options });
+    }
+
+    /// `-[NSView exitFullScreenModeWithOptions:]`
+    pub fn exitFullScreenModeWithOptions(
+        self: Self,
+        options: ?foundation.Dictionary(objc.Object, objc.Object),
+    ) void {
+        return self.object.msgSend(void, "exitFullScreenModeWithOptions:", .{options});
+    }
+
+    /// `-[NSView isInFullScreenMode]`
+    pub fn isInFullScreenMode(self: Self) bool {
+        return self.object.msgSend(bool, "isInFullScreenMode", .{});
+    }
+
+    /// `-[NSView showDefinitionForAttributedString:atPoint:]`
+    pub fn showDefinitionForAttributedStringAtPoint(
+        self: Self,
+        attr_string: ?foundation.all.AttributedString,
+        text_baseline_origin: cg.Point,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "showDefinitionForAttributedString:atPoint:",
+            .{ attr_string, text_baseline_origin },
+        );
+    }
+
+    /// `-[NSView showDefinitionForAttributedString:range:options:baselineOriginProvider:]`
+    pub fn showDefinitionForAttributedStringRangeOptionsBaselineOriginProvider(
+        self: Self,
+        attr_string: ?foundation.all.AttributedString,
+        target_range: objc.Range,
+        options: ?foundation.Dictionary(objc.Object, objc.Object),
+        origin_provider: ?objc.BlockRef(fn (objc.Range) cg.Point),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "showDefinitionForAttributedString:range:options:baselineOriginProvider:",
+            .{ attr_string, target_range, options, origin_provider },
+        );
+    }
+
+    /// `-[NSView isDrawingFindIndicator]`
+    pub fn isDrawingFindIndicator(self: Self) bool {
+        return self.object.msgSend(bool, "isDrawingFindIndicator", .{});
+    }
+
+    /// `-[NSView addGestureRecognizer:]`
+    pub fn addGestureRecognizer(self: Self, gesture_recognizer: objc.Object) void {
+        return self.object.msgSend(void, "addGestureRecognizer:", .{gesture_recognizer});
+    }
+
+    /// `-[NSView removeGestureRecognizer:]`
+    pub fn removeGestureRecognizer(self: Self, gesture_recognizer: objc.Object) void {
+        return self.object.msgSend(void, "removeGestureRecognizer:", .{gesture_recognizer});
+    }
+
+    /// `-[NSView gestureRecognizers]`
+    pub fn gestureRecognizers(self: Self) foundation.Array(objc.Object) {
+        return self.object.msgSend(foundation.Array(objc.Object), "gestureRecognizers", .{});
+    }
+
+    /// `-[NSView setGestureRecognizers:]`
+    pub fn setGestureRecognizers(
+        self: Self,
+        gesture_recognizers: foundation.Array(objc.Object),
+    ) void {
+        return self.object.msgSend(void, "setGestureRecognizers:", .{gesture_recognizers});
+    }
+
+    /// `-[NSView exclusiveGestureBehavior]`
+    pub fn exclusiveGestureBehavior(self: Self) ViewExclusiveGestureBehavior {
+        return self.object.msgSend(ViewExclusiveGestureBehavior, "exclusiveGestureBehavior", .{});
+    }
+
+    /// `-[NSView setExclusiveGestureBehavior:]`
+    pub fn setExclusiveGestureBehavior(
+        self: Self,
+        exclusive_gesture_behavior: ViewExclusiveGestureBehavior,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setExclusiveGestureBehavior:",
+            .{exclusive_gesture_behavior},
+        );
+    }
+
+    /// `-[NSView allowedTouchTypes]`
+    pub fn allowedTouchTypes(self: Self) TouchTypeMask {
+        return self.object.msgSend(TouchTypeMask, "allowedTouchTypes", .{});
+    }
+
+    /// `-[NSView setAllowedTouchTypes:]`
+    pub fn setAllowedTouchTypes(self: Self, allowed_touch_types: TouchTypeMask) void {
+        return self.object.msgSend(void, "setAllowedTouchTypes:", .{allowed_touch_types});
+    }
+
+    /// `-[NSView safeAreaInsets]`
+    pub fn safeAreaInsets(self: Self) EdgeInsets {
+        return self.object.msgSend(EdgeInsets, "safeAreaInsets", .{});
+    }
+
+    /// `-[NSView additionalSafeAreaInsets]`
+    pub fn additionalSafeAreaInsets(self: Self) EdgeInsets {
+        return self.object.msgSend(EdgeInsets, "additionalSafeAreaInsets", .{});
+    }
+
+    /// `-[NSView setAdditionalSafeAreaInsets:]`
+    pub fn setAdditionalSafeAreaInsets(self: Self, additional_safe_area_insets: EdgeInsets) void {
+        return self.object.msgSend(
+            void,
+            "setAdditionalSafeAreaInsets:",
+            .{additional_safe_area_insets},
+        );
+    }
+
+    /// `-[NSView safeAreaLayoutGuide]`
+    pub fn safeAreaLayoutGuide(self: Self) objc.Object {
+        return self.object.msgSend(objc.Object, "safeAreaLayoutGuide", .{});
+    }
+
+    /// `-[NSView safeAreaRect]`
+    pub fn safeAreaRect(self: Self) cg.Rect {
+        return self.object.msgSend(cg.Rect, "safeAreaRect", .{});
+    }
+
+    /// `-[NSView layoutMarginsGuide]`
+    pub fn layoutMarginsGuide(self: Self) objc.Object {
+        return self.object.msgSend(objc.Object, "layoutMarginsGuide", .{});
+    }
+
+    /// `-[NSView viewDidChangeEffectiveCornerRadii]`
+    pub fn viewDidChangeEffectiveCornerRadii(self: Self) void {
+        return self.object.msgSend(void, "viewDidChangeEffectiveCornerRadii", .{});
+    }
+
+    /// `-[NSView invalidateCornerConfiguration]`
+    pub fn invalidateCornerConfiguration(self: Self) void {
+        return self.object.msgSend(void, "invalidateCornerConfiguration", .{});
+    }
+
+    /// `-[NSView cornerConfiguration]`
+    pub fn cornerConfiguration(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "cornerConfiguration", .{});
+    }
+
+    /// `-[NSView effectiveCornerRadii]`
+    pub fn effectiveCornerRadii(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "effectiveCornerRadii", .{});
+    }
+
+    /// `-[NSView prefersCompactControlSizeMetrics]`
+    pub fn prefersCompactControlSizeMetrics(self: Self) bool {
+        return self.object.msgSend(bool, "prefersCompactControlSizeMetrics", .{});
+    }
+
+    /// `-[NSView setPrefersCompactControlSizeMetrics:]`
+    pub fn setPrefersCompactControlSizeMetrics(
+        self: Self,
+        prefers_compact_control_size_metrics: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setPrefersCompactControlSizeMetrics:",
+            .{prefers_compact_control_size_metrics},
+        );
+    }
+
+    /// `-[NSView addTrackingArea:]`
+    pub fn addTrackingArea(self: Self, tracking_area: TrackingArea) void {
+        return self.object.msgSend(void, "addTrackingArea:", .{tracking_area});
+    }
+
+    /// `-[NSView removeTrackingArea:]`
+    pub fn removeTrackingArea(self: Self, tracking_area: TrackingArea) void {
+        return self.object.msgSend(void, "removeTrackingArea:", .{tracking_area});
+    }
+
+    /// `-[NSView updateTrackingAreas]`
+    pub fn updateTrackingAreas(self: Self) void {
+        return self.object.msgSend(void, "updateTrackingAreas", .{});
+    }
+
+    /// `-[NSView addCursorRect:cursor:]`
+    pub fn addCursorRectCursor(self: Self, rect: cg.Rect, object_: Cursor) void {
+        return self.object.msgSend(void, "addCursorRect:cursor:", .{ rect, object_ });
+    }
+
+    /// `-[NSView removeCursorRect:cursor:]`
+    pub fn removeCursorRectCursor(self: Self, rect: cg.Rect, object_: Cursor) void {
+        return self.object.msgSend(void, "removeCursorRect:cursor:", .{ rect, object_ });
+    }
+
+    /// `-[NSView discardCursorRects]`
+    pub fn discardCursorRects(self: Self) void {
+        return self.object.msgSend(void, "discardCursorRects", .{});
+    }
+
+    /// `-[NSView resetCursorRects]`
+    pub fn resetCursorRects(self: Self) void {
+        return self.object.msgSend(void, "resetCursorRects", .{});
+    }
+
+    /// `-[NSView addTrackingRect:owner:userData:assumeInside:]`
+    pub fn addTrackingRectOwnerUserDataAssumeInside(
+        self: Self,
+        rect: cg.Rect,
+        owner: objc.Object,
+        data: ?*anyopaque,
+        flag: bool,
+    ) objc.Integer {
+        return self.object.msgSend(
+            objc.Integer,
+            "addTrackingRect:owner:userData:assumeInside:",
+            .{ rect, owner, data, flag },
+        );
+    }
+
+    /// `-[NSView removeTrackingRect:]`
+    pub fn removeTrackingRect(self: Self, tag_: objc.Integer) void {
+        return self.object.msgSend(void, "removeTrackingRect:", .{tag_});
+    }
+
+    /// `-[NSView trackingAreas]`
+    pub fn trackingAreas(self: Self) foundation.Array(TrackingArea) {
+        return self.object.msgSend(foundation.Array(TrackingArea), "trackingAreas", .{});
+    }
+
+    /// `-[NSView displayLinkWithTarget:selector:]`
+    pub fn displayLinkWithTargetSelector(
+        self: Self,
+        target_: objc.Object,
+        selector: objc.Sel,
+    ) objc.Object {
+        return self.object.msgSend(
+            objc.Object,
+            "displayLinkWithTarget:selector:",
+            .{ target_, selector },
+        );
+    }
+
+    /// `-[NSView dragImage:at:offset:event:pasteboard:source:slideBack:]`
+    pub fn dragImageAtOffsetEventPasteboardSourceSlideBack(
+        self: Self,
+        image_: Image,
+        view_location: cg.Point,
+        initial_offset: cg.Size,
+        event: Event,
+        pboard: Pasteboard,
+        source_obj: objc.Object,
+        slide_flag: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "dragImage:at:offset:event:pasteboard:source:slideBack:",
+            .{ image_, view_location, initial_offset, event, pboard, source_obj, slide_flag },
+        );
+    }
+
+    /// `-[NSView dragFile:fromRect:slideBack:event:]`
+    pub fn dragFileFromRectSlideBackEvent(
+        self: Self,
+        filename: foundation.String,
+        rect: cg.Rect,
+        flag: bool,
+        event: Event,
+    ) bool {
+        return self.object.msgSend(
+            bool,
+            "dragFile:fromRect:slideBack:event:",
+            .{ filename, rect, flag, event },
+        );
+    }
+
+    /// `-[NSView dragPromisedFilesOfTypes:fromRect:source:slideBack:event:]`
+    pub fn dragPromisedFilesOfTypesFromRectSourceSlideBackEvent(
+        self: Self,
+        type_array: foundation.Array(foundation.String),
+        rect: cg.Rect,
+        source_object: objc.Object,
+        flag: bool,
+        event: Event,
+    ) bool {
+        return self.object.msgSend(
+            bool,
+            "dragPromisedFilesOfTypes:fromRect:source:slideBack:event:",
+            .{ type_array, rect, source_object, flag, event },
+        );
+    }
+
+    /// `-[NSView convertPointToBase:]`
+    pub fn convertPointToBase(self: Self, point: cg.Point) cg.Point {
+        return self.object.msgSend(cg.Point, "convertPointToBase:", .{point});
+    }
+
+    /// `-[NSView convertPointFromBase:]`
+    pub fn convertPointFromBase(self: Self, point: cg.Point) cg.Point {
+        return self.object.msgSend(cg.Point, "convertPointFromBase:", .{point});
+    }
+
+    /// `-[NSView convertSizeToBase:]`
+    pub fn convertSizeToBase(self: Self, size: cg.Size) cg.Size {
+        return self.object.msgSend(cg.Size, "convertSizeToBase:", .{size});
+    }
+
+    /// `-[NSView convertSizeFromBase:]`
+    pub fn convertSizeFromBase(self: Self, size: cg.Size) cg.Size {
+        return self.object.msgSend(cg.Size, "convertSizeFromBase:", .{size});
+    }
+
+    /// `-[NSView convertRectToBase:]`
+    pub fn convertRectToBase(self: Self, rect: cg.Rect) cg.Rect {
+        return self.object.msgSend(cg.Rect, "convertRectToBase:", .{rect});
+    }
+
+    /// `-[NSView convertRectFromBase:]`
+    pub fn convertRectFromBase(self: Self, rect: cg.Rect) cg.Rect {
+        return self.object.msgSend(cg.Rect, "convertRectFromBase:", .{rect});
+    }
+
+    /// `-[NSView performMnemonic:]`
+    pub fn performMnemonic(self: Self, string: foundation.String) bool {
+        return self.object.msgSend(bool, "performMnemonic:", .{string});
+    }
+
+    /// `-[NSView shouldDrawColor]`
+    pub fn shouldDrawColor(self: Self) bool {
+        return self.object.msgSend(bool, "shouldDrawColor", .{});
+    }
+
+    /// `-[NSView gState]`
+    pub fn gState(self: Self) objc.Integer {
+        return self.object.msgSend(objc.Integer, "gState", .{});
+    }
+
+    /// `-[NSView allocateGState]`
+    pub fn allocateGState(self: Self) void {
+        return self.object.msgSend(void, "allocateGState", .{});
+    }
+
+    /// `-[NSView releaseGState]`
+    pub fn releaseGState(self: Self) void {
+        return self.object.msgSend(void, "releaseGState", .{});
+    }
+
+    /// `-[NSView setUpGState]`
+    pub fn setUpGState(self: Self) void {
+        return self.object.msgSend(void, "setUpGState", .{});
+    }
+
+    /// `-[NSView renewGState]`
+    pub fn renewGState(self: Self) void {
+        return self.object.msgSend(void, "renewGState", .{});
+    }
+
+    /// `-[NSView writingToolsCoordinator]`
+    pub fn writingToolsCoordinator(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "writingToolsCoordinator", .{});
+    }
+
+    /// `-[NSView setWritingToolsCoordinator:]`
+    pub fn setWritingToolsCoordinator(self: Self, writing_tools_coordinator: ?objc.Object) void {
+        return self.object.msgSend(
+            void,
+            "setWritingToolsCoordinator:",
+            .{writing_tools_coordinator},
+        );
+    }
+
+    /// `-[NSView enclosingMenuItem]`
+    pub fn enclosingMenuItem(self: Self) ?MenuItem {
+        return self.object.msgSend(?MenuItem, "enclosingMenuItem", .{});
+    }
+
+    /// `-[NSView candidateListTouchBarItem]`
+    pub fn candidateListTouchBarItem(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "candidateListTouchBarItem", .{});
+    }
+
+    /// `-[NSView reflectScrolledClipView:]`
+    pub fn reflectScrolledClipView(self: Self, clip_view: objc.Object) void {
+        return self.object.msgSend(void, "reflectScrolledClipView:", .{clip_view});
+    }
+
+    /// `-[NSView scrollClipView:toPoint:]`
+    pub fn scrollClipViewToPoint(self: Self, clip_view: objc.Object, point: cg.Point) void {
+        return self.object.msgSend(void, "scrollClipView:toPoint:", .{ clip_view, point });
+    }
+
+    /// `-[NSView addConstraint:]`
+    pub fn addConstraint(self: Self, constraint: objc.Object) void {
+        return self.object.msgSend(void, "addConstraint:", .{constraint});
+    }
+
+    /// `-[NSView addConstraints:]`
+    pub fn addConstraints(self: Self, constraints_: foundation.Array(objc.Object)) void {
+        return self.object.msgSend(void, "addConstraints:", .{constraints_});
+    }
+
+    /// `-[NSView removeConstraint:]`
+    pub fn removeConstraint(self: Self, constraint: objc.Object) void {
+        return self.object.msgSend(void, "removeConstraint:", .{constraint});
+    }
+
+    /// `-[NSView removeConstraints:]`
+    pub fn removeConstraints(self: Self, constraints_: foundation.Array(objc.Object)) void {
+        return self.object.msgSend(void, "removeConstraints:", .{constraints_});
+    }
+
+    /// `-[NSView leadingAnchor]`
+    pub fn leadingAnchor(self: Self) objc.Object {
+        return self.object.msgSend(objc.Object, "leadingAnchor", .{});
+    }
+
+    /// `-[NSView trailingAnchor]`
+    pub fn trailingAnchor(self: Self) objc.Object {
+        return self.object.msgSend(objc.Object, "trailingAnchor", .{});
+    }
+
+    /// `-[NSView leftAnchor]`
+    pub fn leftAnchor(self: Self) objc.Object {
+        return self.object.msgSend(objc.Object, "leftAnchor", .{});
+    }
+
+    /// `-[NSView rightAnchor]`
+    pub fn rightAnchor(self: Self) objc.Object {
+        return self.object.msgSend(objc.Object, "rightAnchor", .{});
+    }
+
+    /// `-[NSView topAnchor]`
+    pub fn topAnchor(self: Self) objc.Object {
+        return self.object.msgSend(objc.Object, "topAnchor", .{});
+    }
+
+    /// `-[NSView bottomAnchor]`
+    pub fn bottomAnchor(self: Self) objc.Object {
+        return self.object.msgSend(objc.Object, "bottomAnchor", .{});
+    }
+
+    /// `-[NSView widthAnchor]`
+    pub fn widthAnchor(self: Self) objc.Object {
+        return self.object.msgSend(objc.Object, "widthAnchor", .{});
+    }
+
+    /// `-[NSView heightAnchor]`
+    pub fn heightAnchor(self: Self) objc.Object {
+        return self.object.msgSend(objc.Object, "heightAnchor", .{});
+    }
+
+    /// `-[NSView centerXAnchor]`
+    pub fn centerXAnchor(self: Self) objc.Object {
+        return self.object.msgSend(objc.Object, "centerXAnchor", .{});
+    }
+
+    /// `-[NSView centerYAnchor]`
+    pub fn centerYAnchor(self: Self) objc.Object {
+        return self.object.msgSend(objc.Object, "centerYAnchor", .{});
+    }
+
+    /// `-[NSView firstBaselineAnchor]`
+    pub fn firstBaselineAnchor(self: Self) objc.Object {
+        return self.object.msgSend(objc.Object, "firstBaselineAnchor", .{});
+    }
+
+    /// `-[NSView lastBaselineAnchor]`
+    pub fn lastBaselineAnchor(self: Self) objc.Object {
+        return self.object.msgSend(objc.Object, "lastBaselineAnchor", .{});
+    }
+
+    /// `-[NSView constraints]`
+    pub fn constraints(self: Self) foundation.Array(objc.Object) {
+        return self.object.msgSend(foundation.Array(objc.Object), "constraints", .{});
+    }
+
+    /// `-[NSView updateConstraintsForSubtreeIfNeeded]`
+    pub fn updateConstraintsForSubtreeIfNeeded(self: Self) void {
+        return self.object.msgSend(void, "updateConstraintsForSubtreeIfNeeded", .{});
+    }
+
+    /// `-[NSView updateConstraints]`
+    pub fn updateConstraints(self: Self) void {
+        return self.object.msgSend(void, "updateConstraints", .{});
+    }
+
+    /// `-[NSView needsUpdateConstraints]`
+    pub fn needsUpdateConstraints(self: Self) bool {
+        return self.object.msgSend(bool, "needsUpdateConstraints", .{});
+    }
+
+    /// `-[NSView setNeedsUpdateConstraints:]`
+    pub fn setNeedsUpdateConstraints(self: Self, needs_update_constraints: bool) void {
+        return self.object.msgSend(
+            void,
+            "setNeedsUpdateConstraints:",
+            .{needs_update_constraints},
+        );
+    }
+
+    /// `-[NSView translatesAutoresizingMaskIntoConstraints]`
+    pub fn translatesAutoresizingMaskIntoConstraints(self: Self) bool {
+        return self.object.msgSend(bool, "translatesAutoresizingMaskIntoConstraints", .{});
+    }
+
+    /// `-[NSView setTranslatesAutoresizingMaskIntoConstraints:]`
+    pub fn setTranslatesAutoresizingMaskIntoConstraints(
+        self: Self,
+        translates_autoresizing_mask_into_constraints: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setTranslatesAutoresizingMaskIntoConstraints:",
+            .{translates_autoresizing_mask_into_constraints},
+        );
+    }
+
+    /// `+[NSView requiresConstraintBasedLayout]`
+    pub fn requiresConstraintBasedLayout() bool {
+        return class().msgSend(bool, "requiresConstraintBasedLayout", .{});
+    }
+
+    /// `-[NSView alignmentRectForFrame:]`
+    pub fn alignmentRectForFrame(self: Self, frame_: cg.Rect) cg.Rect {
+        return self.object.msgSend(cg.Rect, "alignmentRectForFrame:", .{frame_});
+    }
+
+    /// `-[NSView frameForAlignmentRect:]`
+    pub fn frameForAlignmentRect(self: Self, alignment_rect: cg.Rect) cg.Rect {
+        return self.object.msgSend(cg.Rect, "frameForAlignmentRect:", .{alignment_rect});
+    }
+
+    /// `-[NSView invalidateIntrinsicContentSize]`
+    pub fn invalidateIntrinsicContentSize(self: Self) void {
+        return self.object.msgSend(void, "invalidateIntrinsicContentSize", .{});
+    }
+
+    /// `-[NSView contentHuggingPriorityForOrientation:]`
+    pub fn contentHuggingPriorityForOrientation(
+        self: Self,
+        orientation: LayoutConstraintOrientation,
+    ) f32 {
+        return self.object.msgSend(f32, "contentHuggingPriorityForOrientation:", .{orientation});
+    }
+
+    /// `-[NSView setContentHuggingPriority:forOrientation:]`
+    pub fn setContentHuggingPriorityForOrientation(
+        self: Self,
+        priority: f32,
+        orientation: LayoutConstraintOrientation,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setContentHuggingPriority:forOrientation:",
+            .{ priority, orientation },
+        );
+    }
+
+    /// `-[NSView contentCompressionResistancePriorityForOrientation:]`
+    pub fn contentCompressionResistancePriorityForOrientation(
+        self: Self,
+        orientation: LayoutConstraintOrientation,
+    ) f32 {
+        return self.object.msgSend(
+            f32,
+            "contentCompressionResistancePriorityForOrientation:",
+            .{orientation},
+        );
+    }
+
+    /// `-[NSView setContentCompressionResistancePriority:forOrientation:]`
+    pub fn setContentCompressionResistancePriorityForOrientation(
+        self: Self,
+        priority: f32,
+        orientation: LayoutConstraintOrientation,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setContentCompressionResistancePriority:forOrientation:",
+            .{ priority, orientation },
+        );
+    }
+
+    /// `-[NSView alignmentRectInsets]`
+    pub fn alignmentRectInsets(self: Self) EdgeInsets {
+        return self.object.msgSend(EdgeInsets, "alignmentRectInsets", .{});
+    }
+
+    /// `-[NSView firstBaselineOffsetFromTop]`
+    pub fn firstBaselineOffsetFromTop(self: Self) cg.Float {
+        return self.object.msgSend(cg.Float, "firstBaselineOffsetFromTop", .{});
+    }
+
+    /// `-[NSView lastBaselineOffsetFromBottom]`
+    pub fn lastBaselineOffsetFromBottom(self: Self) cg.Float {
+        return self.object.msgSend(cg.Float, "lastBaselineOffsetFromBottom", .{});
+    }
+
+    /// `-[NSView baselineOffsetFromBottom]`
+    pub fn baselineOffsetFromBottom(self: Self) cg.Float {
+        return self.object.msgSend(cg.Float, "baselineOffsetFromBottom", .{});
+    }
+
+    /// `-[NSView intrinsicContentSize]`
+    pub fn intrinsicContentSize(self: Self) cg.Size {
+        return self.object.msgSend(cg.Size, "intrinsicContentSize", .{});
+    }
+
+    /// `-[NSView isHorizontalContentSizeConstraintActive]`
+    pub fn isHorizontalContentSizeConstraintActive(self: Self) bool {
+        return self.object.msgSend(bool, "isHorizontalContentSizeConstraintActive", .{});
+    }
+
+    /// `-[NSView setHorizontalContentSizeConstraintActive:]`
+    pub fn setHorizontalContentSizeConstraintActive(
+        self: Self,
+        horizontal_content_size_constraint_active: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setHorizontalContentSizeConstraintActive:",
+            .{horizontal_content_size_constraint_active},
+        );
+    }
+
+    /// `-[NSView isVerticalContentSizeConstraintActive]`
+    pub fn isVerticalContentSizeConstraintActive(self: Self) bool {
+        return self.object.msgSend(bool, "isVerticalContentSizeConstraintActive", .{});
+    }
+
+    /// `-[NSView setVerticalContentSizeConstraintActive:]`
+    pub fn setVerticalContentSizeConstraintActive(
+        self: Self,
+        vertical_content_size_constraint_active: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setVerticalContentSizeConstraintActive:",
+            .{vertical_content_size_constraint_active},
+        );
+    }
+
+    /// `-[NSView fittingSize]`
+    pub fn fittingSize(self: Self) cg.Size {
+        return self.object.msgSend(cg.Size, "fittingSize", .{});
+    }
+
+    /// `-[NSView constraintsAffectingLayoutForOrientation:]`
+    pub fn constraintsAffectingLayoutForOrientation(
+        self: Self,
+        orientation: LayoutConstraintOrientation,
+    ) foundation.Array(objc.Object) {
+        return self.object.msgSend(
+            foundation.Array(objc.Object),
+            "constraintsAffectingLayoutForOrientation:",
+            .{orientation},
+        );
+    }
+
+    /// `-[NSView exerciseAmbiguityInLayout]`
+    pub fn exerciseAmbiguityInLayout(self: Self) void {
+        return self.object.msgSend(void, "exerciseAmbiguityInLayout", .{});
+    }
+
+    /// `-[NSView hasAmbiguousLayout]`
+    pub fn hasAmbiguousLayout(self: Self) bool {
+        return self.object.msgSend(bool, "hasAmbiguousLayout", .{});
+    }
+
+    /// `-[NSView addLayoutGuide:]`
+    pub fn addLayoutGuide(self: Self, guide: objc.Object) void {
+        return self.object.msgSend(void, "addLayoutGuide:", .{guide});
+    }
+
+    /// `-[NSView removeLayoutGuide:]`
+    pub fn removeLayoutGuide(self: Self, guide: objc.Object) void {
+        return self.object.msgSend(void, "removeLayoutGuide:", .{guide});
+    }
+
+    /// `-[NSView layoutGuides]`
+    pub fn layoutGuides(self: Self) foundation.Array(objc.Object) {
+        return self.object.msgSend(foundation.Array(objc.Object), "layoutGuides", .{});
+    }
+
+    /// `-[NSView rulerView:shouldMoveMarker:]`
+    pub fn rulerViewShouldMoveMarker(self: Self, ruler: objc.Object, marker: objc.Object) bool {
+        return self.object.msgSend(bool, "rulerView:shouldMoveMarker:", .{ ruler, marker });
+    }
+
+    /// `-[NSView rulerView:willMoveMarker:toLocation:]`
+    pub fn rulerViewWillMoveMarkerToLocation(
+        self: Self,
+        ruler: objc.Object,
+        marker: objc.Object,
+        location: cg.Float,
+    ) cg.Float {
+        return self.object.msgSend(
+            cg.Float,
+            "rulerView:willMoveMarker:toLocation:",
+            .{ ruler, marker, location },
+        );
+    }
+
+    /// `-[NSView rulerView:didMoveMarker:]`
+    pub fn rulerViewDidMoveMarker(self: Self, ruler: objc.Object, marker: objc.Object) void {
+        return self.object.msgSend(void, "rulerView:didMoveMarker:", .{ ruler, marker });
+    }
+
+    /// `-[NSView rulerView:shouldRemoveMarker:]`
+    pub fn rulerViewShouldRemoveMarker(self: Self, ruler: objc.Object, marker: objc.Object) bool {
+        return self.object.msgSend(bool, "rulerView:shouldRemoveMarker:", .{ ruler, marker });
+    }
+
+    /// `-[NSView rulerView:didRemoveMarker:]`
+    pub fn rulerViewDidRemoveMarker(self: Self, ruler: objc.Object, marker: objc.Object) void {
+        return self.object.msgSend(void, "rulerView:didRemoveMarker:", .{ ruler, marker });
+    }
+
+    /// `-[NSView rulerView:shouldAddMarker:]`
+    pub fn rulerViewShouldAddMarker(self: Self, ruler: objc.Object, marker: objc.Object) bool {
+        return self.object.msgSend(bool, "rulerView:shouldAddMarker:", .{ ruler, marker });
+    }
+
+    /// `-[NSView rulerView:willAddMarker:atLocation:]`
+    pub fn rulerViewWillAddMarkerAtLocation(
+        self: Self,
+        ruler: objc.Object,
+        marker: objc.Object,
+        location: cg.Float,
+    ) cg.Float {
+        return self.object.msgSend(
+            cg.Float,
+            "rulerView:willAddMarker:atLocation:",
+            .{ ruler, marker, location },
+        );
+    }
+
+    /// `-[NSView rulerView:didAddMarker:]`
+    pub fn rulerViewDidAddMarker(self: Self, ruler: objc.Object, marker: objc.Object) void {
+        return self.object.msgSend(void, "rulerView:didAddMarker:", .{ ruler, marker });
+    }
+
+    /// `-[NSView rulerView:handleMouseDown:]`
+    pub fn rulerViewHandleMouseDown(self: Self, ruler: objc.Object, event: Event) void {
+        return self.object.msgSend(void, "rulerView:handleMouseDown:", .{ ruler, event });
+    }
+
+    /// `-[NSView rulerView:willSetClientView:]`
+    pub fn rulerViewWillSetClientView(self: Self, ruler: objc.Object, new_client: View) void {
+        return self.object.msgSend(void, "rulerView:willSetClientView:", .{ ruler, new_client });
+    }
+
+    /// `-[NSView rulerView:locationForPoint:]`
+    pub fn rulerViewLocationForPoint(self: Self, ruler: objc.Object, point: cg.Point) cg.Float {
+        return self.object.msgSend(cg.Float, "rulerView:locationForPoint:", .{ ruler, point });
+    }
+
+    /// `-[NSView rulerView:pointForLocation:]`
+    pub fn rulerViewPointForLocation(self: Self, ruler: objc.Object, point: cg.Float) cg.Point {
+        return self.object.msgSend(cg.Point, "rulerView:pointForLocation:", .{ ruler, point });
+    }
+
+    /// `-[NSView wantsBestResolutionOpenGLSurface]`
+    pub fn wantsBestResolutionOpenGLSurface(self: Self) bool {
+        return self.object.msgSend(bool, "wantsBestResolutionOpenGLSurface", .{});
+    }
+
+    /// `-[NSView setWantsBestResolutionOpenGLSurface:]`
+    pub fn setWantsBestResolutionOpenGLSurface(
+        self: Self,
+        wants_best_resolution_open_gl_surface: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setWantsBestResolutionOpenGLSurface:",
+            .{wants_best_resolution_open_gl_surface},
+        );
+    }
+
+    /// `-[NSView wantsExtendedDynamicRangeOpenGLSurface]`
+    pub fn wantsExtendedDynamicRangeOpenGLSurface(self: Self) bool {
+        return self.object.msgSend(bool, "wantsExtendedDynamicRangeOpenGLSurface", .{});
+    }
+
+    /// `-[NSView setWantsExtendedDynamicRangeOpenGLSurface:]`
+    pub fn setWantsExtendedDynamicRangeOpenGLSurface(
+        self: Self,
+        wants_extended_dynamic_range_open_gl_surface: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setWantsExtendedDynamicRangeOpenGLSurface:",
+            .{wants_extended_dynamic_range_open_gl_surface},
+        );
+    }
+
+    /// `-[NSView pressureConfiguration]`
+    pub fn pressureConfiguration(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "pressureConfiguration", .{});
+    }
+
+    /// `-[NSView setPressureConfiguration:]`
+    pub fn setPressureConfiguration(self: Self, pressure_configuration: ?objc.Object) void {
+        return self.object.msgSend(void, "setPressureConfiguration:", .{pressure_configuration});
+    }
+
+    /// `-[NSView animator]`
+    pub fn animator(self: Self) Button {
+        return self.object.msgSend(Button, "animator", .{});
+    }
+
+    /// `-[NSView animationForKey:]`
+    pub fn animationForKey(self: Self, key: foundation.String) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "animationForKey:", .{key});
+    }
+
+    /// `+[NSView defaultAnimationForKey:]`
+    pub fn defaultAnimationForKey(key: foundation.String) ?objc.Object {
+        return class().msgSend(?objc.Object, "defaultAnimationForKey:", .{key});
+    }
+
+    /// `-[NSView animations]`
+    pub fn animations(self: Self) foundation.Dictionary(objc.Object, objc.Object) {
+        return self.object.msgSend(
+            foundation.Dictionary(objc.Object, objc.Object),
+            "animations",
+            .{},
+        );
+    }
+
+    /// `-[NSView setAnimations:]`
+    pub fn setAnimations(
+        self: Self,
+        animations_: foundation.Dictionary(objc.Object, objc.Object),
+    ) void {
+        return self.object.msgSend(void, "setAnimations:", .{animations_});
+    }
+
+    /// `-[NSView identifier]`
+    pub fn identifier(self: Self) ?foundation.String {
+        return self.object.msgSend(?foundation.String, "identifier", .{});
+    }
+
+    /// `-[NSView setIdentifier:]`
+    pub fn setIdentifier(self: Self, identifier_: ?foundation.String) void {
+        return self.object.msgSend(void, "setIdentifier:", .{identifier_});
+    }
+
+    /// `-[NSView appearance]`
+    pub fn appearance(self: Self) ?Appearance {
+        return self.object.msgSend(?Appearance, "appearance", .{});
+    }
+
+    /// `-[NSView setAppearance:]`
+    pub fn setAppearance(self: Self, appearance_: ?Appearance) void {
+        return self.object.msgSend(void, "setAppearance:", .{appearance_});
+    }
+
+    /// `-[NSView effectiveAppearance]`
+    pub fn effectiveAppearance(self: Self) Appearance {
+        return self.object.msgSend(Appearance, "effectiveAppearance", .{});
+    }
+
+    /// `-[NSResponder init]`
+    pub fn init(self: Self) Button {
+        return self.object.msgSend(Button, "init", .{});
+    }
+
+    /// `-[NSResponder tryToPerform:with:]`
+    pub fn tryToPerformWith(self: Self, action_: objc.Sel, object_: ?objc.Object) bool {
+        return self.object.msgSend(bool, "tryToPerform:with:", .{ action_, object_ });
+    }
+
+    /// `-[NSResponder validRequestorForSendType:returnType:]`
+    pub fn validRequestorForSendTypeReturnType(
+        self: Self,
+        send_type: ?foundation.String,
+        return_type: ?foundation.String,
+    ) ?objc.Object {
+        return self.object.msgSend(
+            ?objc.Object,
+            "validRequestorForSendType:returnType:",
+            .{ send_type, return_type },
+        );
+    }
+
+    /// `-[NSResponder mouseDown:]`
+    pub fn mouseDown(self: Self, event: Event) void {
+        return self.object.msgSend(void, "mouseDown:", .{event});
+    }
+
+    /// `-[NSResponder rightMouseDown:]`
+    pub fn rightMouseDown(self: Self, event: Event) void {
+        return self.object.msgSend(void, "rightMouseDown:", .{event});
+    }
+
+    /// `-[NSResponder otherMouseDown:]`
+    pub fn otherMouseDown(self: Self, event: Event) void {
+        return self.object.msgSend(void, "otherMouseDown:", .{event});
+    }
+
+    /// `-[NSResponder mouseUp:]`
+    pub fn mouseUp(self: Self, event: Event) void {
+        return self.object.msgSend(void, "mouseUp:", .{event});
+    }
+
+    /// `-[NSResponder rightMouseUp:]`
+    pub fn rightMouseUp(self: Self, event: Event) void {
+        return self.object.msgSend(void, "rightMouseUp:", .{event});
+    }
+
+    /// `-[NSResponder otherMouseUp:]`
+    pub fn otherMouseUp(self: Self, event: Event) void {
+        return self.object.msgSend(void, "otherMouseUp:", .{event});
+    }
+
+    /// `-[NSResponder mouseMoved:]`
+    pub fn mouseMoved(self: Self, event: Event) void {
+        return self.object.msgSend(void, "mouseMoved:", .{event});
+    }
+
+    /// `-[NSResponder mouseDragged:]`
+    pub fn mouseDragged(self: Self, event: Event) void {
+        return self.object.msgSend(void, "mouseDragged:", .{event});
+    }
+
+    /// `-[NSResponder mouseCancelled:]`
+    pub fn mouseCancelled(self: Self, event: Event) void {
+        return self.object.msgSend(void, "mouseCancelled:", .{event});
+    }
+
+    /// `-[NSResponder scrollWheel:]`
+    pub fn scrollWheel(self: Self, event: Event) void {
+        return self.object.msgSend(void, "scrollWheel:", .{event});
+    }
+
+    /// `-[NSResponder rightMouseDragged:]`
+    pub fn rightMouseDragged(self: Self, event: Event) void {
+        return self.object.msgSend(void, "rightMouseDragged:", .{event});
+    }
+
+    /// `-[NSResponder otherMouseDragged:]`
+    pub fn otherMouseDragged(self: Self, event: Event) void {
+        return self.object.msgSend(void, "otherMouseDragged:", .{event});
+    }
+
+    /// `-[NSResponder mouseEntered:]`
+    pub fn mouseEntered(self: Self, event: Event) void {
+        return self.object.msgSend(void, "mouseEntered:", .{event});
+    }
+
+    /// `-[NSResponder mouseExited:]`
+    pub fn mouseExited(self: Self, event: Event) void {
+        return self.object.msgSend(void, "mouseExited:", .{event});
+    }
+
+    /// `-[NSResponder keyDown:]`
+    pub fn keyDown(self: Self, event: Event) void {
+        return self.object.msgSend(void, "keyDown:", .{event});
+    }
+
+    /// `-[NSResponder keyUp:]`
+    pub fn keyUp(self: Self, event: Event) void {
+        return self.object.msgSend(void, "keyUp:", .{event});
+    }
+
+    /// `-[NSResponder flagsChanged:]`
+    pub fn flagsChanged(self: Self, event: Event) void {
+        return self.object.msgSend(void, "flagsChanged:", .{event});
+    }
+
+    /// `-[NSResponder tabletPoint:]`
+    pub fn tabletPoint(self: Self, event: Event) void {
+        return self.object.msgSend(void, "tabletPoint:", .{event});
+    }
+
+    /// `-[NSResponder tabletProximity:]`
+    pub fn tabletProximity(self: Self, event: Event) void {
+        return self.object.msgSend(void, "tabletProximity:", .{event});
+    }
+
+    /// `-[NSResponder cursorUpdate:]`
+    pub fn cursorUpdate(self: Self, event: Event) void {
+        return self.object.msgSend(void, "cursorUpdate:", .{event});
+    }
+
+    /// `-[NSResponder magnifyWithEvent:]`
+    pub fn magnifyWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "magnifyWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder rotateWithEvent:]`
+    pub fn rotateWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "rotateWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder swipeWithEvent:]`
+    pub fn swipeWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "swipeWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder beginGestureWithEvent:]`
+    pub fn beginGestureWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "beginGestureWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder endGestureWithEvent:]`
+    pub fn endGestureWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "endGestureWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder smartMagnifyWithEvent:]`
+    pub fn smartMagnifyWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "smartMagnifyWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder changeModeWithEvent:]`
+    pub fn changeModeWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "changeModeWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder touchesBeganWithEvent:]`
+    pub fn touchesBeganWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "touchesBeganWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder touchesMovedWithEvent:]`
+    pub fn touchesMovedWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "touchesMovedWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder touchesEndedWithEvent:]`
+    pub fn touchesEndedWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "touchesEndedWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder touchesCancelledWithEvent:]`
+    pub fn touchesCancelledWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "touchesCancelledWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder quickLookWithEvent:]`
+    pub fn quickLookWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "quickLookWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder pressureChangeWithEvent:]`
+    pub fn pressureChangeWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "pressureChangeWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder contextMenuKeyDown:]`
+    pub fn contextMenuKeyDown(self: Self, event: Event) void {
+        return self.object.msgSend(void, "contextMenuKeyDown:", .{event});
+    }
+
+    /// `-[NSResponder noResponderFor:]`
+    pub fn noResponderFor(self: Self, event_selector: objc.Sel) void {
+        return self.object.msgSend(void, "noResponderFor:", .{event_selector});
+    }
+
+    /// `-[NSResponder becomeFirstResponder]`
+    pub fn becomeFirstResponder(self: Self) bool {
+        return self.object.msgSend(bool, "becomeFirstResponder", .{});
+    }
+
+    /// `-[NSResponder resignFirstResponder]`
+    pub fn resignFirstResponder(self: Self) bool {
+        return self.object.msgSend(bool, "resignFirstResponder", .{});
+    }
+
+    /// `-[NSResponder interpretKeyEvents:]`
+    pub fn interpretKeyEvents(self: Self, event_array: foundation.Array(Event)) void {
+        return self.object.msgSend(void, "interpretKeyEvents:", .{event_array});
+    }
+
+    /// `-[NSResponder flushBufferedKeyEvents]`
+    pub fn flushBufferedKeyEvents(self: Self) void {
+        return self.object.msgSend(void, "flushBufferedKeyEvents", .{});
+    }
+
+    /// `-[NSResponder showContextHelp:]`
+    pub fn showContextHelp(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "showContextHelp:", .{sender});
+    }
+
+    /// `-[NSResponder helpRequested:]`
+    pub fn helpRequested(self: Self, event_ptr: Event) void {
+        return self.object.msgSend(void, "helpRequested:", .{event_ptr});
+    }
+
+    /// `-[NSResponder shouldBeTreatedAsInkEvent:]`
+    pub fn shouldBeTreatedAsInkEvent(self: Self, event: Event) bool {
+        return self.object.msgSend(bool, "shouldBeTreatedAsInkEvent:", .{event});
+    }
+
+    /// `-[NSResponder wantsScrollEventsForSwipeTrackingOnAxis:]`
+    pub fn wantsScrollEventsForSwipeTrackingOnAxis(self: Self, axis: EventGestureAxis) bool {
+        return self.object.msgSend(bool, "wantsScrollEventsForSwipeTrackingOnAxis:", .{axis});
+    }
+
+    /// `-[NSResponder wantsForwardedScrollEventsForAxis:]`
+    pub fn wantsForwardedScrollEventsForAxis(self: Self, axis: EventGestureAxis) bool {
+        return self.object.msgSend(bool, "wantsForwardedScrollEventsForAxis:", .{axis});
+    }
+
+    /// `-[NSResponder supplementalTargetForAction:sender:]`
+    pub fn supplementalTargetForActionSender(
+        self: Self,
+        action_: objc.Sel,
+        sender: ?objc.Object,
+    ) ?objc.Object {
+        return self.object.msgSend(
+            ?objc.Object,
+            "supplementalTargetForAction:sender:",
+            .{ action_, sender },
+        );
+    }
+
+    /// `-[NSResponder nextResponder]`
+    pub fn nextResponder(self: Self) ?Responder {
+        return self.object.msgSend(?Responder, "nextResponder", .{});
+    }
+
+    /// `-[NSResponder setNextResponder:]`
+    pub fn setNextResponder(self: Self, next_responder: ?Responder) void {
+        return self.object.msgSend(void, "setNextResponder:", .{next_responder});
+    }
+
+    /// `-[NSResponder acceptsFirstResponder]`
+    pub fn acceptsFirstResponder(self: Self) bool {
+        return self.object.msgSend(bool, "acceptsFirstResponder", .{});
+    }
+
+    /// `-[NSResponder menu]`
+    pub fn menu(self: Self) ?Menu {
+        return self.object.msgSend(?Menu, "menu", .{});
+    }
+
+    /// `-[NSResponder setMenu:]`
+    pub fn setMenu(self: Self, menu_: ?Menu) void {
+        return self.object.msgSend(void, "setMenu:", .{menu_});
+    }
+
+    /// `-[NSResponder undoManager]`
+    pub fn undoManager(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "undoManager", .{});
+    }
+
+    /// `-[NSResponder validateProposedFirstResponder:forEvent:]`
+    pub fn validateProposedFirstResponderForEvent(
+        self: Self,
+        responder: Responder,
+        event: ?Event,
+    ) bool {
+        return self.object.msgSend(
+            bool,
+            "validateProposedFirstResponder:forEvent:",
+            .{ responder, event },
+        );
+    }
+
+    /// `-[NSResponder presentError:modalForWindow:delegate:didPresentSelector:contextInfo:]`
+    pub fn presentErrorModalForWindowDelegateDidPresentSelectorContextInfo(
+        self: Self,
+        @"error": foundation.ErrorObject,
+        window_: Window,
+        delegate: ?objc.Object,
+        did_present_selector: ?objc.Sel,
+        context_info: ?*anyopaque,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "presentError:modalForWindow:delegate:didPresentSelector:contextInfo:",
+            .{ @"error", window_, delegate, did_present_selector, context_info },
+        );
+    }
+
+    /// `-[NSResponder presentError:]`
+    pub fn presentError(self: Self, @"error": foundation.ErrorObject) bool {
+        return self.object.msgSend(bool, "presentError:", .{@"error"});
+    }
+
+    /// `-[NSResponder willPresentError:]`
+    pub fn willPresentError(self: Self, @"error": foundation.ErrorObject) foundation.ErrorObject {
+        return self.object.msgSend(foundation.ErrorObject, "willPresentError:", .{@"error"});
+    }
+
+    /// `-[NSResponder performTextFinderAction:]`
+    pub fn performTextFinderAction(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "performTextFinderAction:", .{sender});
+    }
+
+    /// `-[NSResponder newWindowForTab:]`
+    pub fn newWindowForTab(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "newWindowForTab:", .{sender});
+    }
+
+    /// `-[NSResponder showWritingTools:]`
+    pub fn showWritingTools(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "showWritingTools:", .{sender});
+    }
+
+    /// `-[NSResponder updateUserActivityState:]`
+    pub fn updateUserActivityState(self: Self, user_activity: objc.Object) void {
+        return self.object.msgSend(void, "updateUserActivityState:", .{user_activity});
+    }
+
+    /// `-[NSResponder userActivity]`
+    pub fn userActivity(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "userActivity", .{});
+    }
+
+    /// `-[NSResponder setUserActivity:]`
+    pub fn setUserActivity(self: Self, user_activity: ?objc.Object) void {
+        return self.object.msgSend(void, "setUserActivity:", .{user_activity});
+    }
+
+    /// `-[NSResponder makeTouchBar]`
+    pub fn makeTouchBar(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "makeTouchBar", .{});
+    }
+
+    /// `-[NSResponder touchBar]`
+    pub fn touchBar(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "touchBar", .{});
+    }
+
+    /// `-[NSResponder setTouchBar:]`
+    pub fn setTouchBar(self: Self, touch_bar: ?objc.Object) void {
+        return self.object.msgSend(void, "setTouchBar:", .{touch_bar});
+    }
+
+    /// `-[NSResponder interfaceStyle]`
+    pub fn interfaceStyle(self: Self) objc.UInteger {
+        return self.object.msgSend(objc.UInteger, "interfaceStyle", .{});
+    }
+
+    /// `-[NSResponder setInterfaceStyle:]`
+    pub fn setInterfaceStyle(self: Self, interface_style: objc.UInteger) void {
+        return self.object.msgSend(void, "setInterfaceStyle:", .{interface_style});
+    }
+
+    /// `-[NSResponder encodeRestorableStateWithCoder:]`
+    pub fn encodeRestorableStateWithCoder(self: Self, coder: objc.Object) void {
+        return self.object.msgSend(void, "encodeRestorableStateWithCoder:", .{coder});
+    }
+
+    /// `-[NSResponder encodeRestorableStateWithCoder:backgroundQueue:]`
+    pub fn encodeRestorableStateWithCoderBackgroundQueue(
+        self: Self,
+        coder: objc.Object,
+        queue: objc.Object,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "encodeRestorableStateWithCoder:backgroundQueue:",
+            .{ coder, queue },
+        );
+    }
+
+    /// `-[NSResponder restoreStateWithCoder:]`
+    pub fn restoreStateWithCoder(self: Self, coder: objc.Object) void {
+        return self.object.msgSend(void, "restoreStateWithCoder:", .{coder});
+    }
+
+    /// `-[NSResponder invalidateRestorableState]`
+    pub fn invalidateRestorableState(self: Self) void {
+        return self.object.msgSend(void, "invalidateRestorableState", .{});
+    }
+
+    /// `+[NSResponder allowedClassesForRestorableStateKeyPath:]`
+    pub fn allowedClassesForRestorableStateKeyPath(
+        key_path: foundation.String,
+    ) foundation.Array(objc.Object) {
+        return class().msgSend(
+            foundation.Array(objc.Object),
+            "allowedClassesForRestorableStateKeyPath:",
+            .{key_path},
+        );
+    }
+
+    /// `+[NSResponder restorableStateKeyPaths]`
+    pub fn restorableStateKeyPaths() foundation.Array(foundation.String) {
+        return class().msgSend(foundation.Array(foundation.String), "restorableStateKeyPaths", .{});
+    }
+
+    /// Each method's signature, for `objc.Subclass` to check overrides against.
+    pub const signatures = struct {
+        pub const @"+buttonWithTitle:image:target:action:" = fn (
+            foundation.String,
+            Image,
+            ?objc.Object,
+            ?objc.Sel,
+        ) Button;
+        pub const @"+buttonWithTitle:target:action:" = fn (
+            foundation.String,
+            ?objc.Object,
+            ?objc.Sel,
+        ) Button;
+        pub const @"+buttonWithImage:target:action:" = fn (Image, ?objc.Object, ?objc.Sel) Button;
+        pub const @"+checkboxWithTitle:target:action:" = fn (
+            foundation.String,
+            ?objc.Object,
+            ?objc.Sel,
+        ) Button;
+        pub const @"+radioButtonWithTitle:target:action:" = fn (
+            foundation.String,
+            ?objc.Object,
+            ?objc.Sel,
+        ) Button;
+        pub const @"-setButtonType:" = fn (ButtonType) void;
+        pub const @"-setPeriodicDelay:interval:" = fn (f32, f32) void;
+        pub const @"-getPeriodicDelay:interval:" = fn (?*f32, ?*f32) void;
+        pub const @"-setNextState" = fn () void;
+        pub const @"-highlight:" = fn (bool) void;
+        pub const @"-performKeyEquivalent:" = fn (Event) bool;
+        pub const @"-compressWithPrioritizedCompressionOptions:" = fn (
+            foundation.Array(objc.Object),
+        ) void;
+        pub const @"-minimumSizeWithPrioritizedCompressionOptions:" = fn (
+            foundation.Array(objc.Object),
+        ) cg.Size;
+        pub const @"-title" = fn () foundation.String;
+        pub const @"-setTitle:" = fn (foundation.String) void;
+        pub const @"-attributedTitle" = fn () foundation.all.AttributedString;
+        pub const @"-setAttributedTitle:" = fn (foundation.all.AttributedString) void;
+        pub const @"-alternateTitle" = fn () foundation.String;
+        pub const @"-setAlternateTitle:" = fn (foundation.String) void;
+        pub const @"-attributedAlternateTitle" = fn () foundation.all.AttributedString;
+        pub const @"-setAttributedAlternateTitle:" = fn (foundation.all.AttributedString) void;
+        pub const @"-hasDestructiveAction" = fn () bool;
+        pub const @"-setHasDestructiveAction:" = fn (bool) void;
+        pub const @"-sound" = fn () ?objc.Object;
+        pub const @"-setSound:" = fn (?objc.Object) void;
+        pub const @"-isSpringLoaded" = fn () bool;
+        pub const @"-setSpringLoaded:" = fn (bool) void;
+        pub const @"-maxAcceleratorLevel" = fn () objc.Integer;
+        pub const @"-setMaxAcceleratorLevel:" = fn (objc.Integer) void;
+        pub const @"-bezelStyle" = fn () BezelStyle;
+        pub const @"-setBezelStyle:" = fn (BezelStyle) void;
+        pub const @"-isBordered" = fn () bool;
+        pub const @"-setBordered:" = fn (bool) void;
+        pub const @"-isTransparent" = fn () bool;
+        pub const @"-setTransparent:" = fn (bool) void;
+        pub const @"-showsBorderOnlyWhileMouseInside" = fn () bool;
+        pub const @"-setShowsBorderOnlyWhileMouseInside:" = fn (bool) void;
+        pub const @"-bezelColor" = fn () ?Color;
+        pub const @"-setBezelColor:" = fn (?Color) void;
+        pub const @"-contentTintColor" = fn () ?Color;
+        pub const @"-setContentTintColor:" = fn (?Color) void;
+        pub const @"-tintProminence" = fn () TintProminence;
+        pub const @"-setTintProminence:" = fn (TintProminence) void;
+        pub const @"-image" = fn () ?Image;
+        pub const @"-setImage:" = fn (?Image) void;
+        pub const @"-alternateImage" = fn () ?Image;
+        pub const @"-setAlternateImage:" = fn (?Image) void;
+        pub const @"-imagePosition" = fn () CellImagePosition;
+        pub const @"-setImagePosition:" = fn (CellImagePosition) void;
+        pub const @"-imageScaling" = fn () ImageScaling;
+        pub const @"-setImageScaling:" = fn (ImageScaling) void;
+        pub const @"-imageHugsTitle" = fn () bool;
+        pub const @"-setImageHugsTitle:" = fn (bool) void;
+        pub const @"-symbolConfiguration" = fn () ?objc.Object;
+        pub const @"-setSymbolConfiguration:" = fn (?objc.Object) void;
+        pub const @"-state" = fn () ControlStateValue;
+        pub const @"-setState:" = fn (ControlStateValue) void;
+        pub const @"-allowsMixedState" = fn () bool;
+        pub const @"-setAllowsMixedState:" = fn (bool) void;
+        pub const @"-keyEquivalent" = fn () foundation.String;
+        pub const @"-setKeyEquivalent:" = fn (foundation.String) void;
+        pub const @"-keyEquivalentModifierMask" = fn () EventModifierFlags;
+        pub const @"-setKeyEquivalentModifierMask:" = fn (EventModifierFlags) void;
+        pub const @"-activeCompressionOptions" = fn () objc.Object;
+        pub const @"-borderShape" = fn () ControlBorderShape;
+        pub const @"-setBorderShape:" = fn (ControlBorderShape) void;
+        pub const @"-setTitleWithMnemonic:" = fn (?foundation.String) void;
+    };
+};
+
+/// `NSAlert`, a subclass of `NSObject`.
+pub const Alert = extern struct {
+    object: objc.Object,
+
+    const Self = @This();
+    pub const Super = objc.Object;
+    pub const class_name = "NSAlert";
+
+    pub fn class() objc.Class {
+        return lookUp(class_name);
+    }
+
+    /// Whether the running macOS has this class. Without it, `class`
+    /// panics, and so does everything that makes an instance.
+    pub fn classExists() bool {
+        return objc.getClass(class_name) != null;
+    }
+
+    /// An uninitialised instance, for an `init...` method. Yours.
+    pub fn alloc() Self {
+        return class().msgSend(Self, "alloc", .{});
+    }
+
+    /// `[[NSAlert alloc] init]`. Yours.
+    pub fn new() Self {
+        return class().msgSend(Self, "new", .{});
+    }
+
+    /// An object that came from elsewhere, taken to be a
+    /// `NSAlert`.
+    pub fn from(object: objc.Object) Self {
+        return .{ .object = object };
+    }
+
+    /// This object as a superclass's wrapper, or `objc.Object`.
+    pub fn into(self: Self, comptime T: type) T {
+        if (!comptime inherits(Self, T)) {
+            @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        }
+        return objc.abi.wrap(T, self.object);
+    }
+
+    pub fn retain(self: Self) Self {
+        return .{ .object = self.object.retain() };
+    }
+
+    pub fn release(self: Self) void {
+        self.object.release();
+    }
+
+    pub fn autorelease(self: Self) Self {
+        return .{ .object = self.object.autorelease() };
+    }
+
+    /// `+[NSAlert alertWithError:]`
+    pub fn alertWithError(@"error": foundation.ErrorObject) Alert {
+        return class().msgSend(Alert, "alertWithError:", .{@"error"});
+    }
+
+    /// `-[NSAlert addButtonWithTitle:]`
+    pub fn addButtonWithTitle(self: Self, title: foundation.String) Button {
+        return self.object.msgSend(Button, "addButtonWithTitle:", .{title});
+    }
+
+    /// `-[NSAlert layout]`
+    pub fn layout(self: Self) void {
+        return self.object.msgSend(void, "layout", .{});
+    }
+
+    /// `-[NSAlert runModal]`
+    pub fn runModal(self: Self) ModalResponse {
+        return self.object.msgSend(ModalResponse, "runModal", .{});
+    }
+
+    /// `-[NSAlert beginSheetModalForWindow:completionHandler:]`
+    pub fn beginSheetModalForWindowCompletionHandler(
+        self: Self,
+        sheet_window: Window,
+        handler: ?objc.BlockRef(fn (ModalResponse) void),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "beginSheetModalForWindow:completionHandler:",
+            .{ sheet_window, handler },
+        );
+    }
+
+    /// `-[NSAlert messageText]`
+    pub fn messageText(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "messageText", .{});
+    }
+
+    /// `-[NSAlert setMessageText:]`
+    pub fn setMessageText(self: Self, message_text: foundation.String) void {
+        return self.object.msgSend(void, "setMessageText:", .{message_text});
+    }
+
+    /// `-[NSAlert informativeText]`
+    pub fn informativeText(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "informativeText", .{});
+    }
+
+    /// `-[NSAlert setInformativeText:]`
+    pub fn setInformativeText(self: Self, informative_text: foundation.String) void {
+        return self.object.msgSend(void, "setInformativeText:", .{informative_text});
+    }
+
+    /// `-[NSAlert icon]`
+    pub fn icon(self: Self) Image {
+        return self.object.msgSend(Image, "icon", .{});
+    }
+
+    /// `-[NSAlert setIcon:]`
+    pub fn setIcon(self: Self, icon_: ?Image) void {
+        return self.object.msgSend(void, "setIcon:", .{icon_});
+    }
+
+    /// `-[NSAlert buttons]`
+    pub fn buttons(self: Self) foundation.Array(Button) {
+        return self.object.msgSend(foundation.Array(Button), "buttons", .{});
+    }
+
+    /// `-[NSAlert alertStyle]`
+    pub fn alertStyle(self: Self) AlertStyle {
+        return self.object.msgSend(AlertStyle, "alertStyle", .{});
+    }
+
+    /// `-[NSAlert setAlertStyle:]`
+    pub fn setAlertStyle(self: Self, alert_style: AlertStyle) void {
+        return self.object.msgSend(void, "setAlertStyle:", .{alert_style});
+    }
+
+    /// `-[NSAlert showsHelp]`
+    pub fn showsHelp(self: Self) bool {
+        return self.object.msgSend(bool, "showsHelp", .{});
+    }
+
+    /// `-[NSAlert setShowsHelp:]`
+    pub fn setShowsHelp(self: Self, shows_help: bool) void {
+        return self.object.msgSend(void, "setShowsHelp:", .{shows_help});
+    }
+
+    /// `-[NSAlert helpAnchor]`
+    pub fn helpAnchor(self: Self) ?foundation.String {
+        return self.object.msgSend(?foundation.String, "helpAnchor", .{});
+    }
+
+    /// `-[NSAlert setHelpAnchor:]`
+    pub fn setHelpAnchor(self: Self, help_anchor: ?foundation.String) void {
+        return self.object.msgSend(void, "setHelpAnchor:", .{help_anchor});
+    }
+
+    /// `-[NSAlert delegate]`
+    pub fn delegate(self: Self) ?AlertDelegate {
+        return self.object.msgSend(?AlertDelegate, "delegate", .{});
+    }
+
+    /// `-[NSAlert setDelegate:]`
+    pub fn setDelegate(self: Self, delegate_: ?AlertDelegate) void {
+        return self.object.msgSend(void, "setDelegate:", .{delegate_});
+    }
+
+    /// `-[NSAlert accessoryView]`
+    pub fn accessoryView(self: Self) ?View {
+        return self.object.msgSend(?View, "accessoryView", .{});
+    }
+
+    /// `-[NSAlert setAccessoryView:]`
+    pub fn setAccessoryView(self: Self, accessory_view: ?View) void {
+        return self.object.msgSend(void, "setAccessoryView:", .{accessory_view});
+    }
+
+    /// `-[NSAlert showsSuppressionButton]`
+    pub fn showsSuppressionButton(self: Self) bool {
+        return self.object.msgSend(bool, "showsSuppressionButton", .{});
+    }
+
+    /// `-[NSAlert setShowsSuppressionButton:]`
+    pub fn setShowsSuppressionButton(self: Self, shows_suppression_button: bool) void {
+        return self.object.msgSend(
+            void,
+            "setShowsSuppressionButton:",
+            .{shows_suppression_button},
+        );
+    }
+
+    /// `-[NSAlert suppressionButton]`
+    pub fn suppressionButton(self: Self) ?Button {
+        return self.object.msgSend(?Button, "suppressionButton", .{});
+    }
+
+    /// `-[NSAlert window]`
+    pub fn window(self: Self) Window {
+        return self.object.msgSend(Window, "window", .{});
+    }
+
+    /// `-[NSAlert beginSheetModalForWindow:modalDelegate:didEndSelector:contextInfo:]`
+    pub fn beginSheetModalForWindowModalDelegateDidEndSelectorContextInfo(
+        self: Self,
+        window_: Window,
+        delegate_: ?objc.Object,
+        did_end_selector: ?objc.Sel,
+        context_info: ?*anyopaque,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "beginSheetModalForWindow:modalDelegate:didEndSelector:contextInfo:",
+            .{ window_, delegate_, did_end_selector, context_info },
+        );
+    }
+
+    /// Each method's signature, for `objc.Subclass` to check overrides against.
+    pub const signatures = struct {
+        pub const @"+alertWithError:" = fn (foundation.ErrorObject) Alert;
+        pub const @"-addButtonWithTitle:" = fn (foundation.String) Button;
+        pub const @"-layout" = fn () void;
+        pub const @"-runModal" = fn () ModalResponse;
+        pub const @"-beginSheetModalForWindow:completionHandler:" = fn (
+            Window,
+            ?objc.BlockRef(fn (ModalResponse) void),
+        ) void;
+        pub const @"-messageText" = fn () foundation.String;
+        pub const @"-setMessageText:" = fn (foundation.String) void;
+        pub const @"-informativeText" = fn () foundation.String;
+        pub const @"-setInformativeText:" = fn (foundation.String) void;
+        pub const @"-icon" = fn () Image;
+        pub const @"-setIcon:" = fn (?Image) void;
+        pub const @"-buttons" = fn () foundation.Array(Button);
+        pub const @"-alertStyle" = fn () AlertStyle;
+        pub const @"-setAlertStyle:" = fn (AlertStyle) void;
+        pub const @"-showsHelp" = fn () bool;
+        pub const @"-setShowsHelp:" = fn (bool) void;
+        pub const @"-helpAnchor" = fn () ?foundation.String;
+        pub const @"-setHelpAnchor:" = fn (?foundation.String) void;
+        pub const @"-delegate" = fn () ?AlertDelegate;
+        pub const @"-setDelegate:" = fn (?AlertDelegate) void;
+        pub const @"-accessoryView" = fn () ?View;
+        pub const @"-setAccessoryView:" = fn (?View) void;
+        pub const @"-showsSuppressionButton" = fn () bool;
+        pub const @"-setShowsSuppressionButton:" = fn (bool) void;
+        pub const @"-suppressionButton" = fn () ?Button;
+        pub const @"-window" = fn () Window;
+        pub const @"-beginSheetModalForWindow:modalDelegate:didEndSelector:contextInfo:" = fn (
+            Window,
+            ?objc.Object,
+            ?objc.Sel,
+            ?*anyopaque,
+        ) void;
+    };
+
+    // Not generated:
+    //   +[NSAlert alertWithMessageText:defaultButton:alternateButton:otherButton:informativeTextWithFormat:]: variadic
+};
+
+/// `NSPanel`, a subclass of `NSWindow`.
+pub const Panel = extern struct {
+    object: objc.Object,
+
+    const Self = @This();
+    pub const Super = Window;
+    pub const class_name = "NSPanel";
+
+    pub fn class() objc.Class {
+        return lookUp(class_name);
+    }
+
+    /// Whether the running macOS has this class. Without it, `class`
+    /// panics, and so does everything that makes an instance.
+    pub fn classExists() bool {
+        return objc.getClass(class_name) != null;
+    }
+
+    /// An uninitialised instance, for an `init...` method. Yours.
+    pub fn alloc() Self {
+        return class().msgSend(Self, "alloc", .{});
+    }
+
+    /// `[[NSPanel alloc] init]`. Yours.
+    pub fn new() Self {
+        return class().msgSend(Self, "new", .{});
+    }
+
+    /// An object that came from elsewhere, taken to be a
+    /// `NSPanel`.
+    pub fn from(object: objc.Object) Self {
+        return .{ .object = object };
+    }
+
+    /// This object as a superclass's wrapper, or `objc.Object`.
+    pub fn into(self: Self, comptime T: type) T {
+        if (!comptime inherits(Self, T)) {
+            @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        }
+        return objc.abi.wrap(T, self.object);
+    }
+
+    pub fn retain(self: Self) Self {
+        return .{ .object = self.object.retain() };
+    }
+
+    pub fn release(self: Self) void {
+        self.object.release();
+    }
+
+    pub fn autorelease(self: Self) Self {
+        return .{ .object = self.object.autorelease() };
+    }
+
+    /// `-[NSPanel isFloatingPanel]`
+    pub fn isFloatingPanel(self: Self) bool {
+        return self.object.msgSend(bool, "isFloatingPanel", .{});
+    }
+
+    /// `-[NSPanel setFloatingPanel:]`
+    pub fn setFloatingPanel(self: Self, floating_panel: bool) void {
+        return self.object.msgSend(void, "setFloatingPanel:", .{floating_panel});
+    }
+
+    /// `-[NSPanel becomesKeyOnlyIfNeeded]`
+    pub fn becomesKeyOnlyIfNeeded(self: Self) bool {
+        return self.object.msgSend(bool, "becomesKeyOnlyIfNeeded", .{});
+    }
+
+    /// `-[NSPanel setBecomesKeyOnlyIfNeeded:]`
+    pub fn setBecomesKeyOnlyIfNeeded(self: Self, becomes_key_only_if_needed: bool) void {
+        return self.object.msgSend(
+            void,
+            "setBecomesKeyOnlyIfNeeded:",
+            .{becomes_key_only_if_needed},
+        );
+    }
+
+    /// `-[NSPanel worksWhenModal]`
+    pub fn worksWhenModal(self: Self) bool {
+        return self.object.msgSend(bool, "worksWhenModal", .{});
+    }
+
+    /// `-[NSPanel setWorksWhenModal:]`
+    pub fn setWorksWhenModal(self: Self, works_when_modal: bool) void {
+        return self.object.msgSend(void, "setWorksWhenModal:", .{works_when_modal});
+    }
+
+    /// `+[NSWindow frameRectForContentRect:styleMask:]`
+    pub fn frameRectForContentRectStyleMask(c_rect: cg.Rect, style: WindowStyleMask) cg.Rect {
+        return class().msgSend(cg.Rect, "frameRectForContentRect:styleMask:", .{ c_rect, style });
+    }
+
+    /// `+[NSWindow contentRectForFrameRect:styleMask:]`
+    pub fn contentRectForFrameRectStyleMask(f_rect: cg.Rect, style: WindowStyleMask) cg.Rect {
+        return class().msgSend(cg.Rect, "contentRectForFrameRect:styleMask:", .{ f_rect, style });
+    }
+
+    /// `+[NSWindow minFrameWidthWithTitle:styleMask:]`
+    pub fn minFrameWidthWithTitleStyleMask(
+        title_: foundation.String,
+        style: WindowStyleMask,
+    ) cg.Float {
+        return class().msgSend(cg.Float, "minFrameWidthWithTitle:styleMask:", .{ title_, style });
+    }
+
+    /// `-[NSWindow frameRectForContentRect:]`
+    pub fn frameRectForContentRect(self: Self, content_rect: cg.Rect) cg.Rect {
+        return self.object.msgSend(cg.Rect, "frameRectForContentRect:", .{content_rect});
+    }
+
+    /// `-[NSWindow contentRectForFrameRect:]`
+    pub fn contentRectForFrameRect(self: Self, frame_rect: cg.Rect) cg.Rect {
+        return self.object.msgSend(cg.Rect, "contentRectForFrameRect:", .{frame_rect});
+    }
+
+    /// `-[NSWindow initWithContentRect:styleMask:backing:defer:]`
+    pub fn initWithContentRectStyleMaskBackingDefer(
+        self: Self,
+        content_rect: cg.Rect,
+        style: WindowStyleMask,
+        backing_store_type: BackingStoreType,
+        flag: bool,
+    ) Panel {
+        return self.object.msgSend(
+            Panel,
+            "initWithContentRect:styleMask:backing:defer:",
+            .{ content_rect, style, backing_store_type, flag },
+        );
+    }
+
+    /// `-[NSWindow initWithContentRect:styleMask:backing:defer:screen:]`
+    pub fn initWithContentRectStyleMaskBackingDeferScreen(
+        self: Self,
+        content_rect: cg.Rect,
+        style: WindowStyleMask,
+        backing_store_type: BackingStoreType,
+        flag: bool,
+        screen_: ?Screen,
+    ) Panel {
+        return self.object.msgSend(
+            Panel,
+            "initWithContentRect:styleMask:backing:defer:screen:",
+            .{ content_rect, style, backing_store_type, flag, screen_ },
+        );
+    }
+
+    /// `-[NSWindow addTitlebarAccessoryViewController:]`
+    pub fn addTitlebarAccessoryViewController(self: Self, child_view_controller: objc.Object) void {
+        return self.object.msgSend(
+            void,
+            "addTitlebarAccessoryViewController:",
+            .{child_view_controller},
+        );
+    }
+
+    /// `-[NSWindow insertTitlebarAccessoryViewController:atIndex:]`
+    pub fn insertTitlebarAccessoryViewControllerAtIndex(
+        self: Self,
+        child_view_controller: objc.Object,
+        index: objc.Integer,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "insertTitlebarAccessoryViewController:atIndex:",
+            .{ child_view_controller, index },
+        );
+    }
+
+    /// `-[NSWindow removeTitlebarAccessoryViewControllerAtIndex:]`
+    pub fn removeTitlebarAccessoryViewControllerAtIndex(self: Self, index: objc.Integer) void {
+        return self.object.msgSend(
+            void,
+            "removeTitlebarAccessoryViewControllerAtIndex:",
+            .{index},
+        );
+    }
+
+    /// `-[NSWindow setTitleWithRepresentedFilename:]`
+    pub fn setTitleWithRepresentedFilename(self: Self, filename: foundation.String) void {
+        return self.object.msgSend(void, "setTitleWithRepresentedFilename:", .{filename});
+    }
+
+    /// `-[NSWindow fieldEditor:forObject:]`
+    pub fn fieldEditorForObject(self: Self, create_flag: bool, object_: ?objc.Object) ?objc.Object {
+        return self.object.msgSend(
+            ?objc.Object,
+            "fieldEditor:forObject:",
+            .{ create_flag, object_ },
+        );
+    }
+
+    /// `-[NSWindow endEditingFor:]`
+    pub fn endEditingFor(self: Self, object_: ?objc.Object) void {
+        return self.object.msgSend(void, "endEditingFor:", .{object_});
+    }
+
+    /// `-[NSWindow constrainFrameRect:toScreen:]`
+    pub fn constrainFrameRectToScreen(self: Self, frame_rect: cg.Rect, screen_: ?Screen) cg.Rect {
+        return self.object.msgSend(
+            cg.Rect,
+            "constrainFrameRect:toScreen:",
+            .{ frame_rect, screen_ },
+        );
+    }
+
+    /// `-[NSWindow setFrame:display:]`
+    pub fn setFrameDisplay(self: Self, frame_rect: cg.Rect, flag: bool) void {
+        return self.object.msgSend(void, "setFrame:display:", .{ frame_rect, flag });
+    }
+
+    /// `-[NSWindow setContentSize:]`
+    pub fn setContentSize(self: Self, size: cg.Size) void {
+        return self.object.msgSend(void, "setContentSize:", .{size});
+    }
+
+    /// `-[NSWindow setFrameOrigin:]`
+    pub fn setFrameOrigin(self: Self, point: cg.Point) void {
+        return self.object.msgSend(void, "setFrameOrigin:", .{point});
+    }
+
+    /// `-[NSWindow setFrameTopLeftPoint:]`
+    pub fn setFrameTopLeftPoint(self: Self, point: cg.Point) void {
+        return self.object.msgSend(void, "setFrameTopLeftPoint:", .{point});
+    }
+
+    /// `-[NSWindow cascadeTopLeftFromPoint:]`
+    pub fn cascadeTopLeftFromPoint(self: Self, top_left_point: cg.Point) cg.Point {
+        return self.object.msgSend(cg.Point, "cascadeTopLeftFromPoint:", .{top_left_point});
+    }
+
+    /// `-[NSWindow animationResizeTime:]`
+    pub fn animationResizeTime(self: Self, new_frame: cg.Rect) f64 {
+        return self.object.msgSend(f64, "animationResizeTime:", .{new_frame});
+    }
+
+    /// `-[NSWindow setFrame:display:animate:]`
+    pub fn setFrameDisplayAnimate(
+        self: Self,
+        frame_rect: cg.Rect,
+        display_flag: bool,
+        animate_flag: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setFrame:display:animate:",
+            .{ frame_rect, display_flag, animate_flag },
+        );
+    }
+
+    /// `-[NSWindow displayIfNeeded]`
+    pub fn displayIfNeeded(self: Self) void {
+        return self.object.msgSend(void, "displayIfNeeded", .{});
+    }
+
+    /// `-[NSWindow display]`
+    pub fn display(self: Self) void {
+        return self.object.msgSend(void, "display", .{});
+    }
+
+    /// `-[NSWindow update]`
+    pub fn update(self: Self) void {
+        return self.object.msgSend(void, "update", .{});
+    }
+
+    /// `-[NSWindow makeFirstResponder:]`
+    pub fn makeFirstResponder(self: Self, responder: ?Responder) bool {
+        return self.object.msgSend(bool, "makeFirstResponder:", .{responder});
+    }
+
+    /// `-[NSWindow close]`
+    pub fn close(self: Self) void {
+        return self.object.msgSend(void, "close", .{});
+    }
+
+    /// `-[NSWindow miniaturize:]`
+    pub fn miniaturize(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "miniaturize:", .{sender});
+    }
+
+    /// `-[NSWindow deminiaturize:]`
+    pub fn deminiaturize(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "deminiaturize:", .{sender});
+    }
+
+    /// `-[NSWindow zoom:]`
+    pub fn zoom(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "zoom:", .{sender});
+    }
+
+    /// `-[NSWindow tryToPerform:with:]`
+    pub fn tryToPerformWith(self: Self, action: objc.Sel, object_: ?objc.Object) bool {
+        return self.object.msgSend(bool, "tryToPerform:with:", .{ action, object_ });
+    }
+
+    /// `-[NSWindow validRequestorForSendType:returnType:]`
+    pub fn validRequestorForSendTypeReturnType(
+        self: Self,
+        send_type: ?foundation.String,
+        return_type: ?foundation.String,
+    ) ?objc.Object {
+        return self.object.msgSend(
+            ?objc.Object,
+            "validRequestorForSendType:returnType:",
+            .{ send_type, return_type },
+        );
+    }
+
+    /// `-[NSWindow setContentBorderThickness:forEdge:]`
+    pub fn setContentBorderThicknessForEdge(self: Self, thickness: cg.Float, edge: RectEdge) void {
+        return self.object.msgSend(
+            void,
+            "setContentBorderThickness:forEdge:",
+            .{ thickness, edge },
+        );
+    }
+
+    /// `-[NSWindow contentBorderThicknessForEdge:]`
+    pub fn contentBorderThicknessForEdge(self: Self, edge: RectEdge) cg.Float {
+        return self.object.msgSend(cg.Float, "contentBorderThicknessForEdge:", .{edge});
+    }
+
+    /// `-[NSWindow setAutorecalculatesContentBorderThickness:forEdge:]`
+    pub fn setAutorecalculatesContentBorderThicknessForEdge(
+        self: Self,
+        flag: bool,
+        edge: RectEdge,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAutorecalculatesContentBorderThickness:forEdge:",
+            .{ flag, edge },
+        );
+    }
+
+    /// `-[NSWindow autorecalculatesContentBorderThicknessForEdge:]`
+    pub fn autorecalculatesContentBorderThicknessForEdge(self: Self, edge: RectEdge) bool {
+        return self.object.msgSend(
+            bool,
+            "autorecalculatesContentBorderThicknessForEdge:",
+            .{edge},
+        );
+    }
+
+    /// `-[NSWindow center]`
+    pub fn center(self: Self) void {
+        return self.object.msgSend(void, "center", .{});
+    }
+
+    /// `-[NSWindow makeKeyAndOrderFront:]`
+    pub fn makeKeyAndOrderFront(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "makeKeyAndOrderFront:", .{sender});
+    }
+
+    /// `-[NSWindow orderFront:]`
+    pub fn orderFront(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "orderFront:", .{sender});
+    }
+
+    /// `-[NSWindow orderBack:]`
+    pub fn orderBack(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "orderBack:", .{sender});
+    }
+
+    /// `-[NSWindow orderOut:]`
+    pub fn orderOut(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "orderOut:", .{sender});
+    }
+
+    /// `-[NSWindow orderWindow:relativeTo:]`
+    pub fn orderWindowRelativeTo(
+        self: Self,
+        place: WindowOrderingMode,
+        other_win: objc.Integer,
+    ) void {
+        return self.object.msgSend(void, "orderWindow:relativeTo:", .{ place, other_win });
+    }
+
+    /// `-[NSWindow orderFrontRegardless]`
+    pub fn orderFrontRegardless(self: Self) void {
+        return self.object.msgSend(void, "orderFrontRegardless", .{});
+    }
+
+    /// `-[NSWindow makeKeyWindow]`
+    pub fn makeKeyWindow(self: Self) void {
+        return self.object.msgSend(void, "makeKeyWindow", .{});
+    }
+
+    /// `-[NSWindow makeMainWindow]`
+    pub fn makeMainWindow(self: Self) void {
+        return self.object.msgSend(void, "makeMainWindow", .{});
+    }
+
+    /// `-[NSWindow becomeKeyWindow]`
+    pub fn becomeKeyWindow(self: Self) void {
+        return self.object.msgSend(void, "becomeKeyWindow", .{});
+    }
+
+    /// `-[NSWindow resignKeyWindow]`
+    pub fn resignKeyWindow(self: Self) void {
+        return self.object.msgSend(void, "resignKeyWindow", .{});
+    }
+
+    /// `-[NSWindow becomeMainWindow]`
+    pub fn becomeMainWindow(self: Self) void {
+        return self.object.msgSend(void, "becomeMainWindow", .{});
+    }
+
+    /// `-[NSWindow resignMainWindow]`
+    pub fn resignMainWindow(self: Self) void {
+        return self.object.msgSend(void, "resignMainWindow", .{});
+    }
+
+    /// `-[NSWindow convertRectToScreen:]`
+    pub fn convertRectToScreen(self: Self, rect: cg.Rect) cg.Rect {
+        return self.object.msgSend(cg.Rect, "convertRectToScreen:", .{rect});
+    }
+
+    /// `-[NSWindow convertRectFromScreen:]`
+    pub fn convertRectFromScreen(self: Self, rect: cg.Rect) cg.Rect {
+        return self.object.msgSend(cg.Rect, "convertRectFromScreen:", .{rect});
+    }
+
+    /// `-[NSWindow convertPointToScreen:]`
+    pub fn convertPointToScreen(self: Self, point: cg.Point) cg.Point {
+        return self.object.msgSend(cg.Point, "convertPointToScreen:", .{point});
+    }
+
+    /// `-[NSWindow convertPointFromScreen:]`
+    pub fn convertPointFromScreen(self: Self, point: cg.Point) cg.Point {
+        return self.object.msgSend(cg.Point, "convertPointFromScreen:", .{point});
+    }
+
+    /// `-[NSWindow convertRectToBacking:]`
+    pub fn convertRectToBacking(self: Self, rect: cg.Rect) cg.Rect {
+        return self.object.msgSend(cg.Rect, "convertRectToBacking:", .{rect});
+    }
+
+    /// `-[NSWindow convertRectFromBacking:]`
+    pub fn convertRectFromBacking(self: Self, rect: cg.Rect) cg.Rect {
+        return self.object.msgSend(cg.Rect, "convertRectFromBacking:", .{rect});
+    }
+
+    /// `-[NSWindow convertPointToBacking:]`
+    pub fn convertPointToBacking(self: Self, point: cg.Point) cg.Point {
+        return self.object.msgSend(cg.Point, "convertPointToBacking:", .{point});
+    }
+
+    /// `-[NSWindow convertPointFromBacking:]`
+    pub fn convertPointFromBacking(self: Self, point: cg.Point) cg.Point {
+        return self.object.msgSend(cg.Point, "convertPointFromBacking:", .{point});
+    }
+
+    /// `-[NSWindow backingAlignedRect:options:]`
+    pub fn backingAlignedRectOptions(self: Self, rect: cg.Rect, options: AlignmentOptions) cg.Rect {
+        return self.object.msgSend(cg.Rect, "backingAlignedRect:options:", .{ rect, options });
+    }
+
+    /// `-[NSWindow performClose:]`
+    pub fn performClose(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "performClose:", .{sender});
+    }
+
+    /// `-[NSWindow performMiniaturize:]`
+    pub fn performMiniaturize(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "performMiniaturize:", .{sender});
+    }
+
+    /// `-[NSWindow performZoom:]`
+    pub fn performZoom(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "performZoom:", .{sender});
+    }
+
+    /// `-[NSWindow dataWithEPSInsideRect:]`
+    pub fn dataWithEPSInsideRect(self: Self, rect: cg.Rect) foundation.Data {
+        return self.object.msgSend(foundation.Data, "dataWithEPSInsideRect:", .{rect});
+    }
+
+    /// `-[NSWindow dataWithPDFInsideRect:]`
+    pub fn dataWithPDFInsideRect(self: Self, rect: cg.Rect) foundation.Data {
+        return self.object.msgSend(foundation.Data, "dataWithPDFInsideRect:", .{rect});
+    }
+
+    /// `-[NSWindow print:]`
+    pub fn print(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "print:", .{sender});
+    }
+
+    /// `-[NSWindow setDynamicDepthLimit:]`
+    pub fn setDynamicDepthLimit(self: Self, flag: bool) void {
+        return self.object.msgSend(void, "setDynamicDepthLimit:", .{flag});
+    }
+
+    /// `-[NSWindow invalidateShadow]`
+    pub fn invalidateShadow(self: Self) void {
+        return self.object.msgSend(void, "invalidateShadow", .{});
+    }
+
+    /// `-[NSWindow toggleFullScreen:]`
+    pub fn toggleFullScreen(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "toggleFullScreen:", .{sender});
+    }
+
+    /// `-[NSWindow setFrameFromString:]`
+    pub fn setFrameFromString(self: Self, string: foundation.String) void {
+        return self.object.msgSend(void, "setFrameFromString:", .{string});
+    }
+
+    /// `-[NSWindow saveFrameUsingName:]`
+    pub fn saveFrameUsingName(self: Self, name: foundation.String) void {
+        return self.object.msgSend(void, "saveFrameUsingName:", .{name});
+    }
+
+    /// `-[NSWindow setFrameUsingName:force:]`
+    pub fn setFrameUsingNameForce(self: Self, name: foundation.String, force: bool) bool {
+        return self.object.msgSend(bool, "setFrameUsingName:force:", .{ name, force });
+    }
+
+    /// `-[NSWindow setFrameUsingName:]`
+    pub fn setFrameUsingName(self: Self, name: foundation.String) bool {
+        return self.object.msgSend(bool, "setFrameUsingName:", .{name});
+    }
+
+    /// `-[NSWindow setFrameAutosaveName:]`
+    pub fn setFrameAutosaveName(self: Self, name: foundation.String) bool {
+        return self.object.msgSend(bool, "setFrameAutosaveName:", .{name});
+    }
+
+    /// `+[NSWindow removeFrameUsingName:]`
+    pub fn removeFrameUsingName(name: foundation.String) void {
+        return class().msgSend(void, "removeFrameUsingName:", .{name});
+    }
+
+    /// `-[NSWindow beginSheet:completionHandler:]`
+    pub fn beginSheetCompletionHandler(
+        self: Self,
+        sheet_window: Window,
+        handler: ?objc.BlockRef(fn (ModalResponse) void),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "beginSheet:completionHandler:",
+            .{ sheet_window, handler },
+        );
+    }
+
+    /// `-[NSWindow beginCriticalSheet:completionHandler:]`
+    pub fn beginCriticalSheetCompletionHandler(
+        self: Self,
+        sheet_window: Window,
+        handler: ?objc.BlockRef(fn (ModalResponse) void),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "beginCriticalSheet:completionHandler:",
+            .{ sheet_window, handler },
+        );
+    }
+
+    /// `-[NSWindow endSheet:]`
+    pub fn endSheet(self: Self, sheet_window: Window) void {
+        return self.object.msgSend(void, "endSheet:", .{sheet_window});
+    }
+
+    /// `-[NSWindow endSheet:returnCode:]`
+    pub fn endSheetReturnCode(self: Self, sheet_window: Window, return_code: ModalResponse) void {
+        return self.object.msgSend(void, "endSheet:returnCode:", .{ sheet_window, return_code });
+    }
+
+    /// `+[NSWindow standardWindowButton:forStyleMask:]`
+    pub fn standardWindowButtonForStyleMask(b: WindowButton, style_mask: WindowStyleMask) ?Button {
+        return class().msgSend(?Button, "standardWindowButton:forStyleMask:", .{ b, style_mask });
+    }
+
+    /// `-[NSWindow standardWindowButton:]`
+    pub fn standardWindowButton(self: Self, b: WindowButton) ?Button {
+        return self.object.msgSend(?Button, "standardWindowButton:", .{b});
+    }
+
+    /// `-[NSWindow addChildWindow:ordered:]`
+    pub fn addChildWindowOrdered(self: Self, child_win: Window, place: WindowOrderingMode) void {
+        return self.object.msgSend(void, "addChildWindow:ordered:", .{ child_win, place });
+    }
+
+    /// `-[NSWindow removeChildWindow:]`
+    pub fn removeChildWindow(self: Self, child_win: Window) void {
+        return self.object.msgSend(void, "removeChildWindow:", .{child_win});
+    }
+
+    /// `-[NSWindow canRepresentDisplayGamut:]`
+    pub fn canRepresentDisplayGamut(self: Self, display_gamut: DisplayGamut) bool {
+        return self.object.msgSend(bool, "canRepresentDisplayGamut:", .{display_gamut});
+    }
+
+    /// `+[NSWindow windowNumbersWithOptions:]`
+    pub fn windowNumbersWithOptions(
+        options: WindowNumberListOptions,
+    ) ?foundation.Array(foundation.Number) {
+        return class().msgSend(
+            ?foundation.Array(foundation.Number),
+            "windowNumbersWithOptions:",
+            .{options},
+        );
+    }
+
+    /// `+[NSWindow windowNumberAtPoint:belowWindowWithWindowNumber:]`
+    pub fn windowNumberAtPointBelowWindowWithWindowNumber(
+        point: cg.Point,
+        window_number: objc.Integer,
+    ) objc.Integer {
+        return class().msgSend(
+            objc.Integer,
+            "windowNumberAtPoint:belowWindowWithWindowNumber:",
+            .{ point, window_number },
+        );
+    }
+
+    /// `+[NSWindow windowWithContentViewController:]`
+    pub fn windowWithContentViewController(content_view_controller: objc.Object) Panel {
+        return class().msgSend(
+            Panel,
+            "windowWithContentViewController:",
+            .{content_view_controller},
+        );
+    }
+
+    /// `-[NSWindow performWindowDragWithEvent:]`
+    pub fn performWindowDragWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "performWindowDragWithEvent:", .{event});
+    }
+
+    /// `-[NSWindow selectNextKeyView:]`
+    pub fn selectNextKeyView(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "selectNextKeyView:", .{sender});
+    }
+
+    /// `-[NSWindow selectPreviousKeyView:]`
+    pub fn selectPreviousKeyView(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "selectPreviousKeyView:", .{sender});
+    }
+
+    /// `-[NSWindow selectKeyViewFollowingView:]`
+    pub fn selectKeyViewFollowingView(self: Self, view: View) void {
+        return self.object.msgSend(void, "selectKeyViewFollowingView:", .{view});
+    }
+
+    /// `-[NSWindow selectKeyViewPrecedingView:]`
+    pub fn selectKeyViewPrecedingView(self: Self, view: View) void {
+        return self.object.msgSend(void, "selectKeyViewPrecedingView:", .{view});
+    }
+
+    /// `-[NSWindow disableKeyEquivalentForDefaultButtonCell]`
+    pub fn disableKeyEquivalentForDefaultButtonCell(self: Self) void {
+        return self.object.msgSend(void, "disableKeyEquivalentForDefaultButtonCell", .{});
+    }
+
+    /// `-[NSWindow enableKeyEquivalentForDefaultButtonCell]`
+    pub fn enableKeyEquivalentForDefaultButtonCell(self: Self) void {
+        return self.object.msgSend(void, "enableKeyEquivalentForDefaultButtonCell", .{});
+    }
+
+    /// `-[NSWindow recalculateKeyViewLoop]`
+    pub fn recalculateKeyViewLoop(self: Self) void {
+        return self.object.msgSend(void, "recalculateKeyViewLoop", .{});
+    }
+
+    /// `-[NSWindow toggleToolbarShown:]`
+    pub fn toggleToolbarShown(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "toggleToolbarShown:", .{sender});
+    }
+
+    /// `-[NSWindow runToolbarCustomizationPalette:]`
+    pub fn runToolbarCustomizationPalette(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "runToolbarCustomizationPalette:", .{sender});
+    }
+
+    /// `-[NSWindow selectNextTab:]`
+    pub fn selectNextTab(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "selectNextTab:", .{sender});
+    }
+
+    /// `-[NSWindow selectPreviousTab:]`
+    pub fn selectPreviousTab(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "selectPreviousTab:", .{sender});
+    }
+
+    /// `-[NSWindow moveTabToNewWindow:]`
+    pub fn moveTabToNewWindow(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "moveTabToNewWindow:", .{sender});
+    }
+
+    /// `-[NSWindow mergeAllWindows:]`
+    pub fn mergeAllWindows(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "mergeAllWindows:", .{sender});
+    }
+
+    /// `-[NSWindow toggleTabBar:]`
+    pub fn toggleTabBar(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "toggleTabBar:", .{sender});
+    }
+
+    /// `-[NSWindow toggleTabOverview:]`
+    pub fn toggleTabOverview(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "toggleTabOverview:", .{sender});
+    }
+
+    /// `-[NSWindow addTabbedWindow:ordered:]`
+    pub fn addTabbedWindowOrdered(self: Self, window: Window, ordered: WindowOrderingMode) void {
+        return self.object.msgSend(void, "addTabbedWindow:ordered:", .{ window, ordered });
+    }
+
+    /// `-[NSWindow transferWindowSharingToWindow:completionHandler:]`
+    pub fn transferWindowSharingToWindowCompletionHandler(
+        self: Self,
+        window: Window,
+        completion_handler: objc.BlockRef(fn (?foundation.ErrorObject) void),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "transferWindowSharingToWindow:completionHandler:",
+            .{ window, completion_handler },
+        );
+    }
+
+    /// `-[NSWindow requestSharingOfWindow:completionHandler:]`
+    pub fn requestSharingOfWindowCompletionHandler(
+        self: Self,
+        window: Window,
+        completion_handler: objc.BlockRef(fn (?foundation.ErrorObject) void),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "requestSharingOfWindow:completionHandler:",
+            .{ window, completion_handler },
+        );
+    }
+
+    /// `-[NSWindow requestSharingOfWindowUsingPreview:title:completionHandler:]`
+    pub fn requestSharingOfWindowUsingPreviewTitleCompletionHandler(
+        self: Self,
+        image: Image,
+        title_: foundation.String,
+        completion_handler: objc.BlockRef(fn (?foundation.ErrorObject) void),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "requestSharingOfWindowUsingPreview:title:completionHandler:",
+            .{ image, title_, completion_handler },
+        );
+    }
+
+    /// `+[NSWindow defaultDepthLimit]`
+    pub fn defaultDepthLimit() WindowDepth {
+        return class().msgSend(WindowDepth, "defaultDepthLimit", .{});
+    }
+
+    /// `-[NSWindow title]`
+    pub fn title(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "title", .{});
+    }
+
+    /// `-[NSWindow setTitle:]`
+    pub fn setTitle(self: Self, title_: foundation.String) void {
+        return self.object.msgSend(void, "setTitle:", .{title_});
+    }
+
+    /// `-[NSWindow subtitle]`
+    pub fn subtitle(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "subtitle", .{});
+    }
+
+    /// `-[NSWindow setSubtitle:]`
+    pub fn setSubtitle(self: Self, subtitle_: foundation.String) void {
+        return self.object.msgSend(void, "setSubtitle:", .{subtitle_});
+    }
+
+    /// `-[NSWindow titleVisibility]`
+    pub fn titleVisibility(self: Self) WindowTitleVisibility {
+        return self.object.msgSend(WindowTitleVisibility, "titleVisibility", .{});
+    }
+
+    /// `-[NSWindow setTitleVisibility:]`
+    pub fn setTitleVisibility(self: Self, title_visibility: WindowTitleVisibility) void {
+        return self.object.msgSend(void, "setTitleVisibility:", .{title_visibility});
+    }
+
+    /// `-[NSWindow titlebarAppearsTransparent]`
+    pub fn titlebarAppearsTransparent(self: Self) bool {
+        return self.object.msgSend(bool, "titlebarAppearsTransparent", .{});
+    }
+
+    /// `-[NSWindow setTitlebarAppearsTransparent:]`
+    pub fn setTitlebarAppearsTransparent(self: Self, titlebar_appears_transparent: bool) void {
+        return self.object.msgSend(
+            void,
+            "setTitlebarAppearsTransparent:",
+            .{titlebar_appears_transparent},
+        );
+    }
+
+    /// `-[NSWindow toolbarStyle]`
+    pub fn toolbarStyle(self: Self) WindowToolbarStyle {
+        return self.object.msgSend(WindowToolbarStyle, "toolbarStyle", .{});
+    }
+
+    /// `-[NSWindow setToolbarStyle:]`
+    pub fn setToolbarStyle(self: Self, toolbar_style: WindowToolbarStyle) void {
+        return self.object.msgSend(void, "setToolbarStyle:", .{toolbar_style});
+    }
+
+    /// `-[NSWindow contentLayoutRect]`
+    pub fn contentLayoutRect(self: Self) cg.Rect {
+        return self.object.msgSend(cg.Rect, "contentLayoutRect", .{});
+    }
+
+    /// `-[NSWindow contentLayoutGuide]`
+    pub fn contentLayoutGuide(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "contentLayoutGuide", .{});
+    }
+
+    /// `-[NSWindow titlebarAccessoryViewControllers]`
+    pub fn titlebarAccessoryViewControllers(self: Self) foundation.Array(objc.Object) {
+        return self.object.msgSend(
+            foundation.Array(objc.Object),
+            "titlebarAccessoryViewControllers",
+            .{},
+        );
+    }
+
+    /// `-[NSWindow setTitlebarAccessoryViewControllers:]`
+    pub fn setTitlebarAccessoryViewControllers(
+        self: Self,
+        titlebar_accessory_view_controllers: foundation.Array(objc.Object),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setTitlebarAccessoryViewControllers:",
+            .{titlebar_accessory_view_controllers},
+        );
+    }
+
+    /// `-[NSWindow representedURL]`
+    pub fn representedURL(self: Self) ?foundation.Url {
+        return self.object.msgSend(?foundation.Url, "representedURL", .{});
+    }
+
+    /// `-[NSWindow setRepresentedURL:]`
+    pub fn setRepresentedURL(self: Self, represented_url: ?foundation.Url) void {
+        return self.object.msgSend(void, "setRepresentedURL:", .{represented_url});
+    }
+
+    /// `-[NSWindow representedFilename]`
+    pub fn representedFilename(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "representedFilename", .{});
+    }
+
+    /// `-[NSWindow setRepresentedFilename:]`
+    pub fn setRepresentedFilename(self: Self, represented_filename: foundation.String) void {
+        return self.object.msgSend(void, "setRepresentedFilename:", .{represented_filename});
+    }
+
+    /// `-[NSWindow isExcludedFromWindowsMenu]`
+    pub fn isExcludedFromWindowsMenu(self: Self) bool {
+        return self.object.msgSend(bool, "isExcludedFromWindowsMenu", .{});
+    }
+
+    /// `-[NSWindow setExcludedFromWindowsMenu:]`
+    pub fn setExcludedFromWindowsMenu(self: Self, excluded_from_windows_menu: bool) void {
+        return self.object.msgSend(
+            void,
+            "setExcludedFromWindowsMenu:",
+            .{excluded_from_windows_menu},
+        );
+    }
+
+    /// `-[NSWindow contentView]`
+    pub fn contentView(self: Self) ?View {
+        return self.object.msgSend(?View, "contentView", .{});
+    }
+
+    /// `-[NSWindow setContentView:]`
+    pub fn setContentView(self: Self, content_view: ?View) void {
+        return self.object.msgSend(void, "setContentView:", .{content_view});
+    }
+
+    /// `-[NSWindow delegate]`
+    pub fn delegate(self: Self) ?WindowDelegate {
+        return self.object.msgSend(?WindowDelegate, "delegate", .{});
+    }
+
+    /// `-[NSWindow setDelegate:]`
+    pub fn setDelegate(self: Self, delegate_: ?WindowDelegate) void {
+        return self.object.msgSend(void, "setDelegate:", .{delegate_});
+    }
+
+    /// `-[NSWindow windowNumber]`
+    pub fn windowNumber(self: Self) objc.Integer {
+        return self.object.msgSend(objc.Integer, "windowNumber", .{});
+    }
+
+    /// `-[NSWindow styleMask]`
+    pub fn styleMask(self: Self) WindowStyleMask {
+        return self.object.msgSend(WindowStyleMask, "styleMask", .{});
+    }
+
+    /// `-[NSWindow setStyleMask:]`
+    pub fn setStyleMask(self: Self, style_mask: WindowStyleMask) void {
+        return self.object.msgSend(void, "setStyleMask:", .{style_mask});
+    }
+
+    /// `-[NSWindow cascadingReferenceFrame]`
+    pub fn cascadingReferenceFrame(self: Self) cg.Rect {
+        return self.object.msgSend(cg.Rect, "cascadingReferenceFrame", .{});
+    }
+
+    /// `-[NSWindow frame]`
+    pub fn frame(self: Self) cg.Rect {
+        return self.object.msgSend(cg.Rect, "frame", .{});
+    }
+
+    /// `-[NSWindow inLiveResize]`
+    pub fn inLiveResize(self: Self) bool {
+        return self.object.msgSend(bool, "inLiveResize", .{});
+    }
+
+    /// `-[NSWindow resizeIncrements]`
+    pub fn resizeIncrements(self: Self) cg.Size {
+        return self.object.msgSend(cg.Size, "resizeIncrements", .{});
+    }
+
+    /// `-[NSWindow setResizeIncrements:]`
+    pub fn setResizeIncrements(self: Self, resize_increments: cg.Size) void {
+        return self.object.msgSend(void, "setResizeIncrements:", .{resize_increments});
+    }
+
+    /// `-[NSWindow aspectRatio]`
+    pub fn aspectRatio(self: Self) cg.Size {
+        return self.object.msgSend(cg.Size, "aspectRatio", .{});
+    }
+
+    /// `-[NSWindow setAspectRatio:]`
+    pub fn setAspectRatio(self: Self, aspect_ratio: cg.Size) void {
+        return self.object.msgSend(void, "setAspectRatio:", .{aspect_ratio});
+    }
+
+    /// `-[NSWindow contentResizeIncrements]`
+    pub fn contentResizeIncrements(self: Self) cg.Size {
+        return self.object.msgSend(cg.Size, "contentResizeIncrements", .{});
+    }
+
+    /// `-[NSWindow setContentResizeIncrements:]`
+    pub fn setContentResizeIncrements(self: Self, content_resize_increments: cg.Size) void {
+        return self.object.msgSend(
+            void,
+            "setContentResizeIncrements:",
+            .{content_resize_increments},
+        );
+    }
+
+    /// `-[NSWindow contentAspectRatio]`
+    pub fn contentAspectRatio(self: Self) cg.Size {
+        return self.object.msgSend(cg.Size, "contentAspectRatio", .{});
+    }
+
+    /// `-[NSWindow setContentAspectRatio:]`
+    pub fn setContentAspectRatio(self: Self, content_aspect_ratio: cg.Size) void {
+        return self.object.msgSend(void, "setContentAspectRatio:", .{content_aspect_ratio});
+    }
+
+    /// `-[NSWindow viewsNeedDisplay]`
+    pub fn viewsNeedDisplay(self: Self) bool {
+        return self.object.msgSend(bool, "viewsNeedDisplay", .{});
+    }
+
+    /// `-[NSWindow setViewsNeedDisplay:]`
+    pub fn setViewsNeedDisplay(self: Self, views_need_display: bool) void {
+        return self.object.msgSend(void, "setViewsNeedDisplay:", .{views_need_display});
+    }
+
+    /// `-[NSWindow preservesContentDuringLiveResize]`
+    pub fn preservesContentDuringLiveResize(self: Self) bool {
+        return self.object.msgSend(bool, "preservesContentDuringLiveResize", .{});
+    }
+
+    /// `-[NSWindow setPreservesContentDuringLiveResize:]`
+    pub fn setPreservesContentDuringLiveResize(
+        self: Self,
+        preserves_content_during_live_resize: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setPreservesContentDuringLiveResize:",
+            .{preserves_content_during_live_resize},
+        );
+    }
+
+    /// `-[NSWindow firstResponder]`
+    pub fn firstResponder(self: Self) ?Responder {
+        return self.object.msgSend(?Responder, "firstResponder", .{});
+    }
+
+    /// `-[NSWindow resizeFlags]`
+    pub fn resizeFlags(self: Self) EventModifierFlags {
+        return self.object.msgSend(EventModifierFlags, "resizeFlags", .{});
+    }
+
+    /// `-[NSWindow isReleasedWhenClosed]`
+    pub fn isReleasedWhenClosed(self: Self) bool {
+        return self.object.msgSend(bool, "isReleasedWhenClosed", .{});
+    }
+
+    /// `-[NSWindow setReleasedWhenClosed:]`
+    pub fn setReleasedWhenClosed(self: Self, released_when_closed: bool) void {
+        return self.object.msgSend(void, "setReleasedWhenClosed:", .{released_when_closed});
+    }
+
+    /// `-[NSWindow isZoomed]`
+    pub fn isZoomed(self: Self) bool {
+        return self.object.msgSend(bool, "isZoomed", .{});
+    }
+
+    /// `-[NSWindow isMiniaturized]`
+    pub fn isMiniaturized(self: Self) bool {
+        return self.object.msgSend(bool, "isMiniaturized", .{});
+    }
+
+    /// `-[NSWindow backgroundColor]`
+    pub fn backgroundColor(self: Self) Color {
+        return self.object.msgSend(Color, "backgroundColor", .{});
+    }
+
+    /// `-[NSWindow setBackgroundColor:]`
+    pub fn setBackgroundColor(self: Self, background_color: ?Color) void {
+        return self.object.msgSend(void, "setBackgroundColor:", .{background_color});
+    }
+
+    /// `-[NSWindow isMovable]`
+    pub fn isMovable(self: Self) bool {
+        return self.object.msgSend(bool, "isMovable", .{});
+    }
+
+    /// `-[NSWindow setMovable:]`
+    pub fn setMovable(self: Self, movable: bool) void {
+        return self.object.msgSend(void, "setMovable:", .{movable});
+    }
+
+    /// `-[NSWindow isMovableByWindowBackground]`
+    pub fn isMovableByWindowBackground(self: Self) bool {
+        return self.object.msgSend(bool, "isMovableByWindowBackground", .{});
+    }
+
+    /// `-[NSWindow setMovableByWindowBackground:]`
+    pub fn setMovableByWindowBackground(self: Self, movable_by_window_background: bool) void {
+        return self.object.msgSend(
+            void,
+            "setMovableByWindowBackground:",
+            .{movable_by_window_background},
+        );
+    }
+
+    /// `-[NSWindow hidesOnDeactivate]`
+    pub fn hidesOnDeactivate(self: Self) bool {
+        return self.object.msgSend(bool, "hidesOnDeactivate", .{});
+    }
+
+    /// `-[NSWindow setHidesOnDeactivate:]`
+    pub fn setHidesOnDeactivate(self: Self, hides_on_deactivate: bool) void {
+        return self.object.msgSend(void, "setHidesOnDeactivate:", .{hides_on_deactivate});
+    }
+
+    /// `-[NSWindow canHide]`
+    pub fn canHide(self: Self) bool {
+        return self.object.msgSend(bool, "canHide", .{});
+    }
+
+    /// `-[NSWindow setCanHide:]`
+    pub fn setCanHide(self: Self, can_hide: bool) void {
+        return self.object.msgSend(void, "setCanHide:", .{can_hide});
+    }
+
+    /// `-[NSWindow miniwindowImage]`
+    pub fn miniwindowImage(self: Self) ?Image {
+        return self.object.msgSend(?Image, "miniwindowImage", .{});
+    }
+
+    /// `-[NSWindow setMiniwindowImage:]`
+    pub fn setMiniwindowImage(self: Self, miniwindow_image: ?Image) void {
+        return self.object.msgSend(void, "setMiniwindowImage:", .{miniwindow_image});
+    }
+
+    /// `-[NSWindow miniwindowTitle]`
+    pub fn miniwindowTitle(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "miniwindowTitle", .{});
+    }
+
+    /// `-[NSWindow setMiniwindowTitle:]`
+    pub fn setMiniwindowTitle(self: Self, miniwindow_title: ?foundation.String) void {
+        return self.object.msgSend(void, "setMiniwindowTitle:", .{miniwindow_title});
+    }
+
+    /// `-[NSWindow dockTile]`
+    pub fn dockTile(self: Self) objc.Object {
+        return self.object.msgSend(objc.Object, "dockTile", .{});
+    }
+
+    /// `-[NSWindow isDocumentEdited]`
+    pub fn isDocumentEdited(self: Self) bool {
+        return self.object.msgSend(bool, "isDocumentEdited", .{});
+    }
+
+    /// `-[NSWindow setDocumentEdited:]`
+    pub fn setDocumentEdited(self: Self, document_edited: bool) void {
+        return self.object.msgSend(void, "setDocumentEdited:", .{document_edited});
+    }
+
+    /// `-[NSWindow isVisible]`
+    pub fn isVisible(self: Self) bool {
+        return self.object.msgSend(bool, "isVisible", .{});
+    }
+
+    /// `-[NSWindow isKeyWindow]`
+    pub fn isKeyWindow(self: Self) bool {
+        return self.object.msgSend(bool, "isKeyWindow", .{});
+    }
+
+    /// `-[NSWindow isMainWindow]`
+    pub fn isMainWindow(self: Self) bool {
+        return self.object.msgSend(bool, "isMainWindow", .{});
+    }
+
+    /// `-[NSWindow canBecomeKeyWindow]`
+    pub fn canBecomeKeyWindow(self: Self) bool {
+        return self.object.msgSend(bool, "canBecomeKeyWindow", .{});
+    }
+
+    /// `-[NSWindow canBecomeMainWindow]`
+    pub fn canBecomeMainWindow(self: Self) bool {
+        return self.object.msgSend(bool, "canBecomeMainWindow", .{});
+    }
+
+    /// `-[NSWindow preventsApplicationTerminationWhenModal]`
+    pub fn preventsApplicationTerminationWhenModal(self: Self) bool {
+        return self.object.msgSend(bool, "preventsApplicationTerminationWhenModal", .{});
+    }
+
+    /// `-[NSWindow setPreventsApplicationTerminationWhenModal:]`
+    pub fn setPreventsApplicationTerminationWhenModal(
+        self: Self,
+        prevents_application_termination_when_modal: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setPreventsApplicationTerminationWhenModal:",
+            .{prevents_application_termination_when_modal},
+        );
+    }
+
+    /// `-[NSWindow backingScaleFactor]`
+    pub fn backingScaleFactor(self: Self) cg.Float {
+        return self.object.msgSend(cg.Float, "backingScaleFactor", .{});
+    }
+
+    /// `-[NSWindow allowsToolTipsWhenApplicationIsInactive]`
+    pub fn allowsToolTipsWhenApplicationIsInactive(self: Self) bool {
+        return self.object.msgSend(bool, "allowsToolTipsWhenApplicationIsInactive", .{});
+    }
+
+    /// `-[NSWindow setAllowsToolTipsWhenApplicationIsInactive:]`
+    pub fn setAllowsToolTipsWhenApplicationIsInactive(
+        self: Self,
+        allows_tool_tips_when_application_is_inactive: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAllowsToolTipsWhenApplicationIsInactive:",
+            .{allows_tool_tips_when_application_is_inactive},
+        );
+    }
+
+    /// `-[NSWindow backingType]`
+    pub fn backingType(self: Self) BackingStoreType {
+        return self.object.msgSend(BackingStoreType, "backingType", .{});
+    }
+
+    /// `-[NSWindow setBackingType:]`
+    pub fn setBackingType(self: Self, backing_type: BackingStoreType) void {
+        return self.object.msgSend(void, "setBackingType:", .{backing_type});
+    }
+
+    /// `-[NSWindow level]`
+    pub fn level(self: Self) objc.Integer {
+        return self.object.msgSend(objc.Integer, "level", .{});
+    }
+
+    /// `-[NSWindow setLevel:]`
+    pub fn setLevel(self: Self, level_: objc.Integer) void {
+        return self.object.msgSend(void, "setLevel:", .{level_});
+    }
+
+    /// `-[NSWindow depthLimit]`
+    pub fn depthLimit(self: Self) WindowDepth {
+        return self.object.msgSend(WindowDepth, "depthLimit", .{});
+    }
+
+    /// `-[NSWindow setDepthLimit:]`
+    pub fn setDepthLimit(self: Self, depth_limit: WindowDepth) void {
+        return self.object.msgSend(void, "setDepthLimit:", .{depth_limit});
+    }
+
+    /// `-[NSWindow hasDynamicDepthLimit]`
+    pub fn hasDynamicDepthLimit(self: Self) bool {
+        return self.object.msgSend(bool, "hasDynamicDepthLimit", .{});
+    }
+
+    /// `-[NSWindow screen]`
+    pub fn screen(self: Self) ?Screen {
+        return self.object.msgSend(?Screen, "screen", .{});
+    }
+
+    /// `-[NSWindow deepestScreen]`
+    pub fn deepestScreen(self: Self) ?Screen {
+        return self.object.msgSend(?Screen, "deepestScreen", .{});
+    }
+
+    /// `-[NSWindow hasShadow]`
+    pub fn hasShadow(self: Self) bool {
+        return self.object.msgSend(bool, "hasShadow", .{});
+    }
+
+    /// `-[NSWindow setHasShadow:]`
+    pub fn setHasShadow(self: Self, has_shadow: bool) void {
+        return self.object.msgSend(void, "setHasShadow:", .{has_shadow});
+    }
+
+    /// `-[NSWindow alphaValue]`
+    pub fn alphaValue(self: Self) cg.Float {
+        return self.object.msgSend(cg.Float, "alphaValue", .{});
+    }
+
+    /// `-[NSWindow setAlphaValue:]`
+    pub fn setAlphaValue(self: Self, alpha_value: cg.Float) void {
+        return self.object.msgSend(void, "setAlphaValue:", .{alpha_value});
+    }
+
+    /// `-[NSWindow isOpaque]`
+    pub fn isOpaque(self: Self) bool {
+        return self.object.msgSend(bool, "isOpaque", .{});
+    }
+
+    /// `-[NSWindow setOpaque:]`
+    pub fn setOpaque(self: Self, @"opaque": bool) void {
+        return self.object.msgSend(void, "setOpaque:", .{@"opaque"});
+    }
+
+    /// `-[NSWindow sharingType]`
+    pub fn sharingType(self: Self) WindowSharingType {
+        return self.object.msgSend(WindowSharingType, "sharingType", .{});
+    }
+
+    /// `-[NSWindow setSharingType:]`
+    pub fn setSharingType(self: Self, sharing_type: WindowSharingType) void {
+        return self.object.msgSend(void, "setSharingType:", .{sharing_type});
+    }
+
+    /// `-[NSWindow allowsConcurrentViewDrawing]`
+    pub fn allowsConcurrentViewDrawing(self: Self) bool {
+        return self.object.msgSend(bool, "allowsConcurrentViewDrawing", .{});
+    }
+
+    /// `-[NSWindow setAllowsConcurrentViewDrawing:]`
+    pub fn setAllowsConcurrentViewDrawing(self: Self, allows_concurrent_view_drawing: bool) void {
+        return self.object.msgSend(
+            void,
+            "setAllowsConcurrentViewDrawing:",
+            .{allows_concurrent_view_drawing},
+        );
+    }
+
+    /// `-[NSWindow displaysWhenScreenProfileChanges]`
+    pub fn displaysWhenScreenProfileChanges(self: Self) bool {
+        return self.object.msgSend(bool, "displaysWhenScreenProfileChanges", .{});
+    }
+
+    /// `-[NSWindow setDisplaysWhenScreenProfileChanges:]`
+    pub fn setDisplaysWhenScreenProfileChanges(
+        self: Self,
+        displays_when_screen_profile_changes: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setDisplaysWhenScreenProfileChanges:",
+            .{displays_when_screen_profile_changes},
+        );
+    }
+
+    /// `-[NSWindow canBecomeVisibleWithoutLogin]`
+    pub fn canBecomeVisibleWithoutLogin(self: Self) bool {
+        return self.object.msgSend(bool, "canBecomeVisibleWithoutLogin", .{});
+    }
+
+    /// `-[NSWindow setCanBecomeVisibleWithoutLogin:]`
+    pub fn setCanBecomeVisibleWithoutLogin(
+        self: Self,
+        can_become_visible_without_login: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setCanBecomeVisibleWithoutLogin:",
+            .{can_become_visible_without_login},
+        );
+    }
+
+    /// `-[NSWindow collectionBehavior]`
+    pub fn collectionBehavior(self: Self) WindowCollectionBehavior {
+        return self.object.msgSend(WindowCollectionBehavior, "collectionBehavior", .{});
+    }
+
+    /// `-[NSWindow setCollectionBehavior:]`
+    pub fn setCollectionBehavior(self: Self, collection_behavior: WindowCollectionBehavior) void {
+        return self.object.msgSend(void, "setCollectionBehavior:", .{collection_behavior});
+    }
+
+    /// `-[NSWindow animationBehavior]`
+    pub fn animationBehavior(self: Self) WindowAnimationBehavior {
+        return self.object.msgSend(WindowAnimationBehavior, "animationBehavior", .{});
+    }
+
+    /// `-[NSWindow setAnimationBehavior:]`
+    pub fn setAnimationBehavior(self: Self, animation_behavior: WindowAnimationBehavior) void {
+        return self.object.msgSend(void, "setAnimationBehavior:", .{animation_behavior});
+    }
+
+    /// `-[NSWindow isOnActiveSpace]`
+    pub fn isOnActiveSpace(self: Self) bool {
+        return self.object.msgSend(bool, "isOnActiveSpace", .{});
+    }
+
+    /// `-[NSWindow stringWithSavedFrame]`
+    pub fn stringWithSavedFrame(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "stringWithSavedFrame", .{});
+    }
+
+    /// `-[NSWindow frameAutosaveName]`
+    pub fn frameAutosaveName(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "frameAutosaveName", .{});
+    }
+
+    /// `-[NSWindow minSize]`
+    pub fn minSize(self: Self) cg.Size {
+        return self.object.msgSend(cg.Size, "minSize", .{});
+    }
+
+    /// `-[NSWindow setMinSize:]`
+    pub fn setMinSize(self: Self, min_size: cg.Size) void {
+        return self.object.msgSend(void, "setMinSize:", .{min_size});
+    }
+
+    /// `-[NSWindow maxSize]`
+    pub fn maxSize(self: Self) cg.Size {
+        return self.object.msgSend(cg.Size, "maxSize", .{});
+    }
+
+    /// `-[NSWindow setMaxSize:]`
+    pub fn setMaxSize(self: Self, max_size: cg.Size) void {
+        return self.object.msgSend(void, "setMaxSize:", .{max_size});
+    }
+
+    /// `-[NSWindow contentMinSize]`
+    pub fn contentMinSize(self: Self) cg.Size {
+        return self.object.msgSend(cg.Size, "contentMinSize", .{});
+    }
+
+    /// `-[NSWindow setContentMinSize:]`
+    pub fn setContentMinSize(self: Self, content_min_size: cg.Size) void {
+        return self.object.msgSend(void, "setContentMinSize:", .{content_min_size});
+    }
+
+    /// `-[NSWindow contentMaxSize]`
+    pub fn contentMaxSize(self: Self) cg.Size {
+        return self.object.msgSend(cg.Size, "contentMaxSize", .{});
+    }
+
+    /// `-[NSWindow setContentMaxSize:]`
+    pub fn setContentMaxSize(self: Self, content_max_size: cg.Size) void {
+        return self.object.msgSend(void, "setContentMaxSize:", .{content_max_size});
+    }
+
+    /// `-[NSWindow minFullScreenContentSize]`
+    pub fn minFullScreenContentSize(self: Self) cg.Size {
+        return self.object.msgSend(cg.Size, "minFullScreenContentSize", .{});
+    }
+
+    /// `-[NSWindow setMinFullScreenContentSize:]`
+    pub fn setMinFullScreenContentSize(self: Self, min_full_screen_content_size: cg.Size) void {
+        return self.object.msgSend(
+            void,
+            "setMinFullScreenContentSize:",
+            .{min_full_screen_content_size},
+        );
+    }
+
+    /// `-[NSWindow maxFullScreenContentSize]`
+    pub fn maxFullScreenContentSize(self: Self) cg.Size {
+        return self.object.msgSend(cg.Size, "maxFullScreenContentSize", .{});
+    }
+
+    /// `-[NSWindow setMaxFullScreenContentSize:]`
+    pub fn setMaxFullScreenContentSize(self: Self, max_full_screen_content_size: cg.Size) void {
+        return self.object.msgSend(
+            void,
+            "setMaxFullScreenContentSize:",
+            .{max_full_screen_content_size},
+        );
+    }
+
+    /// `-[NSWindow deviceDescription]`
+    pub fn deviceDescription(self: Self) foundation.Dictionary(objc.Object, objc.Object) {
+        return self.object.msgSend(
+            foundation.Dictionary(objc.Object, objc.Object),
+            "deviceDescription",
+            .{},
+        );
+    }
+
+    /// `-[NSWindow windowController]`
+    pub fn windowController(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "windowController", .{});
+    }
+
+    /// `-[NSWindow setWindowController:]`
+    pub fn setWindowController(self: Self, window_controller: ?objc.Object) void {
+        return self.object.msgSend(void, "setWindowController:", .{window_controller});
+    }
+
+    /// `-[NSWindow sheets]`
+    pub fn sheets(self: Self) foundation.Array(Window) {
+        return self.object.msgSend(foundation.Array(Window), "sheets", .{});
+    }
+
+    /// `-[NSWindow attachedSheet]`
+    pub fn attachedSheet(self: Self) ?Window {
+        return self.object.msgSend(?Window, "attachedSheet", .{});
+    }
+
+    /// `-[NSWindow isSheet]`
+    pub fn isSheet(self: Self) bool {
+        return self.object.msgSend(bool, "isSheet", .{});
+    }
+
+    /// `-[NSWindow sheetParent]`
+    pub fn sheetParent(self: Self) ?Window {
+        return self.object.msgSend(?Window, "sheetParent", .{});
+    }
+
+    /// `-[NSWindow childWindows]`
+    pub fn childWindows(self: Self) ?foundation.Array(Window) {
+        return self.object.msgSend(?foundation.Array(Window), "childWindows", .{});
+    }
+
+    /// `-[NSWindow parentWindow]`
+    pub fn parentWindow(self: Self) ?Window {
+        return self.object.msgSend(?Window, "parentWindow", .{});
+    }
+
+    /// `-[NSWindow setParentWindow:]`
+    pub fn setParentWindow(self: Self, parent_window: ?Window) void {
+        return self.object.msgSend(void, "setParentWindow:", .{parent_window});
+    }
+
+    /// `-[NSWindow appearanceSource]`
+    pub fn appearanceSource(self: Self) objc.Object {
+        return self.object.msgSend(objc.Object, "appearanceSource", .{});
+    }
+
+    /// `-[NSWindow setAppearanceSource:]`
+    pub fn setAppearanceSource(self: Self, appearance_source: ?objc.Object) void {
+        return self.object.msgSend(void, "setAppearanceSource:", .{appearance_source});
+    }
+
+    /// `-[NSWindow colorSpace]`
+    pub fn colorSpace(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "colorSpace", .{});
+    }
+
+    /// `-[NSWindow setColorSpace:]`
+    pub fn setColorSpace(self: Self, color_space: ?objc.Object) void {
+        return self.object.msgSend(void, "setColorSpace:", .{color_space});
+    }
+
+    /// `-[NSWindow occlusionState]`
+    pub fn occlusionState(self: Self) WindowOcclusionState {
+        return self.object.msgSend(WindowOcclusionState, "occlusionState", .{});
+    }
+
+    /// `-[NSWindow titlebarSeparatorStyle]`
+    pub fn titlebarSeparatorStyle(self: Self) TitlebarSeparatorStyle {
+        return self.object.msgSend(TitlebarSeparatorStyle, "titlebarSeparatorStyle", .{});
+    }
+
+    /// `-[NSWindow setTitlebarSeparatorStyle:]`
+    pub fn setTitlebarSeparatorStyle(
+        self: Self,
+        titlebar_separator_style: TitlebarSeparatorStyle,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setTitlebarSeparatorStyle:",
+            .{titlebar_separator_style},
+        );
+    }
+
+    /// `-[NSWindow contentViewController]`
+    pub fn contentViewController(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "contentViewController", .{});
+    }
+
+    /// `-[NSWindow setContentViewController:]`
+    pub fn setContentViewController(self: Self, content_view_controller: ?objc.Object) void {
+        return self.object.msgSend(void, "setContentViewController:", .{content_view_controller});
+    }
+
+    /// `-[NSWindow initialFirstResponder]`
+    pub fn initialFirstResponder(self: Self) ?View {
+        return self.object.msgSend(?View, "initialFirstResponder", .{});
+    }
+
+    /// `-[NSWindow setInitialFirstResponder:]`
+    pub fn setInitialFirstResponder(self: Self, initial_first_responder: ?View) void {
+        return self.object.msgSend(void, "setInitialFirstResponder:", .{initial_first_responder});
+    }
+
+    /// `-[NSWindow keyViewSelectionDirection]`
+    pub fn keyViewSelectionDirection(self: Self) SelectionDirection {
+        return self.object.msgSend(SelectionDirection, "keyViewSelectionDirection", .{});
+    }
+
+    /// `-[NSWindow defaultButtonCell]`
+    pub fn defaultButtonCell(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "defaultButtonCell", .{});
+    }
+
+    /// `-[NSWindow setDefaultButtonCell:]`
+    pub fn setDefaultButtonCell(self: Self, default_button_cell: ?objc.Object) void {
+        return self.object.msgSend(void, "setDefaultButtonCell:", .{default_button_cell});
+    }
+
+    /// `-[NSWindow autorecalculatesKeyViewLoop]`
+    pub fn autorecalculatesKeyViewLoop(self: Self) bool {
+        return self.object.msgSend(bool, "autorecalculatesKeyViewLoop", .{});
+    }
+
+    /// `-[NSWindow setAutorecalculatesKeyViewLoop:]`
+    pub fn setAutorecalculatesKeyViewLoop(self: Self, autorecalculates_key_view_loop: bool) void {
+        return self.object.msgSend(
+            void,
+            "setAutorecalculatesKeyViewLoop:",
+            .{autorecalculates_key_view_loop},
+        );
+    }
+
+    /// `-[NSWindow toolbar]`
+    pub fn toolbar(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "toolbar", .{});
+    }
+
+    /// `-[NSWindow setToolbar:]`
+    pub fn setToolbar(self: Self, toolbar_: ?objc.Object) void {
+        return self.object.msgSend(void, "setToolbar:", .{toolbar_});
+    }
+
+    /// `-[NSWindow showsToolbarButton]`
+    pub fn showsToolbarButton(self: Self) bool {
+        return self.object.msgSend(bool, "showsToolbarButton", .{});
+    }
+
+    /// `-[NSWindow setShowsToolbarButton:]`
+    pub fn setShowsToolbarButton(self: Self, shows_toolbar_button: bool) void {
+        return self.object.msgSend(void, "setShowsToolbarButton:", .{shows_toolbar_button});
+    }
+
+    /// `+[NSWindow allowsAutomaticWindowTabbing]`
+    pub fn allowsAutomaticWindowTabbing() bool {
+        return class().msgSend(bool, "allowsAutomaticWindowTabbing", .{});
+    }
+
+    /// `+[NSWindow setAllowsAutomaticWindowTabbing:]`
+    pub fn setAllowsAutomaticWindowTabbing(allows_automatic_window_tabbing: bool) void {
+        return class().msgSend(
+            void,
+            "setAllowsAutomaticWindowTabbing:",
+            .{allows_automatic_window_tabbing},
+        );
+    }
+
+    /// `+[NSWindow userTabbingPreference]`
+    pub fn userTabbingPreference() WindowUserTabbingPreference {
+        return class().msgSend(WindowUserTabbingPreference, "userTabbingPreference", .{});
+    }
+
+    /// `-[NSWindow tabbingMode]`
+    pub fn tabbingMode(self: Self) WindowTabbingMode {
+        return self.object.msgSend(WindowTabbingMode, "tabbingMode", .{});
+    }
+
+    /// `-[NSWindow setTabbingMode:]`
+    pub fn setTabbingMode(self: Self, tabbing_mode: WindowTabbingMode) void {
+        return self.object.msgSend(void, "setTabbingMode:", .{tabbing_mode});
+    }
+
+    /// `-[NSWindow tabbingIdentifier]`
+    pub fn tabbingIdentifier(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "tabbingIdentifier", .{});
+    }
+
+    /// `-[NSWindow setTabbingIdentifier:]`
+    pub fn setTabbingIdentifier(self: Self, tabbing_identifier: foundation.String) void {
+        return self.object.msgSend(void, "setTabbingIdentifier:", .{tabbing_identifier});
+    }
+
+    /// `-[NSWindow tabbedWindows]`
+    pub fn tabbedWindows(self: Self) ?foundation.Array(Window) {
+        return self.object.msgSend(?foundation.Array(Window), "tabbedWindows", .{});
+    }
+
+    /// `-[NSWindow tab]`
+    pub fn tab(self: Self) objc.Object {
+        return self.object.msgSend(objc.Object, "tab", .{});
+    }
+
+    /// `-[NSWindow tabGroup]`
+    pub fn tabGroup(self: Self) objc.Object {
+        return self.object.msgSend(objc.Object, "tabGroup", .{});
+    }
+
+    /// `-[NSWindow hasActiveWindowSharingSession]`
+    pub fn hasActiveWindowSharingSession(self: Self) bool {
+        return self.object.msgSend(bool, "hasActiveWindowSharingSession", .{});
+    }
+
+    /// `-[NSWindow windowTitlebarLayoutDirection]`
+    pub fn windowTitlebarLayoutDirection(self: Self) UserInterfaceLayoutDirection {
+        return self.object.msgSend(
+            UserInterfaceLayoutDirection,
+            "windowTitlebarLayoutDirection",
+            .{},
+        );
+    }
+
+    /// `-[NSWindow trackEventsMatchingMask:timeout:mode:handler:]`
+    pub fn trackEventsMatchingMaskTimeoutModeHandler(
+        self: Self,
+        mask: EventMask,
+        timeout: f64,
+        mode: foundation.String,
+        tracking_handler: objc.BlockRef(fn (?Event, ?*bool) void),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "trackEventsMatchingMask:timeout:mode:handler:",
+            .{ mask, timeout, mode, tracking_handler },
+        );
+    }
+
+    /// `-[NSWindow nextEventMatchingMask:]`
+    pub fn nextEventMatchingMask(self: Self, mask: EventMask) ?Event {
+        return self.object.msgSend(?Event, "nextEventMatchingMask:", .{mask});
+    }
+
+    /// `-[NSWindow nextEventMatchingMask:untilDate:inMode:dequeue:]`
+    pub fn nextEventMatchingMaskUntilDateInModeDequeue(
+        self: Self,
+        mask: EventMask,
+        expiration: ?objc.Object,
+        mode: foundation.String,
+        deq_flag: bool,
+    ) ?Event {
+        return self.object.msgSend(
+            ?Event,
+            "nextEventMatchingMask:untilDate:inMode:dequeue:",
+            .{ mask, expiration, mode, deq_flag },
+        );
+    }
+
+    /// `-[NSWindow discardEventsMatchingMask:beforeEvent:]`
+    pub fn discardEventsMatchingMaskBeforeEvent(
+        self: Self,
+        mask: EventMask,
+        last_event: ?Event,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "discardEventsMatchingMask:beforeEvent:",
+            .{ mask, last_event },
+        );
+    }
+
+    /// `-[NSWindow postEvent:atStart:]`
+    pub fn postEventAtStart(self: Self, event: Event, flag: bool) void {
+        return self.object.msgSend(void, "postEvent:atStart:", .{ event, flag });
+    }
+
+    /// `-[NSWindow sendEvent:]`
+    pub fn sendEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "sendEvent:", .{event});
+    }
+
+    /// `-[NSWindow currentEvent]`
+    pub fn currentEvent(self: Self) ?Event {
+        return self.object.msgSend(?Event, "currentEvent", .{});
+    }
+
+    /// `-[NSWindow acceptsMouseMovedEvents]`
+    pub fn acceptsMouseMovedEvents(self: Self) bool {
+        return self.object.msgSend(bool, "acceptsMouseMovedEvents", .{});
+    }
+
+    /// `-[NSWindow setAcceptsMouseMovedEvents:]`
+    pub fn setAcceptsMouseMovedEvents(self: Self, accepts_mouse_moved_events: bool) void {
+        return self.object.msgSend(
+            void,
+            "setAcceptsMouseMovedEvents:",
+            .{accepts_mouse_moved_events},
+        );
+    }
+
+    /// `-[NSWindow ignoresMouseEvents]`
+    pub fn ignoresMouseEvents(self: Self) bool {
+        return self.object.msgSend(bool, "ignoresMouseEvents", .{});
+    }
+
+    /// `-[NSWindow setIgnoresMouseEvents:]`
+    pub fn setIgnoresMouseEvents(self: Self, ignores_mouse_events: bool) void {
+        return self.object.msgSend(void, "setIgnoresMouseEvents:", .{ignores_mouse_events});
+    }
+
+    /// `-[NSWindow mouseLocationOutsideOfEventStream]`
+    pub fn mouseLocationOutsideOfEventStream(self: Self) cg.Point {
+        return self.object.msgSend(cg.Point, "mouseLocationOutsideOfEventStream", .{});
+    }
+
+    /// `-[NSWindow disableCursorRects]`
+    pub fn disableCursorRects(self: Self) void {
+        return self.object.msgSend(void, "disableCursorRects", .{});
+    }
+
+    /// `-[NSWindow enableCursorRects]`
+    pub fn enableCursorRects(self: Self) void {
+        return self.object.msgSend(void, "enableCursorRects", .{});
+    }
+
+    /// `-[NSWindow discardCursorRects]`
+    pub fn discardCursorRects(self: Self) void {
+        return self.object.msgSend(void, "discardCursorRects", .{});
+    }
+
+    /// `-[NSWindow invalidateCursorRectsForView:]`
+    pub fn invalidateCursorRectsForView(self: Self, view: View) void {
+        return self.object.msgSend(void, "invalidateCursorRectsForView:", .{view});
+    }
+
+    /// `-[NSWindow resetCursorRects]`
+    pub fn resetCursorRects(self: Self) void {
+        return self.object.msgSend(void, "resetCursorRects", .{});
+    }
+
+    /// `-[NSWindow areCursorRectsEnabled]`
+    pub fn areCursorRectsEnabled(self: Self) bool {
+        return self.object.msgSend(bool, "areCursorRectsEnabled", .{});
+    }
+
+    /// `-[NSWindow beginDraggingSessionWithItems:event:source:]`
+    pub fn beginDraggingSessionWithItemsEventSource(
+        self: Self,
+        items: foundation.Array(objc.Object),
+        event: Event,
+        source: objc.Object,
+    ) objc.Object {
+        return self.object.msgSend(
+            objc.Object,
+            "beginDraggingSessionWithItems:event:source:",
+            .{ items, event, source },
+        );
+    }
+
+    /// `-[NSWindow dragImage:at:offset:event:pasteboard:source:slideBack:]`
+    pub fn dragImageAtOffsetEventPasteboardSourceSlideBack(
+        self: Self,
+        image: Image,
+        base_location: cg.Point,
+        initial_offset: cg.Size,
+        event: Event,
+        pboard: Pasteboard,
+        source_obj: objc.Object,
+        slide_flag: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "dragImage:at:offset:event:pasteboard:source:slideBack:",
+            .{ image, base_location, initial_offset, event, pboard, source_obj, slide_flag },
+        );
+    }
+
+    /// `-[NSWindow registerForDraggedTypes:]`
+    pub fn registerForDraggedTypes(self: Self, new_types: foundation.Array(objc.Object)) void {
+        return self.object.msgSend(void, "registerForDraggedTypes:", .{new_types});
+    }
+
+    /// `-[NSWindow unregisterDraggedTypes]`
+    pub fn unregisterDraggedTypes(self: Self) void {
+        return self.object.msgSend(void, "unregisterDraggedTypes", .{});
+    }
+
+    /// `-[NSWindow displayLinkWithTarget:selector:]`
+    pub fn displayLinkWithTargetSelector(
+        self: Self,
+        target: objc.Object,
+        selector: objc.Sel,
+    ) objc.Object {
+        return self.object.msgSend(
+            objc.Object,
+            "displayLinkWithTarget:selector:",
+            .{ target, selector },
+        );
+    }
+
+    /// `-[NSWindow disablesDirectTouchSystemGestures]`
+    pub fn disablesDirectTouchSystemGestures(self: Self) bool {
+        return self.object.msgSend(bool, "disablesDirectTouchSystemGestures", .{});
+    }
+
+    /// `-[NSWindow setDisablesDirectTouchSystemGestures:]`
+    pub fn setDisablesDirectTouchSystemGestures(
+        self: Self,
+        disables_direct_touch_system_gestures: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setDisablesDirectTouchSystemGestures:",
+            .{disables_direct_touch_system_gestures},
+        );
+    }
+
+    /// `-[NSWindow cacheImageInRect:]`
+    pub fn cacheImageInRect(self: Self, rect: cg.Rect) void {
+        return self.object.msgSend(void, "cacheImageInRect:", .{rect});
+    }
+
+    /// `-[NSWindow restoreCachedImage]`
+    pub fn restoreCachedImage(self: Self) void {
+        return self.object.msgSend(void, "restoreCachedImage", .{});
+    }
+
+    /// `-[NSWindow discardCachedImage]`
+    pub fn discardCachedImage(self: Self) void {
+        return self.object.msgSend(void, "discardCachedImage", .{});
+    }
+
+    /// `+[NSWindow menuChanged:]`
+    pub fn menuChanged(menu_: Menu) void {
+        return class().msgSend(void, "menuChanged:", .{menu_});
+    }
+
+    /// `-[NSWindow gState]`
+    pub fn gState(self: Self) objc.Integer {
+        return self.object.msgSend(objc.Integer, "gState", .{});
+    }
+
+    /// `-[NSWindow convertBaseToScreen:]`
+    pub fn convertBaseToScreen(self: Self, point: cg.Point) cg.Point {
+        return self.object.msgSend(cg.Point, "convertBaseToScreen:", .{point});
+    }
+
+    /// `-[NSWindow convertScreenToBase:]`
+    pub fn convertScreenToBase(self: Self, point: cg.Point) cg.Point {
+        return self.object.msgSend(cg.Point, "convertScreenToBase:", .{point});
+    }
+
+    /// `-[NSWindow userSpaceScaleFactor]`
+    pub fn userSpaceScaleFactor(self: Self) cg.Float {
+        return self.object.msgSend(cg.Float, "userSpaceScaleFactor", .{});
+    }
+
+    /// `-[NSWindow useOptimizedDrawing:]`
+    pub fn useOptimizedDrawing(self: Self, flag: bool) void {
+        return self.object.msgSend(void, "useOptimizedDrawing:", .{flag});
+    }
+
+    /// `-[NSWindow canStoreColor]`
+    pub fn canStoreColor(self: Self) bool {
+        return self.object.msgSend(bool, "canStoreColor", .{});
+    }
+
+    /// `-[NSWindow disableFlushWindow]`
+    pub fn disableFlushWindow(self: Self) void {
+        return self.object.msgSend(void, "disableFlushWindow", .{});
+    }
+
+    /// `-[NSWindow enableFlushWindow]`
+    pub fn enableFlushWindow(self: Self) void {
+        return self.object.msgSend(void, "enableFlushWindow", .{});
+    }
+
+    /// `-[NSWindow flushWindow]`
+    pub fn flushWindow(self: Self) void {
+        return self.object.msgSend(void, "flushWindow", .{});
+    }
+
+    /// `-[NSWindow flushWindowIfNeeded]`
+    pub fn flushWindowIfNeeded(self: Self) void {
+        return self.object.msgSend(void, "flushWindowIfNeeded", .{});
+    }
+
+    /// `-[NSWindow initWithWindowRef:]`
+    pub fn initWithWindowRef(self: Self, window_ref: ?*anyopaque) ?Window {
+        return self.object.msgSend(?Window, "initWithWindowRef:", .{window_ref});
+    }
+
+    /// `-[NSWindow disableScreenUpdatesUntilFlush]`
+    pub fn disableScreenUpdatesUntilFlush(self: Self) void {
+        return self.object.msgSend(void, "disableScreenUpdatesUntilFlush", .{});
+    }
+
+    /// `-[NSWindow isFlushWindowDisabled]`
+    pub fn isFlushWindowDisabled(self: Self) bool {
+        return self.object.msgSend(bool, "isFlushWindowDisabled", .{});
+    }
+
+    /// `-[NSWindow isAutodisplay]`
+    pub fn isAutodisplay(self: Self) bool {
+        return self.object.msgSend(bool, "isAutodisplay", .{});
+    }
+
+    /// `-[NSWindow setAutodisplay:]`
+    pub fn setAutodisplay(self: Self, autodisplay: bool) void {
+        return self.object.msgSend(void, "setAutodisplay:", .{autodisplay});
+    }
+
+    /// `-[NSWindow graphicsContext]`
+    pub fn graphicsContext(self: Self) ?GraphicsContext {
+        return self.object.msgSend(?GraphicsContext, "graphicsContext", .{});
+    }
+
+    /// `-[NSWindow isOneShot]`
+    pub fn isOneShot(self: Self) bool {
+        return self.object.msgSend(bool, "isOneShot", .{});
+    }
+
+    /// `-[NSWindow setOneShot:]`
+    pub fn setOneShot(self: Self, one_shot: bool) void {
+        return self.object.msgSend(void, "setOneShot:", .{one_shot});
+    }
+
+    /// `-[NSWindow preferredBackingLocation]`
+    pub fn preferredBackingLocation(self: Self) WindowBackingLocation {
+        return self.object.msgSend(WindowBackingLocation, "preferredBackingLocation", .{});
+    }
+
+    /// `-[NSWindow setPreferredBackingLocation:]`
+    pub fn setPreferredBackingLocation(
+        self: Self,
+        preferred_backing_location: WindowBackingLocation,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setPreferredBackingLocation:",
+            .{preferred_backing_location},
+        );
+    }
+
+    /// `-[NSWindow backingLocation]`
+    pub fn backingLocation(self: Self) WindowBackingLocation {
+        return self.object.msgSend(WindowBackingLocation, "backingLocation", .{});
+    }
+
+    /// `-[NSWindow showsResizeIndicator]`
+    pub fn showsResizeIndicator(self: Self) bool {
+        return self.object.msgSend(bool, "showsResizeIndicator", .{});
+    }
+
+    /// `-[NSWindow setShowsResizeIndicator:]`
+    pub fn setShowsResizeIndicator(self: Self, shows_resize_indicator: bool) void {
+        return self.object.msgSend(void, "setShowsResizeIndicator:", .{shows_resize_indicator});
+    }
+
+    /// `-[NSWindow windowRef]`
+    pub fn windowRef(self: Self) ?*anyopaque {
+        return self.object.msgSend(?*anyopaque, "windowRef", .{});
+    }
+
+    /// `-[NSWindow updateConstraintsIfNeeded]`
+    pub fn updateConstraintsIfNeeded(self: Self) void {
+        return self.object.msgSend(void, "updateConstraintsIfNeeded", .{});
+    }
+
+    /// `-[NSWindow layoutIfNeeded]`
+    pub fn layoutIfNeeded(self: Self) void {
+        return self.object.msgSend(void, "layoutIfNeeded", .{});
+    }
+
+    /// `-[NSWindow anchorAttributeForOrientation:]`
+    pub fn anchorAttributeForOrientation(
+        self: Self,
+        orientation: LayoutConstraintOrientation,
+    ) LayoutAttribute {
+        return self.object.msgSend(
+            LayoutAttribute,
+            "anchorAttributeForOrientation:",
+            .{orientation},
+        );
+    }
+
+    /// `-[NSWindow setAnchorAttribute:forOrientation:]`
+    pub fn setAnchorAttributeForOrientation(
+        self: Self,
+        attr: LayoutAttribute,
+        orientation: LayoutConstraintOrientation,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAnchorAttribute:forOrientation:",
+            .{ attr, orientation },
+        );
+    }
+
+    /// `-[NSWindow visualizeConstraints:]`
+    pub fn visualizeConstraints(self: Self, constraints: ?foundation.Array(objc.Object)) void {
+        return self.object.msgSend(void, "visualizeConstraints:", .{constraints});
+    }
+
+    /// `-[NSWindow drawers]`
+    pub fn drawers(self: Self) ?foundation.Array(objc.Object) {
+        return self.object.msgSend(?foundation.Array(objc.Object), "drawers", .{});
+    }
+
+    /// `-[NSWindow setIsMiniaturized:]`
+    pub fn setIsMiniaturized(self: Self, flag: bool) void {
+        return self.object.msgSend(void, "setIsMiniaturized:", .{flag});
+    }
+
+    /// `-[NSWindow setIsVisible:]`
+    pub fn setIsVisible(self: Self, flag: bool) void {
+        return self.object.msgSend(void, "setIsVisible:", .{flag});
+    }
+
+    /// `-[NSWindow setIsZoomed:]`
+    pub fn setIsZoomed(self: Self, flag: bool) void {
+        return self.object.msgSend(void, "setIsZoomed:", .{flag});
+    }
+
+    /// `-[NSWindow handleCloseScriptCommand:]`
+    pub fn handleCloseScriptCommand(self: Self, command: objc.Object) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "handleCloseScriptCommand:", .{command});
+    }
+
+    /// `-[NSWindow handlePrintScriptCommand:]`
+    pub fn handlePrintScriptCommand(self: Self, command: objc.Object) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "handlePrintScriptCommand:", .{command});
+    }
+
+    /// `-[NSWindow handleSaveScriptCommand:]`
+    pub fn handleSaveScriptCommand(self: Self, command: objc.Object) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "handleSaveScriptCommand:", .{command});
+    }
+
+    /// `-[NSWindow hasCloseBox]`
+    pub fn hasCloseBox(self: Self) bool {
+        return self.object.msgSend(bool, "hasCloseBox", .{});
+    }
+
+    /// `-[NSWindow hasTitleBar]`
+    pub fn hasTitleBar(self: Self) bool {
+        return self.object.msgSend(bool, "hasTitleBar", .{});
+    }
+
+    /// `-[NSWindow isMiniaturizable]`
+    pub fn isMiniaturizable(self: Self) bool {
+        return self.object.msgSend(bool, "isMiniaturizable", .{});
+    }
+
+    /// `-[NSWindow isModalPanel]`
+    pub fn isModalPanel(self: Self) bool {
+        return self.object.msgSend(bool, "isModalPanel", .{});
+    }
+
+    /// `-[NSWindow isResizable]`
+    pub fn isResizable(self: Self) bool {
+        return self.object.msgSend(bool, "isResizable", .{});
+    }
+
+    /// `-[NSWindow isZoomable]`
+    pub fn isZoomable(self: Self) bool {
+        return self.object.msgSend(bool, "isZoomable", .{});
+    }
+
+    /// `-[NSWindow orderedIndex]`
+    pub fn orderedIndex(self: Self) objc.Integer {
+        return self.object.msgSend(objc.Integer, "orderedIndex", .{});
+    }
+
+    /// `-[NSWindow setOrderedIndex:]`
+    pub fn setOrderedIndex(self: Self, ordered_index: objc.Integer) void {
+        return self.object.msgSend(void, "setOrderedIndex:", .{ordered_index});
+    }
+
+    /// `-[NSWindow disableSnapshotRestoration]`
+    pub fn disableSnapshotRestoration(self: Self) void {
+        return self.object.msgSend(void, "disableSnapshotRestoration", .{});
+    }
+
+    /// `-[NSWindow enableSnapshotRestoration]`
+    pub fn enableSnapshotRestoration(self: Self) void {
+        return self.object.msgSend(void, "enableSnapshotRestoration", .{});
+    }
+
+    /// `-[NSWindow isRestorable]`
+    pub fn isRestorable(self: Self) bool {
+        return self.object.msgSend(bool, "isRestorable", .{});
+    }
+
+    /// `-[NSWindow setRestorable:]`
+    pub fn setRestorable(self: Self, restorable: bool) void {
+        return self.object.msgSend(void, "setRestorable:", .{restorable});
+    }
+
+    /// `-[NSWindow restorationClass]`
+    pub fn restorationClass(self: Self) ?objc.Class {
+        return self.object.msgSend(?objc.Class, "restorationClass", .{});
+    }
+
+    /// `-[NSWindow setRestorationClass:]`
+    pub fn setRestorationClass(self: Self, restoration_class: ?objc.Class) void {
+        return self.object.msgSend(void, "setRestorationClass:", .{restoration_class});
+    }
+
+    /// `-[NSWindow animator]`
+    pub fn animator(self: Self) Panel {
+        return self.object.msgSend(Panel, "animator", .{});
+    }
+
+    /// `-[NSWindow animationForKey:]`
+    pub fn animationForKey(self: Self, key: foundation.String) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "animationForKey:", .{key});
+    }
+
+    /// `+[NSWindow defaultAnimationForKey:]`
+    pub fn defaultAnimationForKey(key: foundation.String) ?objc.Object {
+        return class().msgSend(?objc.Object, "defaultAnimationForKey:", .{key});
+    }
+
+    /// `-[NSWindow animations]`
+    pub fn animations(self: Self) foundation.Dictionary(objc.Object, objc.Object) {
+        return self.object.msgSend(
+            foundation.Dictionary(objc.Object, objc.Object),
+            "animations",
+            .{},
+        );
+    }
+
+    /// `-[NSWindow setAnimations:]`
+    pub fn setAnimations(
+        self: Self,
+        animations_: foundation.Dictionary(objc.Object, objc.Object),
+    ) void {
+        return self.object.msgSend(void, "setAnimations:", .{animations_});
+    }
+
+    /// `-[NSWindow identifier]`
+    pub fn identifier(self: Self) ?foundation.String {
+        return self.object.msgSend(?foundation.String, "identifier", .{});
+    }
+
+    /// `-[NSWindow setIdentifier:]`
+    pub fn setIdentifier(self: Self, identifier_: ?foundation.String) void {
+        return self.object.msgSend(void, "setIdentifier:", .{identifier_});
+    }
+
+    /// `-[NSWindow appearance]`
+    pub fn appearance(self: Self) ?Appearance {
+        return self.object.msgSend(?Appearance, "appearance", .{});
+    }
+
+    /// `-[NSWindow setAppearance:]`
+    pub fn setAppearance(self: Self, appearance_: ?Appearance) void {
+        return self.object.msgSend(void, "setAppearance:", .{appearance_});
+    }
+
+    /// `-[NSWindow effectiveAppearance]`
+    pub fn effectiveAppearance(self: Self) Appearance {
+        return self.object.msgSend(Appearance, "effectiveAppearance", .{});
+    }
+
+    /// `-[NSResponder init]`
+    pub fn init(self: Self) Panel {
+        return self.object.msgSend(Panel, "init", .{});
+    }
+
+    /// `-[NSResponder initWithCoder:]`
+    pub fn initWithCoder(self: Self, coder: objc.Object) ?Panel {
+        return self.object.msgSend(?Panel, "initWithCoder:", .{coder});
+    }
+
+    /// `-[NSResponder performKeyEquivalent:]`
+    pub fn performKeyEquivalent(self: Self, event: Event) bool {
+        return self.object.msgSend(bool, "performKeyEquivalent:", .{event});
+    }
+
+    /// `-[NSResponder mouseDown:]`
+    pub fn mouseDown(self: Self, event: Event) void {
+        return self.object.msgSend(void, "mouseDown:", .{event});
+    }
+
+    /// `-[NSResponder rightMouseDown:]`
+    pub fn rightMouseDown(self: Self, event: Event) void {
+        return self.object.msgSend(void, "rightMouseDown:", .{event});
+    }
+
+    /// `-[NSResponder otherMouseDown:]`
+    pub fn otherMouseDown(self: Self, event: Event) void {
+        return self.object.msgSend(void, "otherMouseDown:", .{event});
+    }
+
+    /// `-[NSResponder mouseUp:]`
+    pub fn mouseUp(self: Self, event: Event) void {
+        return self.object.msgSend(void, "mouseUp:", .{event});
+    }
+
+    /// `-[NSResponder rightMouseUp:]`
+    pub fn rightMouseUp(self: Self, event: Event) void {
+        return self.object.msgSend(void, "rightMouseUp:", .{event});
+    }
+
+    /// `-[NSResponder otherMouseUp:]`
+    pub fn otherMouseUp(self: Self, event: Event) void {
+        return self.object.msgSend(void, "otherMouseUp:", .{event});
+    }
+
+    /// `-[NSResponder mouseMoved:]`
+    pub fn mouseMoved(self: Self, event: Event) void {
+        return self.object.msgSend(void, "mouseMoved:", .{event});
+    }
+
+    /// `-[NSResponder mouseDragged:]`
+    pub fn mouseDragged(self: Self, event: Event) void {
+        return self.object.msgSend(void, "mouseDragged:", .{event});
+    }
+
+    /// `-[NSResponder mouseCancelled:]`
+    pub fn mouseCancelled(self: Self, event: Event) void {
+        return self.object.msgSend(void, "mouseCancelled:", .{event});
+    }
+
+    /// `-[NSResponder scrollWheel:]`
+    pub fn scrollWheel(self: Self, event: Event) void {
+        return self.object.msgSend(void, "scrollWheel:", .{event});
+    }
+
+    /// `-[NSResponder rightMouseDragged:]`
+    pub fn rightMouseDragged(self: Self, event: Event) void {
+        return self.object.msgSend(void, "rightMouseDragged:", .{event});
+    }
+
+    /// `-[NSResponder otherMouseDragged:]`
+    pub fn otherMouseDragged(self: Self, event: Event) void {
+        return self.object.msgSend(void, "otherMouseDragged:", .{event});
+    }
+
+    /// `-[NSResponder mouseEntered:]`
+    pub fn mouseEntered(self: Self, event: Event) void {
+        return self.object.msgSend(void, "mouseEntered:", .{event});
+    }
+
+    /// `-[NSResponder mouseExited:]`
+    pub fn mouseExited(self: Self, event: Event) void {
+        return self.object.msgSend(void, "mouseExited:", .{event});
+    }
+
+    /// `-[NSResponder keyDown:]`
+    pub fn keyDown(self: Self, event: Event) void {
+        return self.object.msgSend(void, "keyDown:", .{event});
+    }
+
+    /// `-[NSResponder keyUp:]`
+    pub fn keyUp(self: Self, event: Event) void {
+        return self.object.msgSend(void, "keyUp:", .{event});
+    }
+
+    /// `-[NSResponder flagsChanged:]`
+    pub fn flagsChanged(self: Self, event: Event) void {
+        return self.object.msgSend(void, "flagsChanged:", .{event});
+    }
+
+    /// `-[NSResponder tabletPoint:]`
+    pub fn tabletPoint(self: Self, event: Event) void {
+        return self.object.msgSend(void, "tabletPoint:", .{event});
+    }
+
+    /// `-[NSResponder tabletProximity:]`
+    pub fn tabletProximity(self: Self, event: Event) void {
+        return self.object.msgSend(void, "tabletProximity:", .{event});
+    }
+
+    /// `-[NSResponder cursorUpdate:]`
+    pub fn cursorUpdate(self: Self, event: Event) void {
+        return self.object.msgSend(void, "cursorUpdate:", .{event});
+    }
+
+    /// `-[NSResponder magnifyWithEvent:]`
+    pub fn magnifyWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "magnifyWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder rotateWithEvent:]`
+    pub fn rotateWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "rotateWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder swipeWithEvent:]`
+    pub fn swipeWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "swipeWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder beginGestureWithEvent:]`
+    pub fn beginGestureWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "beginGestureWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder endGestureWithEvent:]`
+    pub fn endGestureWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "endGestureWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder smartMagnifyWithEvent:]`
+    pub fn smartMagnifyWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "smartMagnifyWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder changeModeWithEvent:]`
+    pub fn changeModeWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "changeModeWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder touchesBeganWithEvent:]`
+    pub fn touchesBeganWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "touchesBeganWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder touchesMovedWithEvent:]`
+    pub fn touchesMovedWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "touchesMovedWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder touchesEndedWithEvent:]`
+    pub fn touchesEndedWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "touchesEndedWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder touchesCancelledWithEvent:]`
+    pub fn touchesCancelledWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "touchesCancelledWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder quickLookWithEvent:]`
+    pub fn quickLookWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "quickLookWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder pressureChangeWithEvent:]`
+    pub fn pressureChangeWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "pressureChangeWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder contextMenuKeyDown:]`
+    pub fn contextMenuKeyDown(self: Self, event: Event) void {
+        return self.object.msgSend(void, "contextMenuKeyDown:", .{event});
+    }
+
+    /// `-[NSResponder noResponderFor:]`
+    pub fn noResponderFor(self: Self, event_selector: objc.Sel) void {
+        return self.object.msgSend(void, "noResponderFor:", .{event_selector});
+    }
+
+    /// `-[NSResponder becomeFirstResponder]`
+    pub fn becomeFirstResponder(self: Self) bool {
+        return self.object.msgSend(bool, "becomeFirstResponder", .{});
+    }
+
+    /// `-[NSResponder resignFirstResponder]`
+    pub fn resignFirstResponder(self: Self) bool {
+        return self.object.msgSend(bool, "resignFirstResponder", .{});
+    }
+
+    /// `-[NSResponder interpretKeyEvents:]`
+    pub fn interpretKeyEvents(self: Self, event_array: foundation.Array(Event)) void {
+        return self.object.msgSend(void, "interpretKeyEvents:", .{event_array});
+    }
+
+    /// `-[NSResponder flushBufferedKeyEvents]`
+    pub fn flushBufferedKeyEvents(self: Self) void {
+        return self.object.msgSend(void, "flushBufferedKeyEvents", .{});
+    }
+
+    /// `-[NSResponder showContextHelp:]`
+    pub fn showContextHelp(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "showContextHelp:", .{sender});
+    }
+
+    /// `-[NSResponder helpRequested:]`
+    pub fn helpRequested(self: Self, event_ptr: Event) void {
+        return self.object.msgSend(void, "helpRequested:", .{event_ptr});
+    }
+
+    /// `-[NSResponder shouldBeTreatedAsInkEvent:]`
+    pub fn shouldBeTreatedAsInkEvent(self: Self, event: Event) bool {
+        return self.object.msgSend(bool, "shouldBeTreatedAsInkEvent:", .{event});
+    }
+
+    /// `-[NSResponder wantsScrollEventsForSwipeTrackingOnAxis:]`
+    pub fn wantsScrollEventsForSwipeTrackingOnAxis(self: Self, axis: EventGestureAxis) bool {
+        return self.object.msgSend(bool, "wantsScrollEventsForSwipeTrackingOnAxis:", .{axis});
+    }
+
+    /// `-[NSResponder wantsForwardedScrollEventsForAxis:]`
+    pub fn wantsForwardedScrollEventsForAxis(self: Self, axis: EventGestureAxis) bool {
+        return self.object.msgSend(bool, "wantsForwardedScrollEventsForAxis:", .{axis});
+    }
+
+    /// `-[NSResponder supplementalTargetForAction:sender:]`
+    pub fn supplementalTargetForActionSender(
+        self: Self,
+        action: objc.Sel,
+        sender: ?objc.Object,
+    ) ?objc.Object {
+        return self.object.msgSend(
+            ?objc.Object,
+            "supplementalTargetForAction:sender:",
+            .{ action, sender },
+        );
+    }
+
+    /// `-[NSResponder nextResponder]`
+    pub fn nextResponder(self: Self) ?Responder {
+        return self.object.msgSend(?Responder, "nextResponder", .{});
+    }
+
+    /// `-[NSResponder setNextResponder:]`
+    pub fn setNextResponder(self: Self, next_responder: ?Responder) void {
+        return self.object.msgSend(void, "setNextResponder:", .{next_responder});
+    }
+
+    /// `-[NSResponder acceptsFirstResponder]`
+    pub fn acceptsFirstResponder(self: Self) bool {
+        return self.object.msgSend(bool, "acceptsFirstResponder", .{});
+    }
+
+    /// `-[NSResponder menu]`
+    pub fn menu(self: Self) ?Menu {
+        return self.object.msgSend(?Menu, "menu", .{});
+    }
+
+    /// `-[NSResponder setMenu:]`
+    pub fn setMenu(self: Self, menu_: ?Menu) void {
+        return self.object.msgSend(void, "setMenu:", .{menu_});
+    }
+
+    /// `-[NSResponder undoManager]`
+    pub fn undoManager(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "undoManager", .{});
+    }
+
+    /// `-[NSResponder validateProposedFirstResponder:forEvent:]`
+    pub fn validateProposedFirstResponderForEvent(
+        self: Self,
+        responder: Responder,
+        event: ?Event,
+    ) bool {
+        return self.object.msgSend(
+            bool,
+            "validateProposedFirstResponder:forEvent:",
+            .{ responder, event },
+        );
+    }
+
+    /// `-[NSResponder presentError:modalForWindow:delegate:didPresentSelector:contextInfo:]`
+    pub fn presentErrorModalForWindowDelegateDidPresentSelectorContextInfo(
+        self: Self,
+        @"error": foundation.ErrorObject,
+        window: Window,
+        delegate_: ?objc.Object,
+        did_present_selector: ?objc.Sel,
+        context_info: ?*anyopaque,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "presentError:modalForWindow:delegate:didPresentSelector:contextInfo:",
+            .{ @"error", window, delegate_, did_present_selector, context_info },
+        );
+    }
+
+    /// `-[NSResponder presentError:]`
+    pub fn presentError(self: Self, @"error": foundation.ErrorObject) bool {
+        return self.object.msgSend(bool, "presentError:", .{@"error"});
+    }
+
+    /// `-[NSResponder willPresentError:]`
+    pub fn willPresentError(self: Self, @"error": foundation.ErrorObject) foundation.ErrorObject {
+        return self.object.msgSend(foundation.ErrorObject, "willPresentError:", .{@"error"});
+    }
+
+    /// `-[NSResponder performTextFinderAction:]`
+    pub fn performTextFinderAction(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "performTextFinderAction:", .{sender});
+    }
+
+    /// `-[NSResponder newWindowForTab:]`
+    pub fn newWindowForTab(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "newWindowForTab:", .{sender});
+    }
+
+    /// `-[NSResponder showWritingTools:]`
+    pub fn showWritingTools(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "showWritingTools:", .{sender});
+    }
+
+    /// `-[NSResponder performMnemonic:]`
+    pub fn performMnemonic(self: Self, string: foundation.String) bool {
+        return self.object.msgSend(bool, "performMnemonic:", .{string});
+    }
+
+    /// `-[NSResponder updateUserActivityState:]`
+    pub fn updateUserActivityState(self: Self, user_activity: objc.Object) void {
+        return self.object.msgSend(void, "updateUserActivityState:", .{user_activity});
+    }
+
+    /// `-[NSResponder userActivity]`
+    pub fn userActivity(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "userActivity", .{});
+    }
+
+    /// `-[NSResponder setUserActivity:]`
+    pub fn setUserActivity(self: Self, user_activity: ?objc.Object) void {
+        return self.object.msgSend(void, "setUserActivity:", .{user_activity});
+    }
+
+    /// `-[NSResponder makeTouchBar]`
+    pub fn makeTouchBar(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "makeTouchBar", .{});
+    }
+
+    /// `-[NSResponder touchBar]`
+    pub fn touchBar(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "touchBar", .{});
+    }
+
+    /// `-[NSResponder setTouchBar:]`
+    pub fn setTouchBar(self: Self, touch_bar: ?objc.Object) void {
+        return self.object.msgSend(void, "setTouchBar:", .{touch_bar});
+    }
+
+    /// `-[NSResponder interfaceStyle]`
+    pub fn interfaceStyle(self: Self) objc.UInteger {
+        return self.object.msgSend(objc.UInteger, "interfaceStyle", .{});
+    }
+
+    /// `-[NSResponder setInterfaceStyle:]`
+    pub fn setInterfaceStyle(self: Self, interface_style: objc.UInteger) void {
+        return self.object.msgSend(void, "setInterfaceStyle:", .{interface_style});
+    }
+
+    /// `-[NSResponder encodeRestorableStateWithCoder:]`
+    pub fn encodeRestorableStateWithCoder(self: Self, coder: objc.Object) void {
+        return self.object.msgSend(void, "encodeRestorableStateWithCoder:", .{coder});
+    }
+
+    /// `-[NSResponder encodeRestorableStateWithCoder:backgroundQueue:]`
+    pub fn encodeRestorableStateWithCoderBackgroundQueue(
+        self: Self,
+        coder: objc.Object,
+        queue: objc.Object,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "encodeRestorableStateWithCoder:backgroundQueue:",
+            .{ coder, queue },
+        );
+    }
+
+    /// `-[NSResponder restoreStateWithCoder:]`
+    pub fn restoreStateWithCoder(self: Self, coder: objc.Object) void {
+        return self.object.msgSend(void, "restoreStateWithCoder:", .{coder});
+    }
+
+    /// `-[NSResponder invalidateRestorableState]`
+    pub fn invalidateRestorableState(self: Self) void {
+        return self.object.msgSend(void, "invalidateRestorableState", .{});
+    }
+
+    /// `+[NSResponder allowedClassesForRestorableStateKeyPath:]`
+    pub fn allowedClassesForRestorableStateKeyPath(
+        key_path: foundation.String,
+    ) foundation.Array(objc.Object) {
+        return class().msgSend(
+            foundation.Array(objc.Object),
+            "allowedClassesForRestorableStateKeyPath:",
+            .{key_path},
+        );
+    }
+
+    /// `+[NSResponder restorableStateKeyPaths]`
+    pub fn restorableStateKeyPaths() foundation.Array(foundation.String) {
+        return class().msgSend(foundation.Array(foundation.String), "restorableStateKeyPaths", .{});
+    }
+
+    /// Each method's signature, for `objc.Subclass` to check overrides against.
+    pub const signatures = struct {
+        pub const @"-isFloatingPanel" = fn () bool;
+        pub const @"-setFloatingPanel:" = fn (bool) void;
+        pub const @"-becomesKeyOnlyIfNeeded" = fn () bool;
+        pub const @"-setBecomesKeyOnlyIfNeeded:" = fn (bool) void;
+        pub const @"-worksWhenModal" = fn () bool;
+        pub const @"-setWorksWhenModal:" = fn (bool) void;
+    };
+};
+
+/// `NSSavePanel`, a subclass of `NSPanel`.
+pub const SavePanel = extern struct {
+    object: objc.Object,
+
+    const Self = @This();
+    pub const Super = Panel;
+    pub const class_name = "NSSavePanel";
+
+    pub fn class() objc.Class {
+        return lookUp(class_name);
+    }
+
+    /// Whether the running macOS has this class. Without it, `class`
+    /// panics, and so does everything that makes an instance.
+    pub fn classExists() bool {
+        return objc.getClass(class_name) != null;
+    }
+
+    /// An uninitialised instance, for an `init...` method. Yours.
+    pub fn alloc() Self {
+        return class().msgSend(Self, "alloc", .{});
+    }
+
+    /// `[[NSSavePanel alloc] init]`. Yours.
+    pub fn new() Self {
+        return class().msgSend(Self, "new", .{});
+    }
+
+    /// An object that came from elsewhere, taken to be a
+    /// `NSSavePanel`.
+    pub fn from(object: objc.Object) Self {
+        return .{ .object = object };
+    }
+
+    /// This object as a superclass's wrapper, or `objc.Object`.
+    pub fn into(self: Self, comptime T: type) T {
+        if (!comptime inherits(Self, T)) {
+            @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        }
+        return objc.abi.wrap(T, self.object);
+    }
+
+    pub fn retain(self: Self) Self {
+        return .{ .object = self.object.retain() };
+    }
+
+    pub fn release(self: Self) void {
+        self.object.release();
+    }
+
+    pub fn autorelease(self: Self) Self {
+        return .{ .object = self.object.autorelease() };
+    }
+
+    /// `+[NSSavePanel savePanel]`
+    pub fn savePanel() SavePanel {
+        return class().msgSend(SavePanel, "savePanel", .{});
+    }
+
+    /// `-[NSSavePanel validateVisibleColumns]`
+    pub fn validateVisibleColumns(self: Self) void {
+        return self.object.msgSend(void, "validateVisibleColumns", .{});
+    }
+
+    /// `-[NSSavePanel ok:]`
+    pub fn ok(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "ok:", .{sender});
+    }
+
+    /// `-[NSSavePanel cancel:]`
+    pub fn cancel(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "cancel:", .{sender});
+    }
+
+    /// `-[NSSavePanel beginSheetModalForWindow:completionHandler:]`
+    pub fn beginSheetModalForWindowCompletionHandler(
+        self: Self,
+        window: Window,
+        handler: objc.BlockRef(fn (ModalResponse) void),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "beginSheetModalForWindow:completionHandler:",
+            .{ window, handler },
+        );
+    }
+
+    /// `-[NSSavePanel beginWithCompletionHandler:]`
+    pub fn beginWithCompletionHandler(
+        self: Self,
+        handler: objc.BlockRef(fn (ModalResponse) void),
+    ) void {
+        return self.object.msgSend(void, "beginWithCompletionHandler:", .{handler});
+    }
+
+    /// `-[NSSavePanel runModal]`
+    pub fn runModal(self: Self) ModalResponse {
+        return self.object.msgSend(ModalResponse, "runModal", .{});
+    }
+
+    /// `-[NSSavePanel URL]`
+    pub fn url(self: Self) ?foundation.Url {
+        return self.object.msgSend(?foundation.Url, "URL", .{});
+    }
+
+    /// `-[NSSavePanel identifier]`
+    pub fn identifier(self: Self) ?foundation.String {
+        return self.object.msgSend(?foundation.String, "identifier", .{});
+    }
+
+    /// `-[NSSavePanel setIdentifier:]`
+    pub fn setIdentifier(self: Self, identifier_: ?foundation.String) void {
+        return self.object.msgSend(void, "setIdentifier:", .{identifier_});
+    }
+
+    /// `-[NSSavePanel directoryURL]`
+    pub fn directoryURL(self: Self) ?foundation.Url {
+        return self.object.msgSend(?foundation.Url, "directoryURL", .{});
+    }
+
+    /// `-[NSSavePanel setDirectoryURL:]`
+    pub fn setDirectoryURL(self: Self, directory_url: ?foundation.Url) void {
+        return self.object.msgSend(void, "setDirectoryURL:", .{directory_url});
+    }
+
+    /// `-[NSSavePanel allowedContentTypes]`
+    pub fn allowedContentTypes(self: Self) foundation.Array(uniform_types.Type) {
+        return self.object.msgSend(
+            foundation.Array(uniform_types.Type),
+            "allowedContentTypes",
+            .{},
+        );
+    }
+
+    /// `-[NSSavePanel setAllowedContentTypes:]`
+    pub fn setAllowedContentTypes(
+        self: Self,
+        allowed_content_types: foundation.Array(uniform_types.Type),
+    ) void {
+        return self.object.msgSend(void, "setAllowedContentTypes:", .{allowed_content_types});
+    }
+
+    /// `-[NSSavePanel allowsOtherFileTypes]`
+    pub fn allowsOtherFileTypes(self: Self) bool {
+        return self.object.msgSend(bool, "allowsOtherFileTypes", .{});
+    }
+
+    /// `-[NSSavePanel setAllowsOtherFileTypes:]`
+    pub fn setAllowsOtherFileTypes(self: Self, allows_other_file_types: bool) void {
+        return self.object.msgSend(void, "setAllowsOtherFileTypes:", .{allows_other_file_types});
+    }
+
+    /// `-[NSSavePanel currentContentType]`
+    pub fn currentContentType(self: Self) ?uniform_types.Type {
+        return self.object.msgSend(?uniform_types.Type, "currentContentType", .{});
+    }
+
+    /// `-[NSSavePanel setCurrentContentType:]`
+    pub fn setCurrentContentType(self: Self, current_content_type: ?uniform_types.Type) void {
+        return self.object.msgSend(void, "setCurrentContentType:", .{current_content_type});
+    }
+
+    /// `-[NSSavePanel accessoryView]`
+    pub fn accessoryView(self: Self) ?View {
+        return self.object.msgSend(?View, "accessoryView", .{});
+    }
+
+    /// `-[NSSavePanel setAccessoryView:]`
+    pub fn setAccessoryView(self: Self, accessory_view: ?View) void {
+        return self.object.msgSend(void, "setAccessoryView:", .{accessory_view});
+    }
+
+    /// `-[NSSavePanel delegate]`
+    pub fn delegate(self: Self) ?OpenSavePanelDelegate {
+        return self.object.msgSend(?OpenSavePanelDelegate, "delegate", .{});
+    }
+
+    /// `-[NSSavePanel setDelegate:]`
+    pub fn setDelegate(self: Self, delegate_: ?OpenSavePanelDelegate) void {
+        return self.object.msgSend(void, "setDelegate:", .{delegate_});
+    }
+
+    /// `-[NSSavePanel isExpanded]`
+    pub fn isExpanded(self: Self) bool {
+        return self.object.msgSend(bool, "isExpanded", .{});
+    }
+
+    /// `-[NSSavePanel canCreateDirectories]`
+    pub fn canCreateDirectories(self: Self) bool {
+        return self.object.msgSend(bool, "canCreateDirectories", .{});
+    }
+
+    /// `-[NSSavePanel setCanCreateDirectories:]`
+    pub fn setCanCreateDirectories(self: Self, can_create_directories: bool) void {
+        return self.object.msgSend(void, "setCanCreateDirectories:", .{can_create_directories});
+    }
+
+    /// `-[NSSavePanel canSelectHiddenExtension]`
+    pub fn canSelectHiddenExtension(self: Self) bool {
+        return self.object.msgSend(bool, "canSelectHiddenExtension", .{});
+    }
+
+    /// `-[NSSavePanel setCanSelectHiddenExtension:]`
+    pub fn setCanSelectHiddenExtension(self: Self, can_select_hidden_extension: bool) void {
+        return self.object.msgSend(
+            void,
+            "setCanSelectHiddenExtension:",
+            .{can_select_hidden_extension},
+        );
+    }
+
+    /// `-[NSSavePanel isExtensionHidden]`
+    pub fn isExtensionHidden(self: Self) bool {
+        return self.object.msgSend(bool, "isExtensionHidden", .{});
+    }
+
+    /// `-[NSSavePanel setExtensionHidden:]`
+    pub fn setExtensionHidden(self: Self, extension_hidden: bool) void {
+        return self.object.msgSend(void, "setExtensionHidden:", .{extension_hidden});
+    }
+
+    /// `-[NSSavePanel treatsFilePackagesAsDirectories]`
+    pub fn treatsFilePackagesAsDirectories(self: Self) bool {
+        return self.object.msgSend(bool, "treatsFilePackagesAsDirectories", .{});
+    }
+
+    /// `-[NSSavePanel setTreatsFilePackagesAsDirectories:]`
+    pub fn setTreatsFilePackagesAsDirectories(
+        self: Self,
+        treats_file_packages_as_directories: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setTreatsFilePackagesAsDirectories:",
+            .{treats_file_packages_as_directories},
+        );
+    }
+
+    /// `-[NSSavePanel prompt]`
+    pub fn prompt(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "prompt", .{});
+    }
+
+    /// `-[NSSavePanel setPrompt:]`
+    pub fn setPrompt(self: Self, prompt_: ?foundation.String) void {
+        return self.object.msgSend(void, "setPrompt:", .{prompt_});
+    }
+
+    /// `-[NSSavePanel title]`
+    pub fn title(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "title", .{});
+    }
+
+    /// `-[NSSavePanel setTitle:]`
+    pub fn setTitle(self: Self, title_: ?foundation.String) void {
+        return self.object.msgSend(void, "setTitle:", .{title_});
+    }
+
+    /// `-[NSSavePanel nameFieldLabel]`
+    pub fn nameFieldLabel(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "nameFieldLabel", .{});
+    }
+
+    /// `-[NSSavePanel setNameFieldLabel:]`
+    pub fn setNameFieldLabel(self: Self, name_field_label: ?foundation.String) void {
+        return self.object.msgSend(void, "setNameFieldLabel:", .{name_field_label});
+    }
+
+    /// `-[NSSavePanel nameFieldStringValue]`
+    pub fn nameFieldStringValue(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "nameFieldStringValue", .{});
+    }
+
+    /// `-[NSSavePanel setNameFieldStringValue:]`
+    pub fn setNameFieldStringValue(self: Self, name_field_string_value: foundation.String) void {
+        return self.object.msgSend(void, "setNameFieldStringValue:", .{name_field_string_value});
+    }
+
+    /// `-[NSSavePanel message]`
+    pub fn message(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "message", .{});
+    }
+
+    /// `-[NSSavePanel setMessage:]`
+    pub fn setMessage(self: Self, message_: ?foundation.String) void {
+        return self.object.msgSend(void, "setMessage:", .{message_});
+    }
+
+    /// `-[NSSavePanel showsHiddenFiles]`
+    pub fn showsHiddenFiles(self: Self) bool {
+        return self.object.msgSend(bool, "showsHiddenFiles", .{});
+    }
+
+    /// `-[NSSavePanel setShowsHiddenFiles:]`
+    pub fn setShowsHiddenFiles(self: Self, shows_hidden_files: bool) void {
+        return self.object.msgSend(void, "setShowsHiddenFiles:", .{shows_hidden_files});
+    }
+
+    /// `-[NSSavePanel showsTagField]`
+    pub fn showsTagField(self: Self) bool {
+        return self.object.msgSend(bool, "showsTagField", .{});
+    }
+
+    /// `-[NSSavePanel setShowsTagField:]`
+    pub fn setShowsTagField(self: Self, shows_tag_field: bool) void {
+        return self.object.msgSend(void, "setShowsTagField:", .{shows_tag_field});
+    }
+
+    /// `-[NSSavePanel tagNames]`
+    pub fn tagNames(self: Self) ?foundation.Array(foundation.String) {
+        return self.object.msgSend(?foundation.Array(foundation.String), "tagNames", .{});
+    }
+
+    /// `-[NSSavePanel setTagNames:]`
+    pub fn setTagNames(self: Self, tag_names: ?foundation.Array(foundation.String)) void {
+        return self.object.msgSend(void, "setTagNames:", .{tag_names});
+    }
+
+    /// `-[NSSavePanel showsContentTypes]`
+    pub fn showsContentTypes(self: Self) bool {
+        return self.object.msgSend(bool, "showsContentTypes", .{});
+    }
+
+    /// `-[NSSavePanel setShowsContentTypes:]`
+    pub fn setShowsContentTypes(self: Self, shows_content_types: bool) void {
+        return self.object.msgSend(void, "setShowsContentTypes:", .{shows_content_types});
+    }
+
+    /// `-[NSSavePanel filename]`
+    pub fn filename(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "filename", .{});
+    }
+
+    /// `-[NSSavePanel directory]`
+    pub fn directory(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "directory", .{});
+    }
+
+    /// `-[NSSavePanel setDirectory:]`
+    pub fn setDirectory(self: Self, path: ?foundation.String) void {
+        return self.object.msgSend(void, "setDirectory:", .{path});
+    }
+
+    /// `-[NSSavePanel requiredFileType]`
+    pub fn requiredFileType(self: Self) ?foundation.String {
+        return self.object.msgSend(?foundation.String, "requiredFileType", .{});
+    }
+
+    /// `-[NSSavePanel setRequiredFileType:]`
+    pub fn setRequiredFileType(self: Self, @"type": ?foundation.String) void {
+        return self.object.msgSend(void, "setRequiredFileType:", .{@"type"});
+    }
+
+    /// -[NSSavePanel beginSheetForDirectory:file:modalForWindow:modalDelegate:didEndSelector:
+    /// contextInfo:]
+    pub fn beginSheetForDirectoryFileModalForWindowModalDelegateDidEndSelectorContextInfo(
+        self: Self,
+        path: ?foundation.String,
+        name: ?foundation.String,
+        doc_window: ?Window,
+        delegate_: ?objc.Object,
+        did_end_selector: ?objc.Sel,
+        context_info: ?*anyopaque,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "beginSheetForDirectory:file:modalForWindow:modalDelegate:didEndSelector:contextInfo:",
+            .{ path, name, doc_window, delegate_, did_end_selector, context_info },
+        );
+    }
+
+    /// `-[NSSavePanel runModalForDirectory:file:]`
+    pub fn runModalForDirectoryFile(
+        self: Self,
+        path: ?foundation.String,
+        name: ?foundation.String,
+    ) objc.Integer {
+        return self.object.msgSend(objc.Integer, "runModalForDirectory:file:", .{ path, name });
+    }
+
+    /// `-[NSSavePanel selectText:]`
+    pub fn selectText(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "selectText:", .{sender});
+    }
+
+    /// `-[NSSavePanel allowedFileTypes]`
+    pub fn allowedFileTypes(self: Self) ?foundation.Array(foundation.String) {
+        return self.object.msgSend(?foundation.Array(foundation.String), "allowedFileTypes", .{});
+    }
+
+    /// `-[NSSavePanel setAllowedFileTypes:]`
+    pub fn setAllowedFileTypes(
+        self: Self,
+        allowed_file_types: ?foundation.Array(foundation.String),
+    ) void {
+        return self.object.msgSend(void, "setAllowedFileTypes:", .{allowed_file_types});
+    }
+
+    /// `-[NSPanel isFloatingPanel]`
+    pub fn isFloatingPanel(self: Self) bool {
+        return self.object.msgSend(bool, "isFloatingPanel", .{});
+    }
+
+    /// `-[NSPanel setFloatingPanel:]`
+    pub fn setFloatingPanel(self: Self, floating_panel: bool) void {
+        return self.object.msgSend(void, "setFloatingPanel:", .{floating_panel});
+    }
+
+    /// `-[NSPanel becomesKeyOnlyIfNeeded]`
+    pub fn becomesKeyOnlyIfNeeded(self: Self) bool {
+        return self.object.msgSend(bool, "becomesKeyOnlyIfNeeded", .{});
+    }
+
+    /// `-[NSPanel setBecomesKeyOnlyIfNeeded:]`
+    pub fn setBecomesKeyOnlyIfNeeded(self: Self, becomes_key_only_if_needed: bool) void {
+        return self.object.msgSend(
+            void,
+            "setBecomesKeyOnlyIfNeeded:",
+            .{becomes_key_only_if_needed},
+        );
+    }
+
+    /// `-[NSPanel worksWhenModal]`
+    pub fn worksWhenModal(self: Self) bool {
+        return self.object.msgSend(bool, "worksWhenModal", .{});
+    }
+
+    /// `-[NSPanel setWorksWhenModal:]`
+    pub fn setWorksWhenModal(self: Self, works_when_modal: bool) void {
+        return self.object.msgSend(void, "setWorksWhenModal:", .{works_when_modal});
+    }
+
+    /// `+[NSWindow frameRectForContentRect:styleMask:]`
+    pub fn frameRectForContentRectStyleMask(c_rect: cg.Rect, style: WindowStyleMask) cg.Rect {
+        return class().msgSend(cg.Rect, "frameRectForContentRect:styleMask:", .{ c_rect, style });
+    }
+
+    /// `+[NSWindow contentRectForFrameRect:styleMask:]`
+    pub fn contentRectForFrameRectStyleMask(f_rect: cg.Rect, style: WindowStyleMask) cg.Rect {
+        return class().msgSend(cg.Rect, "contentRectForFrameRect:styleMask:", .{ f_rect, style });
+    }
+
+    /// `+[NSWindow minFrameWidthWithTitle:styleMask:]`
+    pub fn minFrameWidthWithTitleStyleMask(
+        title_: foundation.String,
+        style: WindowStyleMask,
+    ) cg.Float {
+        return class().msgSend(cg.Float, "minFrameWidthWithTitle:styleMask:", .{ title_, style });
+    }
+
+    /// `-[NSWindow frameRectForContentRect:]`
+    pub fn frameRectForContentRect(self: Self, content_rect: cg.Rect) cg.Rect {
+        return self.object.msgSend(cg.Rect, "frameRectForContentRect:", .{content_rect});
+    }
+
+    /// `-[NSWindow contentRectForFrameRect:]`
+    pub fn contentRectForFrameRect(self: Self, frame_rect: cg.Rect) cg.Rect {
+        return self.object.msgSend(cg.Rect, "contentRectForFrameRect:", .{frame_rect});
+    }
+
+    /// `-[NSWindow initWithContentRect:styleMask:backing:defer:]`
+    pub fn initWithContentRectStyleMaskBackingDefer(
+        self: Self,
+        content_rect: cg.Rect,
+        style: WindowStyleMask,
+        backing_store_type: BackingStoreType,
+        flag: bool,
+    ) SavePanel {
+        return self.object.msgSend(
+            SavePanel,
+            "initWithContentRect:styleMask:backing:defer:",
+            .{ content_rect, style, backing_store_type, flag },
+        );
+    }
+
+    /// `-[NSWindow initWithContentRect:styleMask:backing:defer:screen:]`
+    pub fn initWithContentRectStyleMaskBackingDeferScreen(
+        self: Self,
+        content_rect: cg.Rect,
+        style: WindowStyleMask,
+        backing_store_type: BackingStoreType,
+        flag: bool,
+        screen_: ?Screen,
+    ) SavePanel {
+        return self.object.msgSend(
+            SavePanel,
+            "initWithContentRect:styleMask:backing:defer:screen:",
+            .{ content_rect, style, backing_store_type, flag, screen_ },
+        );
+    }
+
+    /// `-[NSWindow addTitlebarAccessoryViewController:]`
+    pub fn addTitlebarAccessoryViewController(self: Self, child_view_controller: objc.Object) void {
+        return self.object.msgSend(
+            void,
+            "addTitlebarAccessoryViewController:",
+            .{child_view_controller},
+        );
+    }
+
+    /// `-[NSWindow insertTitlebarAccessoryViewController:atIndex:]`
+    pub fn insertTitlebarAccessoryViewControllerAtIndex(
+        self: Self,
+        child_view_controller: objc.Object,
+        index: objc.Integer,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "insertTitlebarAccessoryViewController:atIndex:",
+            .{ child_view_controller, index },
+        );
+    }
+
+    /// `-[NSWindow removeTitlebarAccessoryViewControllerAtIndex:]`
+    pub fn removeTitlebarAccessoryViewControllerAtIndex(self: Self, index: objc.Integer) void {
+        return self.object.msgSend(
+            void,
+            "removeTitlebarAccessoryViewControllerAtIndex:",
+            .{index},
+        );
+    }
+
+    /// `-[NSWindow setTitleWithRepresentedFilename:]`
+    pub fn setTitleWithRepresentedFilename(self: Self, filename_: foundation.String) void {
+        return self.object.msgSend(void, "setTitleWithRepresentedFilename:", .{filename_});
+    }
+
+    /// `-[NSWindow fieldEditor:forObject:]`
+    pub fn fieldEditorForObject(self: Self, create_flag: bool, object_: ?objc.Object) ?objc.Object {
+        return self.object.msgSend(
+            ?objc.Object,
+            "fieldEditor:forObject:",
+            .{ create_flag, object_ },
+        );
+    }
+
+    /// `-[NSWindow endEditingFor:]`
+    pub fn endEditingFor(self: Self, object_: ?objc.Object) void {
+        return self.object.msgSend(void, "endEditingFor:", .{object_});
+    }
+
+    /// `-[NSWindow constrainFrameRect:toScreen:]`
+    pub fn constrainFrameRectToScreen(self: Self, frame_rect: cg.Rect, screen_: ?Screen) cg.Rect {
+        return self.object.msgSend(
+            cg.Rect,
+            "constrainFrameRect:toScreen:",
+            .{ frame_rect, screen_ },
+        );
+    }
+
+    /// `-[NSWindow setFrame:display:]`
+    pub fn setFrameDisplay(self: Self, frame_rect: cg.Rect, flag: bool) void {
+        return self.object.msgSend(void, "setFrame:display:", .{ frame_rect, flag });
+    }
+
+    /// `-[NSWindow setContentSize:]`
+    pub fn setContentSize(self: Self, size: cg.Size) void {
+        return self.object.msgSend(void, "setContentSize:", .{size});
+    }
+
+    /// `-[NSWindow setFrameOrigin:]`
+    pub fn setFrameOrigin(self: Self, point: cg.Point) void {
+        return self.object.msgSend(void, "setFrameOrigin:", .{point});
+    }
+
+    /// `-[NSWindow setFrameTopLeftPoint:]`
+    pub fn setFrameTopLeftPoint(self: Self, point: cg.Point) void {
+        return self.object.msgSend(void, "setFrameTopLeftPoint:", .{point});
+    }
+
+    /// `-[NSWindow cascadeTopLeftFromPoint:]`
+    pub fn cascadeTopLeftFromPoint(self: Self, top_left_point: cg.Point) cg.Point {
+        return self.object.msgSend(cg.Point, "cascadeTopLeftFromPoint:", .{top_left_point});
+    }
+
+    /// `-[NSWindow animationResizeTime:]`
+    pub fn animationResizeTime(self: Self, new_frame: cg.Rect) f64 {
+        return self.object.msgSend(f64, "animationResizeTime:", .{new_frame});
+    }
+
+    /// `-[NSWindow setFrame:display:animate:]`
+    pub fn setFrameDisplayAnimate(
+        self: Self,
+        frame_rect: cg.Rect,
+        display_flag: bool,
+        animate_flag: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setFrame:display:animate:",
+            .{ frame_rect, display_flag, animate_flag },
+        );
+    }
+
+    /// `-[NSWindow displayIfNeeded]`
+    pub fn displayIfNeeded(self: Self) void {
+        return self.object.msgSend(void, "displayIfNeeded", .{});
+    }
+
+    /// `-[NSWindow display]`
+    pub fn display(self: Self) void {
+        return self.object.msgSend(void, "display", .{});
+    }
+
+    /// `-[NSWindow update]`
+    pub fn update(self: Self) void {
+        return self.object.msgSend(void, "update", .{});
+    }
+
+    /// `-[NSWindow makeFirstResponder:]`
+    pub fn makeFirstResponder(self: Self, responder: ?Responder) bool {
+        return self.object.msgSend(bool, "makeFirstResponder:", .{responder});
+    }
+
+    /// `-[NSWindow close]`
+    pub fn close(self: Self) void {
+        return self.object.msgSend(void, "close", .{});
+    }
+
+    /// `-[NSWindow miniaturize:]`
+    pub fn miniaturize(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "miniaturize:", .{sender});
+    }
+
+    /// `-[NSWindow deminiaturize:]`
+    pub fn deminiaturize(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "deminiaturize:", .{sender});
+    }
+
+    /// `-[NSWindow zoom:]`
+    pub fn zoom(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "zoom:", .{sender});
+    }
+
+    /// `-[NSWindow tryToPerform:with:]`
+    pub fn tryToPerformWith(self: Self, action: objc.Sel, object_: ?objc.Object) bool {
+        return self.object.msgSend(bool, "tryToPerform:with:", .{ action, object_ });
+    }
+
+    /// `-[NSWindow validRequestorForSendType:returnType:]`
+    pub fn validRequestorForSendTypeReturnType(
+        self: Self,
+        send_type: ?foundation.String,
+        return_type: ?foundation.String,
+    ) ?objc.Object {
+        return self.object.msgSend(
+            ?objc.Object,
+            "validRequestorForSendType:returnType:",
+            .{ send_type, return_type },
+        );
+    }
+
+    /// `-[NSWindow setContentBorderThickness:forEdge:]`
+    pub fn setContentBorderThicknessForEdge(self: Self, thickness: cg.Float, edge: RectEdge) void {
+        return self.object.msgSend(
+            void,
+            "setContentBorderThickness:forEdge:",
+            .{ thickness, edge },
+        );
+    }
+
+    /// `-[NSWindow contentBorderThicknessForEdge:]`
+    pub fn contentBorderThicknessForEdge(self: Self, edge: RectEdge) cg.Float {
+        return self.object.msgSend(cg.Float, "contentBorderThicknessForEdge:", .{edge});
+    }
+
+    /// `-[NSWindow setAutorecalculatesContentBorderThickness:forEdge:]`
+    pub fn setAutorecalculatesContentBorderThicknessForEdge(
+        self: Self,
+        flag: bool,
+        edge: RectEdge,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAutorecalculatesContentBorderThickness:forEdge:",
+            .{ flag, edge },
+        );
+    }
+
+    /// `-[NSWindow autorecalculatesContentBorderThicknessForEdge:]`
+    pub fn autorecalculatesContentBorderThicknessForEdge(self: Self, edge: RectEdge) bool {
+        return self.object.msgSend(
+            bool,
+            "autorecalculatesContentBorderThicknessForEdge:",
+            .{edge},
+        );
+    }
+
+    /// `-[NSWindow center]`
+    pub fn center(self: Self) void {
+        return self.object.msgSend(void, "center", .{});
+    }
+
+    /// `-[NSWindow makeKeyAndOrderFront:]`
+    pub fn makeKeyAndOrderFront(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "makeKeyAndOrderFront:", .{sender});
+    }
+
+    /// `-[NSWindow orderFront:]`
+    pub fn orderFront(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "orderFront:", .{sender});
+    }
+
+    /// `-[NSWindow orderBack:]`
+    pub fn orderBack(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "orderBack:", .{sender});
+    }
+
+    /// `-[NSWindow orderOut:]`
+    pub fn orderOut(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "orderOut:", .{sender});
+    }
+
+    /// `-[NSWindow orderWindow:relativeTo:]`
+    pub fn orderWindowRelativeTo(
+        self: Self,
+        place: WindowOrderingMode,
+        other_win: objc.Integer,
+    ) void {
+        return self.object.msgSend(void, "orderWindow:relativeTo:", .{ place, other_win });
+    }
+
+    /// `-[NSWindow orderFrontRegardless]`
+    pub fn orderFrontRegardless(self: Self) void {
+        return self.object.msgSend(void, "orderFrontRegardless", .{});
+    }
+
+    /// `-[NSWindow makeKeyWindow]`
+    pub fn makeKeyWindow(self: Self) void {
+        return self.object.msgSend(void, "makeKeyWindow", .{});
+    }
+
+    /// `-[NSWindow makeMainWindow]`
+    pub fn makeMainWindow(self: Self) void {
+        return self.object.msgSend(void, "makeMainWindow", .{});
+    }
+
+    /// `-[NSWindow becomeKeyWindow]`
+    pub fn becomeKeyWindow(self: Self) void {
+        return self.object.msgSend(void, "becomeKeyWindow", .{});
+    }
+
+    /// `-[NSWindow resignKeyWindow]`
+    pub fn resignKeyWindow(self: Self) void {
+        return self.object.msgSend(void, "resignKeyWindow", .{});
+    }
+
+    /// `-[NSWindow becomeMainWindow]`
+    pub fn becomeMainWindow(self: Self) void {
+        return self.object.msgSend(void, "becomeMainWindow", .{});
+    }
+
+    /// `-[NSWindow resignMainWindow]`
+    pub fn resignMainWindow(self: Self) void {
+        return self.object.msgSend(void, "resignMainWindow", .{});
+    }
+
+    /// `-[NSWindow convertRectToScreen:]`
+    pub fn convertRectToScreen(self: Self, rect: cg.Rect) cg.Rect {
+        return self.object.msgSend(cg.Rect, "convertRectToScreen:", .{rect});
+    }
+
+    /// `-[NSWindow convertRectFromScreen:]`
+    pub fn convertRectFromScreen(self: Self, rect: cg.Rect) cg.Rect {
+        return self.object.msgSend(cg.Rect, "convertRectFromScreen:", .{rect});
+    }
+
+    /// `-[NSWindow convertPointToScreen:]`
+    pub fn convertPointToScreen(self: Self, point: cg.Point) cg.Point {
+        return self.object.msgSend(cg.Point, "convertPointToScreen:", .{point});
+    }
+
+    /// `-[NSWindow convertPointFromScreen:]`
+    pub fn convertPointFromScreen(self: Self, point: cg.Point) cg.Point {
+        return self.object.msgSend(cg.Point, "convertPointFromScreen:", .{point});
+    }
+
+    /// `-[NSWindow convertRectToBacking:]`
+    pub fn convertRectToBacking(self: Self, rect: cg.Rect) cg.Rect {
+        return self.object.msgSend(cg.Rect, "convertRectToBacking:", .{rect});
+    }
+
+    /// `-[NSWindow convertRectFromBacking:]`
+    pub fn convertRectFromBacking(self: Self, rect: cg.Rect) cg.Rect {
+        return self.object.msgSend(cg.Rect, "convertRectFromBacking:", .{rect});
+    }
+
+    /// `-[NSWindow convertPointToBacking:]`
+    pub fn convertPointToBacking(self: Self, point: cg.Point) cg.Point {
+        return self.object.msgSend(cg.Point, "convertPointToBacking:", .{point});
+    }
+
+    /// `-[NSWindow convertPointFromBacking:]`
+    pub fn convertPointFromBacking(self: Self, point: cg.Point) cg.Point {
+        return self.object.msgSend(cg.Point, "convertPointFromBacking:", .{point});
+    }
+
+    /// `-[NSWindow backingAlignedRect:options:]`
+    pub fn backingAlignedRectOptions(self: Self, rect: cg.Rect, options: AlignmentOptions) cg.Rect {
+        return self.object.msgSend(cg.Rect, "backingAlignedRect:options:", .{ rect, options });
+    }
+
+    /// `-[NSWindow performClose:]`
+    pub fn performClose(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "performClose:", .{sender});
+    }
+
+    /// `-[NSWindow performMiniaturize:]`
+    pub fn performMiniaturize(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "performMiniaturize:", .{sender});
+    }
+
+    /// `-[NSWindow performZoom:]`
+    pub fn performZoom(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "performZoom:", .{sender});
+    }
+
+    /// `-[NSWindow dataWithEPSInsideRect:]`
+    pub fn dataWithEPSInsideRect(self: Self, rect: cg.Rect) foundation.Data {
+        return self.object.msgSend(foundation.Data, "dataWithEPSInsideRect:", .{rect});
+    }
+
+    /// `-[NSWindow dataWithPDFInsideRect:]`
+    pub fn dataWithPDFInsideRect(self: Self, rect: cg.Rect) foundation.Data {
+        return self.object.msgSend(foundation.Data, "dataWithPDFInsideRect:", .{rect});
+    }
+
+    /// `-[NSWindow print:]`
+    pub fn print(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "print:", .{sender});
+    }
+
+    /// `-[NSWindow setDynamicDepthLimit:]`
+    pub fn setDynamicDepthLimit(self: Self, flag: bool) void {
+        return self.object.msgSend(void, "setDynamicDepthLimit:", .{flag});
+    }
+
+    /// `-[NSWindow invalidateShadow]`
+    pub fn invalidateShadow(self: Self) void {
+        return self.object.msgSend(void, "invalidateShadow", .{});
+    }
+
+    /// `-[NSWindow toggleFullScreen:]`
+    pub fn toggleFullScreen(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "toggleFullScreen:", .{sender});
+    }
+
+    /// `-[NSWindow setFrameFromString:]`
+    pub fn setFrameFromString(self: Self, string: foundation.String) void {
+        return self.object.msgSend(void, "setFrameFromString:", .{string});
+    }
+
+    /// `-[NSWindow saveFrameUsingName:]`
+    pub fn saveFrameUsingName(self: Self, name: foundation.String) void {
+        return self.object.msgSend(void, "saveFrameUsingName:", .{name});
+    }
+
+    /// `-[NSWindow setFrameUsingName:force:]`
+    pub fn setFrameUsingNameForce(self: Self, name: foundation.String, force: bool) bool {
+        return self.object.msgSend(bool, "setFrameUsingName:force:", .{ name, force });
+    }
+
+    /// `-[NSWindow setFrameUsingName:]`
+    pub fn setFrameUsingName(self: Self, name: foundation.String) bool {
+        return self.object.msgSend(bool, "setFrameUsingName:", .{name});
+    }
+
+    /// `-[NSWindow setFrameAutosaveName:]`
+    pub fn setFrameAutosaveName(self: Self, name: foundation.String) bool {
+        return self.object.msgSend(bool, "setFrameAutosaveName:", .{name});
+    }
+
+    /// `+[NSWindow removeFrameUsingName:]`
+    pub fn removeFrameUsingName(name: foundation.String) void {
+        return class().msgSend(void, "removeFrameUsingName:", .{name});
+    }
+
+    /// `-[NSWindow beginSheet:completionHandler:]`
+    pub fn beginSheetCompletionHandler(
+        self: Self,
+        sheet_window: Window,
+        handler: ?objc.BlockRef(fn (ModalResponse) void),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "beginSheet:completionHandler:",
+            .{ sheet_window, handler },
+        );
+    }
+
+    /// `-[NSWindow beginCriticalSheet:completionHandler:]`
+    pub fn beginCriticalSheetCompletionHandler(
+        self: Self,
+        sheet_window: Window,
+        handler: ?objc.BlockRef(fn (ModalResponse) void),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "beginCriticalSheet:completionHandler:",
+            .{ sheet_window, handler },
+        );
+    }
+
+    /// `-[NSWindow endSheet:]`
+    pub fn endSheet(self: Self, sheet_window: Window) void {
+        return self.object.msgSend(void, "endSheet:", .{sheet_window});
+    }
+
+    /// `-[NSWindow endSheet:returnCode:]`
+    pub fn endSheetReturnCode(self: Self, sheet_window: Window, return_code: ModalResponse) void {
+        return self.object.msgSend(void, "endSheet:returnCode:", .{ sheet_window, return_code });
+    }
+
+    /// `+[NSWindow standardWindowButton:forStyleMask:]`
+    pub fn standardWindowButtonForStyleMask(b: WindowButton, style_mask: WindowStyleMask) ?Button {
+        return class().msgSend(?Button, "standardWindowButton:forStyleMask:", .{ b, style_mask });
+    }
+
+    /// `-[NSWindow standardWindowButton:]`
+    pub fn standardWindowButton(self: Self, b: WindowButton) ?Button {
+        return self.object.msgSend(?Button, "standardWindowButton:", .{b});
+    }
+
+    /// `-[NSWindow addChildWindow:ordered:]`
+    pub fn addChildWindowOrdered(self: Self, child_win: Window, place: WindowOrderingMode) void {
+        return self.object.msgSend(void, "addChildWindow:ordered:", .{ child_win, place });
+    }
+
+    /// `-[NSWindow removeChildWindow:]`
+    pub fn removeChildWindow(self: Self, child_win: Window) void {
+        return self.object.msgSend(void, "removeChildWindow:", .{child_win});
+    }
+
+    /// `-[NSWindow canRepresentDisplayGamut:]`
+    pub fn canRepresentDisplayGamut(self: Self, display_gamut: DisplayGamut) bool {
+        return self.object.msgSend(bool, "canRepresentDisplayGamut:", .{display_gamut});
+    }
+
+    /// `+[NSWindow windowNumbersWithOptions:]`
+    pub fn windowNumbersWithOptions(
+        options: WindowNumberListOptions,
+    ) ?foundation.Array(foundation.Number) {
+        return class().msgSend(
+            ?foundation.Array(foundation.Number),
+            "windowNumbersWithOptions:",
+            .{options},
+        );
+    }
+
+    /// `+[NSWindow windowNumberAtPoint:belowWindowWithWindowNumber:]`
+    pub fn windowNumberAtPointBelowWindowWithWindowNumber(
+        point: cg.Point,
+        window_number: objc.Integer,
+    ) objc.Integer {
+        return class().msgSend(
+            objc.Integer,
+            "windowNumberAtPoint:belowWindowWithWindowNumber:",
+            .{ point, window_number },
+        );
+    }
+
+    /// `+[NSWindow windowWithContentViewController:]`
+    pub fn windowWithContentViewController(content_view_controller: objc.Object) SavePanel {
+        return class().msgSend(
+            SavePanel,
+            "windowWithContentViewController:",
+            .{content_view_controller},
+        );
+    }
+
+    /// `-[NSWindow performWindowDragWithEvent:]`
+    pub fn performWindowDragWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "performWindowDragWithEvent:", .{event});
+    }
+
+    /// `-[NSWindow selectNextKeyView:]`
+    pub fn selectNextKeyView(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "selectNextKeyView:", .{sender});
+    }
+
+    /// `-[NSWindow selectPreviousKeyView:]`
+    pub fn selectPreviousKeyView(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "selectPreviousKeyView:", .{sender});
+    }
+
+    /// `-[NSWindow selectKeyViewFollowingView:]`
+    pub fn selectKeyViewFollowingView(self: Self, view: View) void {
+        return self.object.msgSend(void, "selectKeyViewFollowingView:", .{view});
+    }
+
+    /// `-[NSWindow selectKeyViewPrecedingView:]`
+    pub fn selectKeyViewPrecedingView(self: Self, view: View) void {
+        return self.object.msgSend(void, "selectKeyViewPrecedingView:", .{view});
+    }
+
+    /// `-[NSWindow disableKeyEquivalentForDefaultButtonCell]`
+    pub fn disableKeyEquivalentForDefaultButtonCell(self: Self) void {
+        return self.object.msgSend(void, "disableKeyEquivalentForDefaultButtonCell", .{});
+    }
+
+    /// `-[NSWindow enableKeyEquivalentForDefaultButtonCell]`
+    pub fn enableKeyEquivalentForDefaultButtonCell(self: Self) void {
+        return self.object.msgSend(void, "enableKeyEquivalentForDefaultButtonCell", .{});
+    }
+
+    /// `-[NSWindow recalculateKeyViewLoop]`
+    pub fn recalculateKeyViewLoop(self: Self) void {
+        return self.object.msgSend(void, "recalculateKeyViewLoop", .{});
+    }
+
+    /// `-[NSWindow toggleToolbarShown:]`
+    pub fn toggleToolbarShown(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "toggleToolbarShown:", .{sender});
+    }
+
+    /// `-[NSWindow runToolbarCustomizationPalette:]`
+    pub fn runToolbarCustomizationPalette(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "runToolbarCustomizationPalette:", .{sender});
+    }
+
+    /// `-[NSWindow selectNextTab:]`
+    pub fn selectNextTab(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "selectNextTab:", .{sender});
+    }
+
+    /// `-[NSWindow selectPreviousTab:]`
+    pub fn selectPreviousTab(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "selectPreviousTab:", .{sender});
+    }
+
+    /// `-[NSWindow moveTabToNewWindow:]`
+    pub fn moveTabToNewWindow(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "moveTabToNewWindow:", .{sender});
+    }
+
+    /// `-[NSWindow mergeAllWindows:]`
+    pub fn mergeAllWindows(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "mergeAllWindows:", .{sender});
+    }
+
+    /// `-[NSWindow toggleTabBar:]`
+    pub fn toggleTabBar(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "toggleTabBar:", .{sender});
+    }
+
+    /// `-[NSWindow toggleTabOverview:]`
+    pub fn toggleTabOverview(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "toggleTabOverview:", .{sender});
+    }
+
+    /// `-[NSWindow addTabbedWindow:ordered:]`
+    pub fn addTabbedWindowOrdered(self: Self, window: Window, ordered: WindowOrderingMode) void {
+        return self.object.msgSend(void, "addTabbedWindow:ordered:", .{ window, ordered });
+    }
+
+    /// `-[NSWindow transferWindowSharingToWindow:completionHandler:]`
+    pub fn transferWindowSharingToWindowCompletionHandler(
+        self: Self,
+        window: Window,
+        completion_handler: objc.BlockRef(fn (?foundation.ErrorObject) void),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "transferWindowSharingToWindow:completionHandler:",
+            .{ window, completion_handler },
+        );
+    }
+
+    /// `-[NSWindow requestSharingOfWindow:completionHandler:]`
+    pub fn requestSharingOfWindowCompletionHandler(
+        self: Self,
+        window: Window,
+        completion_handler: objc.BlockRef(fn (?foundation.ErrorObject) void),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "requestSharingOfWindow:completionHandler:",
+            .{ window, completion_handler },
+        );
+    }
+
+    /// `-[NSWindow requestSharingOfWindowUsingPreview:title:completionHandler:]`
+    pub fn requestSharingOfWindowUsingPreviewTitleCompletionHandler(
+        self: Self,
+        image: Image,
+        title_: foundation.String,
+        completion_handler: objc.BlockRef(fn (?foundation.ErrorObject) void),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "requestSharingOfWindowUsingPreview:title:completionHandler:",
+            .{ image, title_, completion_handler },
+        );
+    }
+
+    /// `+[NSWindow defaultDepthLimit]`
+    pub fn defaultDepthLimit() WindowDepth {
+        return class().msgSend(WindowDepth, "defaultDepthLimit", .{});
+    }
+
+    /// `-[NSWindow subtitle]`
+    pub fn subtitle(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "subtitle", .{});
+    }
+
+    /// `-[NSWindow setSubtitle:]`
+    pub fn setSubtitle(self: Self, subtitle_: foundation.String) void {
+        return self.object.msgSend(void, "setSubtitle:", .{subtitle_});
+    }
+
+    /// `-[NSWindow titleVisibility]`
+    pub fn titleVisibility(self: Self) WindowTitleVisibility {
+        return self.object.msgSend(WindowTitleVisibility, "titleVisibility", .{});
+    }
+
+    /// `-[NSWindow setTitleVisibility:]`
+    pub fn setTitleVisibility(self: Self, title_visibility: WindowTitleVisibility) void {
+        return self.object.msgSend(void, "setTitleVisibility:", .{title_visibility});
+    }
+
+    /// `-[NSWindow titlebarAppearsTransparent]`
+    pub fn titlebarAppearsTransparent(self: Self) bool {
+        return self.object.msgSend(bool, "titlebarAppearsTransparent", .{});
+    }
+
+    /// `-[NSWindow setTitlebarAppearsTransparent:]`
+    pub fn setTitlebarAppearsTransparent(self: Self, titlebar_appears_transparent: bool) void {
+        return self.object.msgSend(
+            void,
+            "setTitlebarAppearsTransparent:",
+            .{titlebar_appears_transparent},
+        );
+    }
+
+    /// `-[NSWindow toolbarStyle]`
+    pub fn toolbarStyle(self: Self) WindowToolbarStyle {
+        return self.object.msgSend(WindowToolbarStyle, "toolbarStyle", .{});
+    }
+
+    /// `-[NSWindow setToolbarStyle:]`
+    pub fn setToolbarStyle(self: Self, toolbar_style: WindowToolbarStyle) void {
+        return self.object.msgSend(void, "setToolbarStyle:", .{toolbar_style});
+    }
+
+    /// `-[NSWindow contentLayoutRect]`
+    pub fn contentLayoutRect(self: Self) cg.Rect {
+        return self.object.msgSend(cg.Rect, "contentLayoutRect", .{});
+    }
+
+    /// `-[NSWindow contentLayoutGuide]`
+    pub fn contentLayoutGuide(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "contentLayoutGuide", .{});
+    }
+
+    /// `-[NSWindow titlebarAccessoryViewControllers]`
+    pub fn titlebarAccessoryViewControllers(self: Self) foundation.Array(objc.Object) {
+        return self.object.msgSend(
+            foundation.Array(objc.Object),
+            "titlebarAccessoryViewControllers",
+            .{},
+        );
+    }
+
+    /// `-[NSWindow setTitlebarAccessoryViewControllers:]`
+    pub fn setTitlebarAccessoryViewControllers(
+        self: Self,
+        titlebar_accessory_view_controllers: foundation.Array(objc.Object),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setTitlebarAccessoryViewControllers:",
+            .{titlebar_accessory_view_controllers},
+        );
+    }
+
+    /// `-[NSWindow representedURL]`
+    pub fn representedURL(self: Self) ?foundation.Url {
+        return self.object.msgSend(?foundation.Url, "representedURL", .{});
+    }
+
+    /// `-[NSWindow setRepresentedURL:]`
+    pub fn setRepresentedURL(self: Self, represented_url: ?foundation.Url) void {
+        return self.object.msgSend(void, "setRepresentedURL:", .{represented_url});
+    }
+
+    /// `-[NSWindow representedFilename]`
+    pub fn representedFilename(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "representedFilename", .{});
+    }
+
+    /// `-[NSWindow setRepresentedFilename:]`
+    pub fn setRepresentedFilename(self: Self, represented_filename: foundation.String) void {
+        return self.object.msgSend(void, "setRepresentedFilename:", .{represented_filename});
+    }
+
+    /// `-[NSWindow isExcludedFromWindowsMenu]`
+    pub fn isExcludedFromWindowsMenu(self: Self) bool {
+        return self.object.msgSend(bool, "isExcludedFromWindowsMenu", .{});
+    }
+
+    /// `-[NSWindow setExcludedFromWindowsMenu:]`
+    pub fn setExcludedFromWindowsMenu(self: Self, excluded_from_windows_menu: bool) void {
+        return self.object.msgSend(
+            void,
+            "setExcludedFromWindowsMenu:",
+            .{excluded_from_windows_menu},
+        );
+    }
+
+    /// `-[NSWindow contentView]`
+    pub fn contentView(self: Self) ?View {
+        return self.object.msgSend(?View, "contentView", .{});
+    }
+
+    /// `-[NSWindow setContentView:]`
+    pub fn setContentView(self: Self, content_view: ?View) void {
+        return self.object.msgSend(void, "setContentView:", .{content_view});
+    }
+
+    /// `-[NSWindow windowNumber]`
+    pub fn windowNumber(self: Self) objc.Integer {
+        return self.object.msgSend(objc.Integer, "windowNumber", .{});
+    }
+
+    /// `-[NSWindow styleMask]`
+    pub fn styleMask(self: Self) WindowStyleMask {
+        return self.object.msgSend(WindowStyleMask, "styleMask", .{});
+    }
+
+    /// `-[NSWindow setStyleMask:]`
+    pub fn setStyleMask(self: Self, style_mask: WindowStyleMask) void {
+        return self.object.msgSend(void, "setStyleMask:", .{style_mask});
+    }
+
+    /// `-[NSWindow cascadingReferenceFrame]`
+    pub fn cascadingReferenceFrame(self: Self) cg.Rect {
+        return self.object.msgSend(cg.Rect, "cascadingReferenceFrame", .{});
+    }
+
+    /// `-[NSWindow frame]`
+    pub fn frame(self: Self) cg.Rect {
+        return self.object.msgSend(cg.Rect, "frame", .{});
+    }
+
+    /// `-[NSWindow inLiveResize]`
+    pub fn inLiveResize(self: Self) bool {
+        return self.object.msgSend(bool, "inLiveResize", .{});
+    }
+
+    /// `-[NSWindow resizeIncrements]`
+    pub fn resizeIncrements(self: Self) cg.Size {
+        return self.object.msgSend(cg.Size, "resizeIncrements", .{});
+    }
+
+    /// `-[NSWindow setResizeIncrements:]`
+    pub fn setResizeIncrements(self: Self, resize_increments: cg.Size) void {
+        return self.object.msgSend(void, "setResizeIncrements:", .{resize_increments});
+    }
+
+    /// `-[NSWindow aspectRatio]`
+    pub fn aspectRatio(self: Self) cg.Size {
+        return self.object.msgSend(cg.Size, "aspectRatio", .{});
+    }
+
+    /// `-[NSWindow setAspectRatio:]`
+    pub fn setAspectRatio(self: Self, aspect_ratio: cg.Size) void {
+        return self.object.msgSend(void, "setAspectRatio:", .{aspect_ratio});
+    }
+
+    /// `-[NSWindow contentResizeIncrements]`
+    pub fn contentResizeIncrements(self: Self) cg.Size {
+        return self.object.msgSend(cg.Size, "contentResizeIncrements", .{});
+    }
+
+    /// `-[NSWindow setContentResizeIncrements:]`
+    pub fn setContentResizeIncrements(self: Self, content_resize_increments: cg.Size) void {
+        return self.object.msgSend(
+            void,
+            "setContentResizeIncrements:",
+            .{content_resize_increments},
+        );
+    }
+
+    /// `-[NSWindow contentAspectRatio]`
+    pub fn contentAspectRatio(self: Self) cg.Size {
+        return self.object.msgSend(cg.Size, "contentAspectRatio", .{});
+    }
+
+    /// `-[NSWindow setContentAspectRatio:]`
+    pub fn setContentAspectRatio(self: Self, content_aspect_ratio: cg.Size) void {
+        return self.object.msgSend(void, "setContentAspectRatio:", .{content_aspect_ratio});
+    }
+
+    /// `-[NSWindow viewsNeedDisplay]`
+    pub fn viewsNeedDisplay(self: Self) bool {
+        return self.object.msgSend(bool, "viewsNeedDisplay", .{});
+    }
+
+    /// `-[NSWindow setViewsNeedDisplay:]`
+    pub fn setViewsNeedDisplay(self: Self, views_need_display: bool) void {
+        return self.object.msgSend(void, "setViewsNeedDisplay:", .{views_need_display});
+    }
+
+    /// `-[NSWindow preservesContentDuringLiveResize]`
+    pub fn preservesContentDuringLiveResize(self: Self) bool {
+        return self.object.msgSend(bool, "preservesContentDuringLiveResize", .{});
+    }
+
+    /// `-[NSWindow setPreservesContentDuringLiveResize:]`
+    pub fn setPreservesContentDuringLiveResize(
+        self: Self,
+        preserves_content_during_live_resize: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setPreservesContentDuringLiveResize:",
+            .{preserves_content_during_live_resize},
+        );
+    }
+
+    /// `-[NSWindow firstResponder]`
+    pub fn firstResponder(self: Self) ?Responder {
+        return self.object.msgSend(?Responder, "firstResponder", .{});
+    }
+
+    /// `-[NSWindow resizeFlags]`
+    pub fn resizeFlags(self: Self) EventModifierFlags {
+        return self.object.msgSend(EventModifierFlags, "resizeFlags", .{});
+    }
+
+    /// `-[NSWindow isReleasedWhenClosed]`
+    pub fn isReleasedWhenClosed(self: Self) bool {
+        return self.object.msgSend(bool, "isReleasedWhenClosed", .{});
+    }
+
+    /// `-[NSWindow setReleasedWhenClosed:]`
+    pub fn setReleasedWhenClosed(self: Self, released_when_closed: bool) void {
+        return self.object.msgSend(void, "setReleasedWhenClosed:", .{released_when_closed});
+    }
+
+    /// `-[NSWindow isZoomed]`
+    pub fn isZoomed(self: Self) bool {
+        return self.object.msgSend(bool, "isZoomed", .{});
+    }
+
+    /// `-[NSWindow isMiniaturized]`
+    pub fn isMiniaturized(self: Self) bool {
+        return self.object.msgSend(bool, "isMiniaturized", .{});
+    }
+
+    /// `-[NSWindow backgroundColor]`
+    pub fn backgroundColor(self: Self) Color {
+        return self.object.msgSend(Color, "backgroundColor", .{});
+    }
+
+    /// `-[NSWindow setBackgroundColor:]`
+    pub fn setBackgroundColor(self: Self, background_color: ?Color) void {
+        return self.object.msgSend(void, "setBackgroundColor:", .{background_color});
+    }
+
+    /// `-[NSWindow isMovable]`
+    pub fn isMovable(self: Self) bool {
+        return self.object.msgSend(bool, "isMovable", .{});
+    }
+
+    /// `-[NSWindow setMovable:]`
+    pub fn setMovable(self: Self, movable: bool) void {
+        return self.object.msgSend(void, "setMovable:", .{movable});
+    }
+
+    /// `-[NSWindow isMovableByWindowBackground]`
+    pub fn isMovableByWindowBackground(self: Self) bool {
+        return self.object.msgSend(bool, "isMovableByWindowBackground", .{});
+    }
+
+    /// `-[NSWindow setMovableByWindowBackground:]`
+    pub fn setMovableByWindowBackground(self: Self, movable_by_window_background: bool) void {
+        return self.object.msgSend(
+            void,
+            "setMovableByWindowBackground:",
+            .{movable_by_window_background},
+        );
+    }
+
+    /// `-[NSWindow hidesOnDeactivate]`
+    pub fn hidesOnDeactivate(self: Self) bool {
+        return self.object.msgSend(bool, "hidesOnDeactivate", .{});
+    }
+
+    /// `-[NSWindow setHidesOnDeactivate:]`
+    pub fn setHidesOnDeactivate(self: Self, hides_on_deactivate: bool) void {
+        return self.object.msgSend(void, "setHidesOnDeactivate:", .{hides_on_deactivate});
+    }
+
+    /// `-[NSWindow canHide]`
+    pub fn canHide(self: Self) bool {
+        return self.object.msgSend(bool, "canHide", .{});
+    }
+
+    /// `-[NSWindow setCanHide:]`
+    pub fn setCanHide(self: Self, can_hide: bool) void {
+        return self.object.msgSend(void, "setCanHide:", .{can_hide});
+    }
+
+    /// `-[NSWindow miniwindowImage]`
+    pub fn miniwindowImage(self: Self) ?Image {
+        return self.object.msgSend(?Image, "miniwindowImage", .{});
+    }
+
+    /// `-[NSWindow setMiniwindowImage:]`
+    pub fn setMiniwindowImage(self: Self, miniwindow_image: ?Image) void {
+        return self.object.msgSend(void, "setMiniwindowImage:", .{miniwindow_image});
+    }
+
+    /// `-[NSWindow miniwindowTitle]`
+    pub fn miniwindowTitle(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "miniwindowTitle", .{});
+    }
+
+    /// `-[NSWindow setMiniwindowTitle:]`
+    pub fn setMiniwindowTitle(self: Self, miniwindow_title: ?foundation.String) void {
+        return self.object.msgSend(void, "setMiniwindowTitle:", .{miniwindow_title});
+    }
+
+    /// `-[NSWindow dockTile]`
+    pub fn dockTile(self: Self) objc.Object {
+        return self.object.msgSend(objc.Object, "dockTile", .{});
+    }
+
+    /// `-[NSWindow isDocumentEdited]`
+    pub fn isDocumentEdited(self: Self) bool {
+        return self.object.msgSend(bool, "isDocumentEdited", .{});
+    }
+
+    /// `-[NSWindow setDocumentEdited:]`
+    pub fn setDocumentEdited(self: Self, document_edited: bool) void {
+        return self.object.msgSend(void, "setDocumentEdited:", .{document_edited});
+    }
+
+    /// `-[NSWindow isVisible]`
+    pub fn isVisible(self: Self) bool {
+        return self.object.msgSend(bool, "isVisible", .{});
+    }
+
+    /// `-[NSWindow isKeyWindow]`
+    pub fn isKeyWindow(self: Self) bool {
+        return self.object.msgSend(bool, "isKeyWindow", .{});
+    }
+
+    /// `-[NSWindow isMainWindow]`
+    pub fn isMainWindow(self: Self) bool {
+        return self.object.msgSend(bool, "isMainWindow", .{});
+    }
+
+    /// `-[NSWindow canBecomeKeyWindow]`
+    pub fn canBecomeKeyWindow(self: Self) bool {
+        return self.object.msgSend(bool, "canBecomeKeyWindow", .{});
+    }
+
+    /// `-[NSWindow canBecomeMainWindow]`
+    pub fn canBecomeMainWindow(self: Self) bool {
+        return self.object.msgSend(bool, "canBecomeMainWindow", .{});
+    }
+
+    /// `-[NSWindow preventsApplicationTerminationWhenModal]`
+    pub fn preventsApplicationTerminationWhenModal(self: Self) bool {
+        return self.object.msgSend(bool, "preventsApplicationTerminationWhenModal", .{});
+    }
+
+    /// `-[NSWindow setPreventsApplicationTerminationWhenModal:]`
+    pub fn setPreventsApplicationTerminationWhenModal(
+        self: Self,
+        prevents_application_termination_when_modal: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setPreventsApplicationTerminationWhenModal:",
+            .{prevents_application_termination_when_modal},
+        );
+    }
+
+    /// `-[NSWindow backingScaleFactor]`
+    pub fn backingScaleFactor(self: Self) cg.Float {
+        return self.object.msgSend(cg.Float, "backingScaleFactor", .{});
+    }
+
+    /// `-[NSWindow allowsToolTipsWhenApplicationIsInactive]`
+    pub fn allowsToolTipsWhenApplicationIsInactive(self: Self) bool {
+        return self.object.msgSend(bool, "allowsToolTipsWhenApplicationIsInactive", .{});
+    }
+
+    /// `-[NSWindow setAllowsToolTipsWhenApplicationIsInactive:]`
+    pub fn setAllowsToolTipsWhenApplicationIsInactive(
+        self: Self,
+        allows_tool_tips_when_application_is_inactive: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAllowsToolTipsWhenApplicationIsInactive:",
+            .{allows_tool_tips_when_application_is_inactive},
+        );
+    }
+
+    /// `-[NSWindow backingType]`
+    pub fn backingType(self: Self) BackingStoreType {
+        return self.object.msgSend(BackingStoreType, "backingType", .{});
+    }
+
+    /// `-[NSWindow setBackingType:]`
+    pub fn setBackingType(self: Self, backing_type: BackingStoreType) void {
+        return self.object.msgSend(void, "setBackingType:", .{backing_type});
+    }
+
+    /// `-[NSWindow level]`
+    pub fn level(self: Self) objc.Integer {
+        return self.object.msgSend(objc.Integer, "level", .{});
+    }
+
+    /// `-[NSWindow setLevel:]`
+    pub fn setLevel(self: Self, level_: objc.Integer) void {
+        return self.object.msgSend(void, "setLevel:", .{level_});
+    }
+
+    /// `-[NSWindow depthLimit]`
+    pub fn depthLimit(self: Self) WindowDepth {
+        return self.object.msgSend(WindowDepth, "depthLimit", .{});
+    }
+
+    /// `-[NSWindow setDepthLimit:]`
+    pub fn setDepthLimit(self: Self, depth_limit: WindowDepth) void {
+        return self.object.msgSend(void, "setDepthLimit:", .{depth_limit});
+    }
+
+    /// `-[NSWindow hasDynamicDepthLimit]`
+    pub fn hasDynamicDepthLimit(self: Self) bool {
+        return self.object.msgSend(bool, "hasDynamicDepthLimit", .{});
+    }
+
+    /// `-[NSWindow screen]`
+    pub fn screen(self: Self) ?Screen {
+        return self.object.msgSend(?Screen, "screen", .{});
+    }
+
+    /// `-[NSWindow deepestScreen]`
+    pub fn deepestScreen(self: Self) ?Screen {
+        return self.object.msgSend(?Screen, "deepestScreen", .{});
+    }
+
+    /// `-[NSWindow hasShadow]`
+    pub fn hasShadow(self: Self) bool {
+        return self.object.msgSend(bool, "hasShadow", .{});
+    }
+
+    /// `-[NSWindow setHasShadow:]`
+    pub fn setHasShadow(self: Self, has_shadow: bool) void {
+        return self.object.msgSend(void, "setHasShadow:", .{has_shadow});
+    }
+
+    /// `-[NSWindow alphaValue]`
+    pub fn alphaValue(self: Self) cg.Float {
+        return self.object.msgSend(cg.Float, "alphaValue", .{});
+    }
+
+    /// `-[NSWindow setAlphaValue:]`
+    pub fn setAlphaValue(self: Self, alpha_value: cg.Float) void {
+        return self.object.msgSend(void, "setAlphaValue:", .{alpha_value});
+    }
+
+    /// `-[NSWindow isOpaque]`
+    pub fn isOpaque(self: Self) bool {
+        return self.object.msgSend(bool, "isOpaque", .{});
+    }
+
+    /// `-[NSWindow setOpaque:]`
+    pub fn setOpaque(self: Self, @"opaque": bool) void {
+        return self.object.msgSend(void, "setOpaque:", .{@"opaque"});
+    }
+
+    /// `-[NSWindow sharingType]`
+    pub fn sharingType(self: Self) WindowSharingType {
+        return self.object.msgSend(WindowSharingType, "sharingType", .{});
+    }
+
+    /// `-[NSWindow setSharingType:]`
+    pub fn setSharingType(self: Self, sharing_type: WindowSharingType) void {
+        return self.object.msgSend(void, "setSharingType:", .{sharing_type});
+    }
+
+    /// `-[NSWindow allowsConcurrentViewDrawing]`
+    pub fn allowsConcurrentViewDrawing(self: Self) bool {
+        return self.object.msgSend(bool, "allowsConcurrentViewDrawing", .{});
+    }
+
+    /// `-[NSWindow setAllowsConcurrentViewDrawing:]`
+    pub fn setAllowsConcurrentViewDrawing(self: Self, allows_concurrent_view_drawing: bool) void {
+        return self.object.msgSend(
+            void,
+            "setAllowsConcurrentViewDrawing:",
+            .{allows_concurrent_view_drawing},
+        );
+    }
+
+    /// `-[NSWindow displaysWhenScreenProfileChanges]`
+    pub fn displaysWhenScreenProfileChanges(self: Self) bool {
+        return self.object.msgSend(bool, "displaysWhenScreenProfileChanges", .{});
+    }
+
+    /// `-[NSWindow setDisplaysWhenScreenProfileChanges:]`
+    pub fn setDisplaysWhenScreenProfileChanges(
+        self: Self,
+        displays_when_screen_profile_changes: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setDisplaysWhenScreenProfileChanges:",
+            .{displays_when_screen_profile_changes},
+        );
+    }
+
+    /// `-[NSWindow canBecomeVisibleWithoutLogin]`
+    pub fn canBecomeVisibleWithoutLogin(self: Self) bool {
+        return self.object.msgSend(bool, "canBecomeVisibleWithoutLogin", .{});
+    }
+
+    /// `-[NSWindow setCanBecomeVisibleWithoutLogin:]`
+    pub fn setCanBecomeVisibleWithoutLogin(
+        self: Self,
+        can_become_visible_without_login: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setCanBecomeVisibleWithoutLogin:",
+            .{can_become_visible_without_login},
+        );
+    }
+
+    /// `-[NSWindow collectionBehavior]`
+    pub fn collectionBehavior(self: Self) WindowCollectionBehavior {
+        return self.object.msgSend(WindowCollectionBehavior, "collectionBehavior", .{});
+    }
+
+    /// `-[NSWindow setCollectionBehavior:]`
+    pub fn setCollectionBehavior(self: Self, collection_behavior: WindowCollectionBehavior) void {
+        return self.object.msgSend(void, "setCollectionBehavior:", .{collection_behavior});
+    }
+
+    /// `-[NSWindow animationBehavior]`
+    pub fn animationBehavior(self: Self) WindowAnimationBehavior {
+        return self.object.msgSend(WindowAnimationBehavior, "animationBehavior", .{});
+    }
+
+    /// `-[NSWindow setAnimationBehavior:]`
+    pub fn setAnimationBehavior(self: Self, animation_behavior: WindowAnimationBehavior) void {
+        return self.object.msgSend(void, "setAnimationBehavior:", .{animation_behavior});
+    }
+
+    /// `-[NSWindow isOnActiveSpace]`
+    pub fn isOnActiveSpace(self: Self) bool {
+        return self.object.msgSend(bool, "isOnActiveSpace", .{});
+    }
+
+    /// `-[NSWindow stringWithSavedFrame]`
+    pub fn stringWithSavedFrame(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "stringWithSavedFrame", .{});
+    }
+
+    /// `-[NSWindow frameAutosaveName]`
+    pub fn frameAutosaveName(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "frameAutosaveName", .{});
+    }
+
+    /// `-[NSWindow minSize]`
+    pub fn minSize(self: Self) cg.Size {
+        return self.object.msgSend(cg.Size, "minSize", .{});
+    }
+
+    /// `-[NSWindow setMinSize:]`
+    pub fn setMinSize(self: Self, min_size: cg.Size) void {
+        return self.object.msgSend(void, "setMinSize:", .{min_size});
+    }
+
+    /// `-[NSWindow maxSize]`
+    pub fn maxSize(self: Self) cg.Size {
+        return self.object.msgSend(cg.Size, "maxSize", .{});
+    }
+
+    /// `-[NSWindow setMaxSize:]`
+    pub fn setMaxSize(self: Self, max_size: cg.Size) void {
+        return self.object.msgSend(void, "setMaxSize:", .{max_size});
+    }
+
+    /// `-[NSWindow contentMinSize]`
+    pub fn contentMinSize(self: Self) cg.Size {
+        return self.object.msgSend(cg.Size, "contentMinSize", .{});
+    }
+
+    /// `-[NSWindow setContentMinSize:]`
+    pub fn setContentMinSize(self: Self, content_min_size: cg.Size) void {
+        return self.object.msgSend(void, "setContentMinSize:", .{content_min_size});
+    }
+
+    /// `-[NSWindow contentMaxSize]`
+    pub fn contentMaxSize(self: Self) cg.Size {
+        return self.object.msgSend(cg.Size, "contentMaxSize", .{});
+    }
+
+    /// `-[NSWindow setContentMaxSize:]`
+    pub fn setContentMaxSize(self: Self, content_max_size: cg.Size) void {
+        return self.object.msgSend(void, "setContentMaxSize:", .{content_max_size});
+    }
+
+    /// `-[NSWindow minFullScreenContentSize]`
+    pub fn minFullScreenContentSize(self: Self) cg.Size {
+        return self.object.msgSend(cg.Size, "minFullScreenContentSize", .{});
+    }
+
+    /// `-[NSWindow setMinFullScreenContentSize:]`
+    pub fn setMinFullScreenContentSize(self: Self, min_full_screen_content_size: cg.Size) void {
+        return self.object.msgSend(
+            void,
+            "setMinFullScreenContentSize:",
+            .{min_full_screen_content_size},
+        );
+    }
+
+    /// `-[NSWindow maxFullScreenContentSize]`
+    pub fn maxFullScreenContentSize(self: Self) cg.Size {
+        return self.object.msgSend(cg.Size, "maxFullScreenContentSize", .{});
+    }
+
+    /// `-[NSWindow setMaxFullScreenContentSize:]`
+    pub fn setMaxFullScreenContentSize(self: Self, max_full_screen_content_size: cg.Size) void {
+        return self.object.msgSend(
+            void,
+            "setMaxFullScreenContentSize:",
+            .{max_full_screen_content_size},
+        );
+    }
+
+    /// `-[NSWindow deviceDescription]`
+    pub fn deviceDescription(self: Self) foundation.Dictionary(objc.Object, objc.Object) {
+        return self.object.msgSend(
+            foundation.Dictionary(objc.Object, objc.Object),
+            "deviceDescription",
+            .{},
+        );
+    }
+
+    /// `-[NSWindow windowController]`
+    pub fn windowController(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "windowController", .{});
+    }
+
+    /// `-[NSWindow setWindowController:]`
+    pub fn setWindowController(self: Self, window_controller: ?objc.Object) void {
+        return self.object.msgSend(void, "setWindowController:", .{window_controller});
+    }
+
+    /// `-[NSWindow sheets]`
+    pub fn sheets(self: Self) foundation.Array(Window) {
+        return self.object.msgSend(foundation.Array(Window), "sheets", .{});
+    }
+
+    /// `-[NSWindow attachedSheet]`
+    pub fn attachedSheet(self: Self) ?Window {
+        return self.object.msgSend(?Window, "attachedSheet", .{});
+    }
+
+    /// `-[NSWindow isSheet]`
+    pub fn isSheet(self: Self) bool {
+        return self.object.msgSend(bool, "isSheet", .{});
+    }
+
+    /// `-[NSWindow sheetParent]`
+    pub fn sheetParent(self: Self) ?Window {
+        return self.object.msgSend(?Window, "sheetParent", .{});
+    }
+
+    /// `-[NSWindow childWindows]`
+    pub fn childWindows(self: Self) ?foundation.Array(Window) {
+        return self.object.msgSend(?foundation.Array(Window), "childWindows", .{});
+    }
+
+    /// `-[NSWindow parentWindow]`
+    pub fn parentWindow(self: Self) ?Window {
+        return self.object.msgSend(?Window, "parentWindow", .{});
+    }
+
+    /// `-[NSWindow setParentWindow:]`
+    pub fn setParentWindow(self: Self, parent_window: ?Window) void {
+        return self.object.msgSend(void, "setParentWindow:", .{parent_window});
+    }
+
+    /// `-[NSWindow appearanceSource]`
+    pub fn appearanceSource(self: Self) objc.Object {
+        return self.object.msgSend(objc.Object, "appearanceSource", .{});
+    }
+
+    /// `-[NSWindow setAppearanceSource:]`
+    pub fn setAppearanceSource(self: Self, appearance_source: ?objc.Object) void {
+        return self.object.msgSend(void, "setAppearanceSource:", .{appearance_source});
+    }
+
+    /// `-[NSWindow colorSpace]`
+    pub fn colorSpace(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "colorSpace", .{});
+    }
+
+    /// `-[NSWindow setColorSpace:]`
+    pub fn setColorSpace(self: Self, color_space: ?objc.Object) void {
+        return self.object.msgSend(void, "setColorSpace:", .{color_space});
+    }
+
+    /// `-[NSWindow occlusionState]`
+    pub fn occlusionState(self: Self) WindowOcclusionState {
+        return self.object.msgSend(WindowOcclusionState, "occlusionState", .{});
+    }
+
+    /// `-[NSWindow titlebarSeparatorStyle]`
+    pub fn titlebarSeparatorStyle(self: Self) TitlebarSeparatorStyle {
+        return self.object.msgSend(TitlebarSeparatorStyle, "titlebarSeparatorStyle", .{});
+    }
+
+    /// `-[NSWindow setTitlebarSeparatorStyle:]`
+    pub fn setTitlebarSeparatorStyle(
+        self: Self,
+        titlebar_separator_style: TitlebarSeparatorStyle,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setTitlebarSeparatorStyle:",
+            .{titlebar_separator_style},
+        );
+    }
+
+    /// `-[NSWindow contentViewController]`
+    pub fn contentViewController(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "contentViewController", .{});
+    }
+
+    /// `-[NSWindow setContentViewController:]`
+    pub fn setContentViewController(self: Self, content_view_controller: ?objc.Object) void {
+        return self.object.msgSend(void, "setContentViewController:", .{content_view_controller});
+    }
+
+    /// `-[NSWindow initialFirstResponder]`
+    pub fn initialFirstResponder(self: Self) ?View {
+        return self.object.msgSend(?View, "initialFirstResponder", .{});
+    }
+
+    /// `-[NSWindow setInitialFirstResponder:]`
+    pub fn setInitialFirstResponder(self: Self, initial_first_responder: ?View) void {
+        return self.object.msgSend(void, "setInitialFirstResponder:", .{initial_first_responder});
+    }
+
+    /// `-[NSWindow keyViewSelectionDirection]`
+    pub fn keyViewSelectionDirection(self: Self) SelectionDirection {
+        return self.object.msgSend(SelectionDirection, "keyViewSelectionDirection", .{});
+    }
+
+    /// `-[NSWindow defaultButtonCell]`
+    pub fn defaultButtonCell(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "defaultButtonCell", .{});
+    }
+
+    /// `-[NSWindow setDefaultButtonCell:]`
+    pub fn setDefaultButtonCell(self: Self, default_button_cell: ?objc.Object) void {
+        return self.object.msgSend(void, "setDefaultButtonCell:", .{default_button_cell});
+    }
+
+    /// `-[NSWindow autorecalculatesKeyViewLoop]`
+    pub fn autorecalculatesKeyViewLoop(self: Self) bool {
+        return self.object.msgSend(bool, "autorecalculatesKeyViewLoop", .{});
+    }
+
+    /// `-[NSWindow setAutorecalculatesKeyViewLoop:]`
+    pub fn setAutorecalculatesKeyViewLoop(self: Self, autorecalculates_key_view_loop: bool) void {
+        return self.object.msgSend(
+            void,
+            "setAutorecalculatesKeyViewLoop:",
+            .{autorecalculates_key_view_loop},
+        );
+    }
+
+    /// `-[NSWindow toolbar]`
+    pub fn toolbar(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "toolbar", .{});
+    }
+
+    /// `-[NSWindow setToolbar:]`
+    pub fn setToolbar(self: Self, toolbar_: ?objc.Object) void {
+        return self.object.msgSend(void, "setToolbar:", .{toolbar_});
+    }
+
+    /// `-[NSWindow showsToolbarButton]`
+    pub fn showsToolbarButton(self: Self) bool {
+        return self.object.msgSend(bool, "showsToolbarButton", .{});
+    }
+
+    /// `-[NSWindow setShowsToolbarButton:]`
+    pub fn setShowsToolbarButton(self: Self, shows_toolbar_button: bool) void {
+        return self.object.msgSend(void, "setShowsToolbarButton:", .{shows_toolbar_button});
+    }
+
+    /// `+[NSWindow allowsAutomaticWindowTabbing]`
+    pub fn allowsAutomaticWindowTabbing() bool {
+        return class().msgSend(bool, "allowsAutomaticWindowTabbing", .{});
+    }
+
+    /// `+[NSWindow setAllowsAutomaticWindowTabbing:]`
+    pub fn setAllowsAutomaticWindowTabbing(allows_automatic_window_tabbing: bool) void {
+        return class().msgSend(
+            void,
+            "setAllowsAutomaticWindowTabbing:",
+            .{allows_automatic_window_tabbing},
+        );
+    }
+
+    /// `+[NSWindow userTabbingPreference]`
+    pub fn userTabbingPreference() WindowUserTabbingPreference {
+        return class().msgSend(WindowUserTabbingPreference, "userTabbingPreference", .{});
+    }
+
+    /// `-[NSWindow tabbingMode]`
+    pub fn tabbingMode(self: Self) WindowTabbingMode {
+        return self.object.msgSend(WindowTabbingMode, "tabbingMode", .{});
+    }
+
+    /// `-[NSWindow setTabbingMode:]`
+    pub fn setTabbingMode(self: Self, tabbing_mode: WindowTabbingMode) void {
+        return self.object.msgSend(void, "setTabbingMode:", .{tabbing_mode});
+    }
+
+    /// `-[NSWindow tabbingIdentifier]`
+    pub fn tabbingIdentifier(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "tabbingIdentifier", .{});
+    }
+
+    /// `-[NSWindow setTabbingIdentifier:]`
+    pub fn setTabbingIdentifier(self: Self, tabbing_identifier: foundation.String) void {
+        return self.object.msgSend(void, "setTabbingIdentifier:", .{tabbing_identifier});
+    }
+
+    /// `-[NSWindow tabbedWindows]`
+    pub fn tabbedWindows(self: Self) ?foundation.Array(Window) {
+        return self.object.msgSend(?foundation.Array(Window), "tabbedWindows", .{});
+    }
+
+    /// `-[NSWindow tab]`
+    pub fn tab(self: Self) objc.Object {
+        return self.object.msgSend(objc.Object, "tab", .{});
+    }
+
+    /// `-[NSWindow tabGroup]`
+    pub fn tabGroup(self: Self) objc.Object {
+        return self.object.msgSend(objc.Object, "tabGroup", .{});
+    }
+
+    /// `-[NSWindow hasActiveWindowSharingSession]`
+    pub fn hasActiveWindowSharingSession(self: Self) bool {
+        return self.object.msgSend(bool, "hasActiveWindowSharingSession", .{});
+    }
+
+    /// `-[NSWindow windowTitlebarLayoutDirection]`
+    pub fn windowTitlebarLayoutDirection(self: Self) UserInterfaceLayoutDirection {
+        return self.object.msgSend(
+            UserInterfaceLayoutDirection,
+            "windowTitlebarLayoutDirection",
+            .{},
+        );
+    }
+
+    /// `-[NSWindow trackEventsMatchingMask:timeout:mode:handler:]`
+    pub fn trackEventsMatchingMaskTimeoutModeHandler(
+        self: Self,
+        mask: EventMask,
+        timeout: f64,
+        mode: foundation.String,
+        tracking_handler: objc.BlockRef(fn (?Event, ?*bool) void),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "trackEventsMatchingMask:timeout:mode:handler:",
+            .{ mask, timeout, mode, tracking_handler },
+        );
+    }
+
+    /// `-[NSWindow nextEventMatchingMask:]`
+    pub fn nextEventMatchingMask(self: Self, mask: EventMask) ?Event {
+        return self.object.msgSend(?Event, "nextEventMatchingMask:", .{mask});
+    }
+
+    /// `-[NSWindow nextEventMatchingMask:untilDate:inMode:dequeue:]`
+    pub fn nextEventMatchingMaskUntilDateInModeDequeue(
+        self: Self,
+        mask: EventMask,
+        expiration: ?objc.Object,
+        mode: foundation.String,
+        deq_flag: bool,
+    ) ?Event {
+        return self.object.msgSend(
+            ?Event,
+            "nextEventMatchingMask:untilDate:inMode:dequeue:",
+            .{ mask, expiration, mode, deq_flag },
+        );
+    }
+
+    /// `-[NSWindow discardEventsMatchingMask:beforeEvent:]`
+    pub fn discardEventsMatchingMaskBeforeEvent(
+        self: Self,
+        mask: EventMask,
+        last_event: ?Event,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "discardEventsMatchingMask:beforeEvent:",
+            .{ mask, last_event },
+        );
+    }
+
+    /// `-[NSWindow postEvent:atStart:]`
+    pub fn postEventAtStart(self: Self, event: Event, flag: bool) void {
+        return self.object.msgSend(void, "postEvent:atStart:", .{ event, flag });
+    }
+
+    /// `-[NSWindow sendEvent:]`
+    pub fn sendEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "sendEvent:", .{event});
+    }
+
+    /// `-[NSWindow currentEvent]`
+    pub fn currentEvent(self: Self) ?Event {
+        return self.object.msgSend(?Event, "currentEvent", .{});
+    }
+
+    /// `-[NSWindow acceptsMouseMovedEvents]`
+    pub fn acceptsMouseMovedEvents(self: Self) bool {
+        return self.object.msgSend(bool, "acceptsMouseMovedEvents", .{});
+    }
+
+    /// `-[NSWindow setAcceptsMouseMovedEvents:]`
+    pub fn setAcceptsMouseMovedEvents(self: Self, accepts_mouse_moved_events: bool) void {
+        return self.object.msgSend(
+            void,
+            "setAcceptsMouseMovedEvents:",
+            .{accepts_mouse_moved_events},
+        );
+    }
+
+    /// `-[NSWindow ignoresMouseEvents]`
+    pub fn ignoresMouseEvents(self: Self) bool {
+        return self.object.msgSend(bool, "ignoresMouseEvents", .{});
+    }
+
+    /// `-[NSWindow setIgnoresMouseEvents:]`
+    pub fn setIgnoresMouseEvents(self: Self, ignores_mouse_events: bool) void {
+        return self.object.msgSend(void, "setIgnoresMouseEvents:", .{ignores_mouse_events});
+    }
+
+    /// `-[NSWindow mouseLocationOutsideOfEventStream]`
+    pub fn mouseLocationOutsideOfEventStream(self: Self) cg.Point {
+        return self.object.msgSend(cg.Point, "mouseLocationOutsideOfEventStream", .{});
+    }
+
+    /// `-[NSWindow disableCursorRects]`
+    pub fn disableCursorRects(self: Self) void {
+        return self.object.msgSend(void, "disableCursorRects", .{});
+    }
+
+    /// `-[NSWindow enableCursorRects]`
+    pub fn enableCursorRects(self: Self) void {
+        return self.object.msgSend(void, "enableCursorRects", .{});
+    }
+
+    /// `-[NSWindow discardCursorRects]`
+    pub fn discardCursorRects(self: Self) void {
+        return self.object.msgSend(void, "discardCursorRects", .{});
+    }
+
+    /// `-[NSWindow invalidateCursorRectsForView:]`
+    pub fn invalidateCursorRectsForView(self: Self, view: View) void {
+        return self.object.msgSend(void, "invalidateCursorRectsForView:", .{view});
+    }
+
+    /// `-[NSWindow resetCursorRects]`
+    pub fn resetCursorRects(self: Self) void {
+        return self.object.msgSend(void, "resetCursorRects", .{});
+    }
+
+    /// `-[NSWindow areCursorRectsEnabled]`
+    pub fn areCursorRectsEnabled(self: Self) bool {
+        return self.object.msgSend(bool, "areCursorRectsEnabled", .{});
+    }
+
+    /// `-[NSWindow beginDraggingSessionWithItems:event:source:]`
+    pub fn beginDraggingSessionWithItemsEventSource(
+        self: Self,
+        items: foundation.Array(objc.Object),
+        event: Event,
+        source: objc.Object,
+    ) objc.Object {
+        return self.object.msgSend(
+            objc.Object,
+            "beginDraggingSessionWithItems:event:source:",
+            .{ items, event, source },
+        );
+    }
+
+    /// `-[NSWindow dragImage:at:offset:event:pasteboard:source:slideBack:]`
+    pub fn dragImageAtOffsetEventPasteboardSourceSlideBack(
+        self: Self,
+        image: Image,
+        base_location: cg.Point,
+        initial_offset: cg.Size,
+        event: Event,
+        pboard: Pasteboard,
+        source_obj: objc.Object,
+        slide_flag: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "dragImage:at:offset:event:pasteboard:source:slideBack:",
+            .{ image, base_location, initial_offset, event, pboard, source_obj, slide_flag },
+        );
+    }
+
+    /// `-[NSWindow registerForDraggedTypes:]`
+    pub fn registerForDraggedTypes(self: Self, new_types: foundation.Array(objc.Object)) void {
+        return self.object.msgSend(void, "registerForDraggedTypes:", .{new_types});
+    }
+
+    /// `-[NSWindow unregisterDraggedTypes]`
+    pub fn unregisterDraggedTypes(self: Self) void {
+        return self.object.msgSend(void, "unregisterDraggedTypes", .{});
+    }
+
+    /// `-[NSWindow displayLinkWithTarget:selector:]`
+    pub fn displayLinkWithTargetSelector(
+        self: Self,
+        target: objc.Object,
+        selector: objc.Sel,
+    ) objc.Object {
+        return self.object.msgSend(
+            objc.Object,
+            "displayLinkWithTarget:selector:",
+            .{ target, selector },
+        );
+    }
+
+    /// `-[NSWindow disablesDirectTouchSystemGestures]`
+    pub fn disablesDirectTouchSystemGestures(self: Self) bool {
+        return self.object.msgSend(bool, "disablesDirectTouchSystemGestures", .{});
+    }
+
+    /// `-[NSWindow setDisablesDirectTouchSystemGestures:]`
+    pub fn setDisablesDirectTouchSystemGestures(
+        self: Self,
+        disables_direct_touch_system_gestures: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setDisablesDirectTouchSystemGestures:",
+            .{disables_direct_touch_system_gestures},
+        );
+    }
+
+    /// `-[NSWindow cacheImageInRect:]`
+    pub fn cacheImageInRect(self: Self, rect: cg.Rect) void {
+        return self.object.msgSend(void, "cacheImageInRect:", .{rect});
+    }
+
+    /// `-[NSWindow restoreCachedImage]`
+    pub fn restoreCachedImage(self: Self) void {
+        return self.object.msgSend(void, "restoreCachedImage", .{});
+    }
+
+    /// `-[NSWindow discardCachedImage]`
+    pub fn discardCachedImage(self: Self) void {
+        return self.object.msgSend(void, "discardCachedImage", .{});
+    }
+
+    /// `+[NSWindow menuChanged:]`
+    pub fn menuChanged(menu_: Menu) void {
+        return class().msgSend(void, "menuChanged:", .{menu_});
+    }
+
+    /// `-[NSWindow gState]`
+    pub fn gState(self: Self) objc.Integer {
+        return self.object.msgSend(objc.Integer, "gState", .{});
+    }
+
+    /// `-[NSWindow convertBaseToScreen:]`
+    pub fn convertBaseToScreen(self: Self, point: cg.Point) cg.Point {
+        return self.object.msgSend(cg.Point, "convertBaseToScreen:", .{point});
+    }
+
+    /// `-[NSWindow convertScreenToBase:]`
+    pub fn convertScreenToBase(self: Self, point: cg.Point) cg.Point {
+        return self.object.msgSend(cg.Point, "convertScreenToBase:", .{point});
+    }
+
+    /// `-[NSWindow userSpaceScaleFactor]`
+    pub fn userSpaceScaleFactor(self: Self) cg.Float {
+        return self.object.msgSend(cg.Float, "userSpaceScaleFactor", .{});
+    }
+
+    /// `-[NSWindow useOptimizedDrawing:]`
+    pub fn useOptimizedDrawing(self: Self, flag: bool) void {
+        return self.object.msgSend(void, "useOptimizedDrawing:", .{flag});
+    }
+
+    /// `-[NSWindow canStoreColor]`
+    pub fn canStoreColor(self: Self) bool {
+        return self.object.msgSend(bool, "canStoreColor", .{});
+    }
+
+    /// `-[NSWindow disableFlushWindow]`
+    pub fn disableFlushWindow(self: Self) void {
+        return self.object.msgSend(void, "disableFlushWindow", .{});
+    }
+
+    /// `-[NSWindow enableFlushWindow]`
+    pub fn enableFlushWindow(self: Self) void {
+        return self.object.msgSend(void, "enableFlushWindow", .{});
+    }
+
+    /// `-[NSWindow flushWindow]`
+    pub fn flushWindow(self: Self) void {
+        return self.object.msgSend(void, "flushWindow", .{});
+    }
+
+    /// `-[NSWindow flushWindowIfNeeded]`
+    pub fn flushWindowIfNeeded(self: Self) void {
+        return self.object.msgSend(void, "flushWindowIfNeeded", .{});
+    }
+
+    /// `-[NSWindow initWithWindowRef:]`
+    pub fn initWithWindowRef(self: Self, window_ref: ?*anyopaque) ?Window {
+        return self.object.msgSend(?Window, "initWithWindowRef:", .{window_ref});
+    }
+
+    /// `-[NSWindow disableScreenUpdatesUntilFlush]`
+    pub fn disableScreenUpdatesUntilFlush(self: Self) void {
+        return self.object.msgSend(void, "disableScreenUpdatesUntilFlush", .{});
+    }
+
+    /// `-[NSWindow isFlushWindowDisabled]`
+    pub fn isFlushWindowDisabled(self: Self) bool {
+        return self.object.msgSend(bool, "isFlushWindowDisabled", .{});
+    }
+
+    /// `-[NSWindow isAutodisplay]`
+    pub fn isAutodisplay(self: Self) bool {
+        return self.object.msgSend(bool, "isAutodisplay", .{});
+    }
+
+    /// `-[NSWindow setAutodisplay:]`
+    pub fn setAutodisplay(self: Self, autodisplay: bool) void {
+        return self.object.msgSend(void, "setAutodisplay:", .{autodisplay});
+    }
+
+    /// `-[NSWindow graphicsContext]`
+    pub fn graphicsContext(self: Self) ?GraphicsContext {
+        return self.object.msgSend(?GraphicsContext, "graphicsContext", .{});
+    }
+
+    /// `-[NSWindow isOneShot]`
+    pub fn isOneShot(self: Self) bool {
+        return self.object.msgSend(bool, "isOneShot", .{});
+    }
+
+    /// `-[NSWindow setOneShot:]`
+    pub fn setOneShot(self: Self, one_shot: bool) void {
+        return self.object.msgSend(void, "setOneShot:", .{one_shot});
+    }
+
+    /// `-[NSWindow preferredBackingLocation]`
+    pub fn preferredBackingLocation(self: Self) WindowBackingLocation {
+        return self.object.msgSend(WindowBackingLocation, "preferredBackingLocation", .{});
+    }
+
+    /// `-[NSWindow setPreferredBackingLocation:]`
+    pub fn setPreferredBackingLocation(
+        self: Self,
+        preferred_backing_location: WindowBackingLocation,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setPreferredBackingLocation:",
+            .{preferred_backing_location},
+        );
+    }
+
+    /// `-[NSWindow backingLocation]`
+    pub fn backingLocation(self: Self) WindowBackingLocation {
+        return self.object.msgSend(WindowBackingLocation, "backingLocation", .{});
+    }
+
+    /// `-[NSWindow showsResizeIndicator]`
+    pub fn showsResizeIndicator(self: Self) bool {
+        return self.object.msgSend(bool, "showsResizeIndicator", .{});
+    }
+
+    /// `-[NSWindow setShowsResizeIndicator:]`
+    pub fn setShowsResizeIndicator(self: Self, shows_resize_indicator: bool) void {
+        return self.object.msgSend(void, "setShowsResizeIndicator:", .{shows_resize_indicator});
+    }
+
+    /// `-[NSWindow windowRef]`
+    pub fn windowRef(self: Self) ?*anyopaque {
+        return self.object.msgSend(?*anyopaque, "windowRef", .{});
+    }
+
+    /// `-[NSWindow updateConstraintsIfNeeded]`
+    pub fn updateConstraintsIfNeeded(self: Self) void {
+        return self.object.msgSend(void, "updateConstraintsIfNeeded", .{});
+    }
+
+    /// `-[NSWindow layoutIfNeeded]`
+    pub fn layoutIfNeeded(self: Self) void {
+        return self.object.msgSend(void, "layoutIfNeeded", .{});
+    }
+
+    /// `-[NSWindow anchorAttributeForOrientation:]`
+    pub fn anchorAttributeForOrientation(
+        self: Self,
+        orientation: LayoutConstraintOrientation,
+    ) LayoutAttribute {
+        return self.object.msgSend(
+            LayoutAttribute,
+            "anchorAttributeForOrientation:",
+            .{orientation},
+        );
+    }
+
+    /// `-[NSWindow setAnchorAttribute:forOrientation:]`
+    pub fn setAnchorAttributeForOrientation(
+        self: Self,
+        attr: LayoutAttribute,
+        orientation: LayoutConstraintOrientation,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAnchorAttribute:forOrientation:",
+            .{ attr, orientation },
+        );
+    }
+
+    /// `-[NSWindow visualizeConstraints:]`
+    pub fn visualizeConstraints(self: Self, constraints: ?foundation.Array(objc.Object)) void {
+        return self.object.msgSend(void, "visualizeConstraints:", .{constraints});
+    }
+
+    /// `-[NSWindow drawers]`
+    pub fn drawers(self: Self) ?foundation.Array(objc.Object) {
+        return self.object.msgSend(?foundation.Array(objc.Object), "drawers", .{});
+    }
+
+    /// `-[NSWindow setIsMiniaturized:]`
+    pub fn setIsMiniaturized(self: Self, flag: bool) void {
+        return self.object.msgSend(void, "setIsMiniaturized:", .{flag});
+    }
+
+    /// `-[NSWindow setIsVisible:]`
+    pub fn setIsVisible(self: Self, flag: bool) void {
+        return self.object.msgSend(void, "setIsVisible:", .{flag});
+    }
+
+    /// `-[NSWindow setIsZoomed:]`
+    pub fn setIsZoomed(self: Self, flag: bool) void {
+        return self.object.msgSend(void, "setIsZoomed:", .{flag});
+    }
+
+    /// `-[NSWindow handleCloseScriptCommand:]`
+    pub fn handleCloseScriptCommand(self: Self, command: objc.Object) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "handleCloseScriptCommand:", .{command});
+    }
+
+    /// `-[NSWindow handlePrintScriptCommand:]`
+    pub fn handlePrintScriptCommand(self: Self, command: objc.Object) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "handlePrintScriptCommand:", .{command});
+    }
+
+    /// `-[NSWindow handleSaveScriptCommand:]`
+    pub fn handleSaveScriptCommand(self: Self, command: objc.Object) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "handleSaveScriptCommand:", .{command});
+    }
+
+    /// `-[NSWindow hasCloseBox]`
+    pub fn hasCloseBox(self: Self) bool {
+        return self.object.msgSend(bool, "hasCloseBox", .{});
+    }
+
+    /// `-[NSWindow hasTitleBar]`
+    pub fn hasTitleBar(self: Self) bool {
+        return self.object.msgSend(bool, "hasTitleBar", .{});
+    }
+
+    /// `-[NSWindow isMiniaturizable]`
+    pub fn isMiniaturizable(self: Self) bool {
+        return self.object.msgSend(bool, "isMiniaturizable", .{});
+    }
+
+    /// `-[NSWindow isModalPanel]`
+    pub fn isModalPanel(self: Self) bool {
+        return self.object.msgSend(bool, "isModalPanel", .{});
+    }
+
+    /// `-[NSWindow isResizable]`
+    pub fn isResizable(self: Self) bool {
+        return self.object.msgSend(bool, "isResizable", .{});
+    }
+
+    /// `-[NSWindow isZoomable]`
+    pub fn isZoomable(self: Self) bool {
+        return self.object.msgSend(bool, "isZoomable", .{});
+    }
+
+    /// `-[NSWindow orderedIndex]`
+    pub fn orderedIndex(self: Self) objc.Integer {
+        return self.object.msgSend(objc.Integer, "orderedIndex", .{});
+    }
+
+    /// `-[NSWindow setOrderedIndex:]`
+    pub fn setOrderedIndex(self: Self, ordered_index: objc.Integer) void {
+        return self.object.msgSend(void, "setOrderedIndex:", .{ordered_index});
+    }
+
+    /// `-[NSWindow disableSnapshotRestoration]`
+    pub fn disableSnapshotRestoration(self: Self) void {
+        return self.object.msgSend(void, "disableSnapshotRestoration", .{});
+    }
+
+    /// `-[NSWindow enableSnapshotRestoration]`
+    pub fn enableSnapshotRestoration(self: Self) void {
+        return self.object.msgSend(void, "enableSnapshotRestoration", .{});
+    }
+
+    /// `-[NSWindow isRestorable]`
+    pub fn isRestorable(self: Self) bool {
+        return self.object.msgSend(bool, "isRestorable", .{});
+    }
+
+    /// `-[NSWindow setRestorable:]`
+    pub fn setRestorable(self: Self, restorable: bool) void {
+        return self.object.msgSend(void, "setRestorable:", .{restorable});
+    }
+
+    /// `-[NSWindow restorationClass]`
+    pub fn restorationClass(self: Self) ?objc.Class {
+        return self.object.msgSend(?objc.Class, "restorationClass", .{});
+    }
+
+    /// `-[NSWindow setRestorationClass:]`
+    pub fn setRestorationClass(self: Self, restoration_class: ?objc.Class) void {
+        return self.object.msgSend(void, "setRestorationClass:", .{restoration_class});
+    }
+
+    /// `-[NSWindow animator]`
+    pub fn animator(self: Self) SavePanel {
+        return self.object.msgSend(SavePanel, "animator", .{});
+    }
+
+    /// `-[NSWindow animationForKey:]`
+    pub fn animationForKey(self: Self, key: foundation.String) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "animationForKey:", .{key});
+    }
+
+    /// `+[NSWindow defaultAnimationForKey:]`
+    pub fn defaultAnimationForKey(key: foundation.String) ?objc.Object {
+        return class().msgSend(?objc.Object, "defaultAnimationForKey:", .{key});
+    }
+
+    /// `-[NSWindow animations]`
+    pub fn animations(self: Self) foundation.Dictionary(objc.Object, objc.Object) {
+        return self.object.msgSend(
+            foundation.Dictionary(objc.Object, objc.Object),
+            "animations",
+            .{},
+        );
+    }
+
+    /// `-[NSWindow setAnimations:]`
+    pub fn setAnimations(
+        self: Self,
+        animations_: foundation.Dictionary(objc.Object, objc.Object),
+    ) void {
+        return self.object.msgSend(void, "setAnimations:", .{animations_});
+    }
+
+    /// `-[NSWindow appearance]`
+    pub fn appearance(self: Self) ?Appearance {
+        return self.object.msgSend(?Appearance, "appearance", .{});
+    }
+
+    /// `-[NSWindow setAppearance:]`
+    pub fn setAppearance(self: Self, appearance_: ?Appearance) void {
+        return self.object.msgSend(void, "setAppearance:", .{appearance_});
+    }
+
+    /// `-[NSWindow effectiveAppearance]`
+    pub fn effectiveAppearance(self: Self) Appearance {
+        return self.object.msgSend(Appearance, "effectiveAppearance", .{});
+    }
+
+    /// `-[NSResponder init]`
+    pub fn init(self: Self) SavePanel {
+        return self.object.msgSend(SavePanel, "init", .{});
+    }
+
+    /// `-[NSResponder initWithCoder:]`
+    pub fn initWithCoder(self: Self, coder: objc.Object) ?SavePanel {
+        return self.object.msgSend(?SavePanel, "initWithCoder:", .{coder});
+    }
+
+    /// `-[NSResponder performKeyEquivalent:]`
+    pub fn performKeyEquivalent(self: Self, event: Event) bool {
+        return self.object.msgSend(bool, "performKeyEquivalent:", .{event});
+    }
+
+    /// `-[NSResponder mouseDown:]`
+    pub fn mouseDown(self: Self, event: Event) void {
+        return self.object.msgSend(void, "mouseDown:", .{event});
+    }
+
+    /// `-[NSResponder rightMouseDown:]`
+    pub fn rightMouseDown(self: Self, event: Event) void {
+        return self.object.msgSend(void, "rightMouseDown:", .{event});
+    }
+
+    /// `-[NSResponder otherMouseDown:]`
+    pub fn otherMouseDown(self: Self, event: Event) void {
+        return self.object.msgSend(void, "otherMouseDown:", .{event});
+    }
+
+    /// `-[NSResponder mouseUp:]`
+    pub fn mouseUp(self: Self, event: Event) void {
+        return self.object.msgSend(void, "mouseUp:", .{event});
+    }
+
+    /// `-[NSResponder rightMouseUp:]`
+    pub fn rightMouseUp(self: Self, event: Event) void {
+        return self.object.msgSend(void, "rightMouseUp:", .{event});
+    }
+
+    /// `-[NSResponder otherMouseUp:]`
+    pub fn otherMouseUp(self: Self, event: Event) void {
+        return self.object.msgSend(void, "otherMouseUp:", .{event});
+    }
+
+    /// `-[NSResponder mouseMoved:]`
+    pub fn mouseMoved(self: Self, event: Event) void {
+        return self.object.msgSend(void, "mouseMoved:", .{event});
+    }
+
+    /// `-[NSResponder mouseDragged:]`
+    pub fn mouseDragged(self: Self, event: Event) void {
+        return self.object.msgSend(void, "mouseDragged:", .{event});
+    }
+
+    /// `-[NSResponder mouseCancelled:]`
+    pub fn mouseCancelled(self: Self, event: Event) void {
+        return self.object.msgSend(void, "mouseCancelled:", .{event});
+    }
+
+    /// `-[NSResponder scrollWheel:]`
+    pub fn scrollWheel(self: Self, event: Event) void {
+        return self.object.msgSend(void, "scrollWheel:", .{event});
+    }
+
+    /// `-[NSResponder rightMouseDragged:]`
+    pub fn rightMouseDragged(self: Self, event: Event) void {
+        return self.object.msgSend(void, "rightMouseDragged:", .{event});
+    }
+
+    /// `-[NSResponder otherMouseDragged:]`
+    pub fn otherMouseDragged(self: Self, event: Event) void {
+        return self.object.msgSend(void, "otherMouseDragged:", .{event});
+    }
+
+    /// `-[NSResponder mouseEntered:]`
+    pub fn mouseEntered(self: Self, event: Event) void {
+        return self.object.msgSend(void, "mouseEntered:", .{event});
+    }
+
+    /// `-[NSResponder mouseExited:]`
+    pub fn mouseExited(self: Self, event: Event) void {
+        return self.object.msgSend(void, "mouseExited:", .{event});
+    }
+
+    /// `-[NSResponder keyDown:]`
+    pub fn keyDown(self: Self, event: Event) void {
+        return self.object.msgSend(void, "keyDown:", .{event});
+    }
+
+    /// `-[NSResponder keyUp:]`
+    pub fn keyUp(self: Self, event: Event) void {
+        return self.object.msgSend(void, "keyUp:", .{event});
+    }
+
+    /// `-[NSResponder flagsChanged:]`
+    pub fn flagsChanged(self: Self, event: Event) void {
+        return self.object.msgSend(void, "flagsChanged:", .{event});
+    }
+
+    /// `-[NSResponder tabletPoint:]`
+    pub fn tabletPoint(self: Self, event: Event) void {
+        return self.object.msgSend(void, "tabletPoint:", .{event});
+    }
+
+    /// `-[NSResponder tabletProximity:]`
+    pub fn tabletProximity(self: Self, event: Event) void {
+        return self.object.msgSend(void, "tabletProximity:", .{event});
+    }
+
+    /// `-[NSResponder cursorUpdate:]`
+    pub fn cursorUpdate(self: Self, event: Event) void {
+        return self.object.msgSend(void, "cursorUpdate:", .{event});
+    }
+
+    /// `-[NSResponder magnifyWithEvent:]`
+    pub fn magnifyWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "magnifyWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder rotateWithEvent:]`
+    pub fn rotateWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "rotateWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder swipeWithEvent:]`
+    pub fn swipeWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "swipeWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder beginGestureWithEvent:]`
+    pub fn beginGestureWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "beginGestureWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder endGestureWithEvent:]`
+    pub fn endGestureWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "endGestureWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder smartMagnifyWithEvent:]`
+    pub fn smartMagnifyWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "smartMagnifyWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder changeModeWithEvent:]`
+    pub fn changeModeWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "changeModeWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder touchesBeganWithEvent:]`
+    pub fn touchesBeganWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "touchesBeganWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder touchesMovedWithEvent:]`
+    pub fn touchesMovedWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "touchesMovedWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder touchesEndedWithEvent:]`
+    pub fn touchesEndedWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "touchesEndedWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder touchesCancelledWithEvent:]`
+    pub fn touchesCancelledWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "touchesCancelledWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder quickLookWithEvent:]`
+    pub fn quickLookWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "quickLookWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder pressureChangeWithEvent:]`
+    pub fn pressureChangeWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "pressureChangeWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder contextMenuKeyDown:]`
+    pub fn contextMenuKeyDown(self: Self, event: Event) void {
+        return self.object.msgSend(void, "contextMenuKeyDown:", .{event});
+    }
+
+    /// `-[NSResponder noResponderFor:]`
+    pub fn noResponderFor(self: Self, event_selector: objc.Sel) void {
+        return self.object.msgSend(void, "noResponderFor:", .{event_selector});
+    }
+
+    /// `-[NSResponder becomeFirstResponder]`
+    pub fn becomeFirstResponder(self: Self) bool {
+        return self.object.msgSend(bool, "becomeFirstResponder", .{});
+    }
+
+    /// `-[NSResponder resignFirstResponder]`
+    pub fn resignFirstResponder(self: Self) bool {
+        return self.object.msgSend(bool, "resignFirstResponder", .{});
+    }
+
+    /// `-[NSResponder interpretKeyEvents:]`
+    pub fn interpretKeyEvents(self: Self, event_array: foundation.Array(Event)) void {
+        return self.object.msgSend(void, "interpretKeyEvents:", .{event_array});
+    }
+
+    /// `-[NSResponder flushBufferedKeyEvents]`
+    pub fn flushBufferedKeyEvents(self: Self) void {
+        return self.object.msgSend(void, "flushBufferedKeyEvents", .{});
+    }
+
+    /// `-[NSResponder showContextHelp:]`
+    pub fn showContextHelp(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "showContextHelp:", .{sender});
+    }
+
+    /// `-[NSResponder helpRequested:]`
+    pub fn helpRequested(self: Self, event_ptr: Event) void {
+        return self.object.msgSend(void, "helpRequested:", .{event_ptr});
+    }
+
+    /// `-[NSResponder shouldBeTreatedAsInkEvent:]`
+    pub fn shouldBeTreatedAsInkEvent(self: Self, event: Event) bool {
+        return self.object.msgSend(bool, "shouldBeTreatedAsInkEvent:", .{event});
+    }
+
+    /// `-[NSResponder wantsScrollEventsForSwipeTrackingOnAxis:]`
+    pub fn wantsScrollEventsForSwipeTrackingOnAxis(self: Self, axis: EventGestureAxis) bool {
+        return self.object.msgSend(bool, "wantsScrollEventsForSwipeTrackingOnAxis:", .{axis});
+    }
+
+    /// `-[NSResponder wantsForwardedScrollEventsForAxis:]`
+    pub fn wantsForwardedScrollEventsForAxis(self: Self, axis: EventGestureAxis) bool {
+        return self.object.msgSend(bool, "wantsForwardedScrollEventsForAxis:", .{axis});
+    }
+
+    /// `-[NSResponder supplementalTargetForAction:sender:]`
+    pub fn supplementalTargetForActionSender(
+        self: Self,
+        action: objc.Sel,
+        sender: ?objc.Object,
+    ) ?objc.Object {
+        return self.object.msgSend(
+            ?objc.Object,
+            "supplementalTargetForAction:sender:",
+            .{ action, sender },
+        );
+    }
+
+    /// `-[NSResponder nextResponder]`
+    pub fn nextResponder(self: Self) ?Responder {
+        return self.object.msgSend(?Responder, "nextResponder", .{});
+    }
+
+    /// `-[NSResponder setNextResponder:]`
+    pub fn setNextResponder(self: Self, next_responder: ?Responder) void {
+        return self.object.msgSend(void, "setNextResponder:", .{next_responder});
+    }
+
+    /// `-[NSResponder acceptsFirstResponder]`
+    pub fn acceptsFirstResponder(self: Self) bool {
+        return self.object.msgSend(bool, "acceptsFirstResponder", .{});
+    }
+
+    /// `-[NSResponder menu]`
+    pub fn menu(self: Self) ?Menu {
+        return self.object.msgSend(?Menu, "menu", .{});
+    }
+
+    /// `-[NSResponder setMenu:]`
+    pub fn setMenu(self: Self, menu_: ?Menu) void {
+        return self.object.msgSend(void, "setMenu:", .{menu_});
+    }
+
+    /// `-[NSResponder undoManager]`
+    pub fn undoManager(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "undoManager", .{});
+    }
+
+    /// `-[NSResponder validateProposedFirstResponder:forEvent:]`
+    pub fn validateProposedFirstResponderForEvent(
+        self: Self,
+        responder: Responder,
+        event: ?Event,
+    ) bool {
+        return self.object.msgSend(
+            bool,
+            "validateProposedFirstResponder:forEvent:",
+            .{ responder, event },
+        );
+    }
+
+    /// `-[NSResponder presentError:modalForWindow:delegate:didPresentSelector:contextInfo:]`
+    pub fn presentErrorModalForWindowDelegateDidPresentSelectorContextInfo(
+        self: Self,
+        @"error": foundation.ErrorObject,
+        window: Window,
+        delegate_: ?objc.Object,
+        did_present_selector: ?objc.Sel,
+        context_info: ?*anyopaque,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "presentError:modalForWindow:delegate:didPresentSelector:contextInfo:",
+            .{ @"error", window, delegate_, did_present_selector, context_info },
+        );
+    }
+
+    /// `-[NSResponder presentError:]`
+    pub fn presentError(self: Self, @"error": foundation.ErrorObject) bool {
+        return self.object.msgSend(bool, "presentError:", .{@"error"});
+    }
+
+    /// `-[NSResponder willPresentError:]`
+    pub fn willPresentError(self: Self, @"error": foundation.ErrorObject) foundation.ErrorObject {
+        return self.object.msgSend(foundation.ErrorObject, "willPresentError:", .{@"error"});
+    }
+
+    /// `-[NSResponder performTextFinderAction:]`
+    pub fn performTextFinderAction(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "performTextFinderAction:", .{sender});
+    }
+
+    /// `-[NSResponder newWindowForTab:]`
+    pub fn newWindowForTab(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "newWindowForTab:", .{sender});
+    }
+
+    /// `-[NSResponder showWritingTools:]`
+    pub fn showWritingTools(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "showWritingTools:", .{sender});
+    }
+
+    /// `-[NSResponder performMnemonic:]`
+    pub fn performMnemonic(self: Self, string: foundation.String) bool {
+        return self.object.msgSend(bool, "performMnemonic:", .{string});
+    }
+
+    /// `-[NSResponder updateUserActivityState:]`
+    pub fn updateUserActivityState(self: Self, user_activity: objc.Object) void {
+        return self.object.msgSend(void, "updateUserActivityState:", .{user_activity});
+    }
+
+    /// `-[NSResponder userActivity]`
+    pub fn userActivity(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "userActivity", .{});
+    }
+
+    /// `-[NSResponder setUserActivity:]`
+    pub fn setUserActivity(self: Self, user_activity: ?objc.Object) void {
+        return self.object.msgSend(void, "setUserActivity:", .{user_activity});
+    }
+
+    /// `-[NSResponder makeTouchBar]`
+    pub fn makeTouchBar(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "makeTouchBar", .{});
+    }
+
+    /// `-[NSResponder touchBar]`
+    pub fn touchBar(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "touchBar", .{});
+    }
+
+    /// `-[NSResponder setTouchBar:]`
+    pub fn setTouchBar(self: Self, touch_bar: ?objc.Object) void {
+        return self.object.msgSend(void, "setTouchBar:", .{touch_bar});
+    }
+
+    /// `-[NSResponder interfaceStyle]`
+    pub fn interfaceStyle(self: Self) objc.UInteger {
+        return self.object.msgSend(objc.UInteger, "interfaceStyle", .{});
+    }
+
+    /// `-[NSResponder setInterfaceStyle:]`
+    pub fn setInterfaceStyle(self: Self, interface_style: objc.UInteger) void {
+        return self.object.msgSend(void, "setInterfaceStyle:", .{interface_style});
+    }
+
+    /// `-[NSResponder encodeRestorableStateWithCoder:]`
+    pub fn encodeRestorableStateWithCoder(self: Self, coder: objc.Object) void {
+        return self.object.msgSend(void, "encodeRestorableStateWithCoder:", .{coder});
+    }
+
+    /// `-[NSResponder encodeRestorableStateWithCoder:backgroundQueue:]`
+    pub fn encodeRestorableStateWithCoderBackgroundQueue(
+        self: Self,
+        coder: objc.Object,
+        queue: objc.Object,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "encodeRestorableStateWithCoder:backgroundQueue:",
+            .{ coder, queue },
+        );
+    }
+
+    /// `-[NSResponder restoreStateWithCoder:]`
+    pub fn restoreStateWithCoder(self: Self, coder: objc.Object) void {
+        return self.object.msgSend(void, "restoreStateWithCoder:", .{coder});
+    }
+
+    /// `-[NSResponder invalidateRestorableState]`
+    pub fn invalidateRestorableState(self: Self) void {
+        return self.object.msgSend(void, "invalidateRestorableState", .{});
+    }
+
+    /// `+[NSResponder allowedClassesForRestorableStateKeyPath:]`
+    pub fn allowedClassesForRestorableStateKeyPath(
+        key_path: foundation.String,
+    ) foundation.Array(objc.Object) {
+        return class().msgSend(
+            foundation.Array(objc.Object),
+            "allowedClassesForRestorableStateKeyPath:",
+            .{key_path},
+        );
+    }
+
+    /// `+[NSResponder restorableStateKeyPaths]`
+    pub fn restorableStateKeyPaths() foundation.Array(foundation.String) {
+        return class().msgSend(foundation.Array(foundation.String), "restorableStateKeyPaths", .{});
+    }
+
+    /// Each method's signature, for `objc.Subclass` to check overrides against.
+    pub const signatures = struct {
+        pub const @"+savePanel" = fn () SavePanel;
+        pub const @"-validateVisibleColumns" = fn () void;
+        pub const @"-ok:" = fn (?objc.Object) void;
+        pub const @"-cancel:" = fn (?objc.Object) void;
+        pub const @"-beginSheetModalForWindow:completionHandler:" = fn (
+            Window,
+            objc.BlockRef(fn (ModalResponse) void),
+        ) void;
+        pub const @"-beginWithCompletionHandler:" = fn (
+            objc.BlockRef(fn (ModalResponse) void),
+        ) void;
+        pub const @"-runModal" = fn () ModalResponse;
+        pub const @"-URL" = fn () ?foundation.Url;
+        pub const @"-identifier" = fn () ?foundation.String;
+        pub const @"-setIdentifier:" = fn (?foundation.String) void;
+        pub const @"-directoryURL" = fn () ?foundation.Url;
+        pub const @"-setDirectoryURL:" = fn (?foundation.Url) void;
+        pub const @"-allowedContentTypes" = fn () foundation.Array(uniform_types.Type);
+        pub const @"-setAllowedContentTypes:" = fn (foundation.Array(uniform_types.Type)) void;
+        pub const @"-allowsOtherFileTypes" = fn () bool;
+        pub const @"-setAllowsOtherFileTypes:" = fn (bool) void;
+        pub const @"-currentContentType" = fn () ?uniform_types.Type;
+        pub const @"-setCurrentContentType:" = fn (?uniform_types.Type) void;
+        pub const @"-accessoryView" = fn () ?View;
+        pub const @"-setAccessoryView:" = fn (?View) void;
+        pub const @"-delegate" = fn () ?OpenSavePanelDelegate;
+        pub const @"-setDelegate:" = fn (?OpenSavePanelDelegate) void;
+        pub const @"-isExpanded" = fn () bool;
+        pub const @"-canCreateDirectories" = fn () bool;
+        pub const @"-setCanCreateDirectories:" = fn (bool) void;
+        pub const @"-canSelectHiddenExtension" = fn () bool;
+        pub const @"-setCanSelectHiddenExtension:" = fn (bool) void;
+        pub const @"-isExtensionHidden" = fn () bool;
+        pub const @"-setExtensionHidden:" = fn (bool) void;
+        pub const @"-treatsFilePackagesAsDirectories" = fn () bool;
+        pub const @"-setTreatsFilePackagesAsDirectories:" = fn (bool) void;
+        pub const @"-prompt" = fn () foundation.String;
+        pub const @"-setPrompt:" = fn (?foundation.String) void;
+        pub const @"-title" = fn () foundation.String;
+        pub const @"-setTitle:" = fn (?foundation.String) void;
+        pub const @"-nameFieldLabel" = fn () foundation.String;
+        pub const @"-setNameFieldLabel:" = fn (?foundation.String) void;
+        pub const @"-nameFieldStringValue" = fn () foundation.String;
+        pub const @"-setNameFieldStringValue:" = fn (foundation.String) void;
+        pub const @"-message" = fn () foundation.String;
+        pub const @"-setMessage:" = fn (?foundation.String) void;
+        pub const @"-showsHiddenFiles" = fn () bool;
+        pub const @"-setShowsHiddenFiles:" = fn (bool) void;
+        pub const @"-showsTagField" = fn () bool;
+        pub const @"-setShowsTagField:" = fn (bool) void;
+        pub const @"-tagNames" = fn () ?foundation.Array(foundation.String);
+        pub const @"-setTagNames:" = fn (?foundation.Array(foundation.String)) void;
+        pub const @"-showsContentTypes" = fn () bool;
+        pub const @"-setShowsContentTypes:" = fn (bool) void;
+        pub const @"-filename" = fn () foundation.String;
+        pub const @"-directory" = fn () foundation.String;
+        pub const @"-setDirectory:" = fn (?foundation.String) void;
+        pub const @"-requiredFileType" = fn () ?foundation.String;
+        pub const @"-setRequiredFileType:" = fn (?foundation.String) void;
+        pub const @"-beginSheetForDirectory:file:modalForWindow:modalDelegate:didEndSelector:contextInfo:" =
+            fn (
+                ?foundation.String,
+                ?foundation.String,
+                ?Window,
+                ?objc.Object,
+                ?objc.Sel,
+                ?*anyopaque,
+            ) void;
+        pub const @"-runModalForDirectory:file:" = fn (
+            ?foundation.String,
+            ?foundation.String,
+        ) objc.Integer;
+        pub const @"-selectText:" = fn (?objc.Object) void;
+        pub const @"-allowedFileTypes" = fn () ?foundation.Array(foundation.String);
+        pub const @"-setAllowedFileTypes:" = fn (?foundation.Array(foundation.String)) void;
+    };
+};
+
+/// `NSOpenPanel`, a subclass of `NSSavePanel`.
+pub const OpenPanel = extern struct {
+    object: objc.Object,
+
+    const Self = @This();
+    pub const Super = SavePanel;
+    pub const class_name = "NSOpenPanel";
+
+    pub fn class() objc.Class {
+        return lookUp(class_name);
+    }
+
+    /// Whether the running macOS has this class. Without it, `class`
+    /// panics, and so does everything that makes an instance.
+    pub fn classExists() bool {
+        return objc.getClass(class_name) != null;
+    }
+
+    /// An uninitialised instance, for an `init...` method. Yours.
+    pub fn alloc() Self {
+        return class().msgSend(Self, "alloc", .{});
+    }
+
+    /// `[[NSOpenPanel alloc] init]`. Yours.
+    pub fn new() Self {
+        return class().msgSend(Self, "new", .{});
+    }
+
+    /// An object that came from elsewhere, taken to be a
+    /// `NSOpenPanel`.
+    pub fn from(object: objc.Object) Self {
+        return .{ .object = object };
+    }
+
+    /// This object as a superclass's wrapper, or `objc.Object`.
+    pub fn into(self: Self, comptime T: type) T {
+        if (!comptime inherits(Self, T)) {
+            @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        }
+        return objc.abi.wrap(T, self.object);
+    }
+
+    pub fn retain(self: Self) Self {
+        return .{ .object = self.object.retain() };
+    }
+
+    pub fn release(self: Self) void {
+        self.object.release();
+    }
+
+    pub fn autorelease(self: Self) Self {
+        return .{ .object = self.object.autorelease() };
+    }
+
+    /// `+[NSOpenPanel openPanel]`
+    pub fn openPanel() OpenPanel {
+        return class().msgSend(OpenPanel, "openPanel", .{});
+    }
+
+    /// `-[NSOpenPanel URLs]`
+    pub fn urls(self: Self) foundation.Array(foundation.Url) {
+        return self.object.msgSend(foundation.Array(foundation.Url), "URLs", .{});
+    }
+
+    /// `-[NSOpenPanel resolvesAliases]`
+    pub fn resolvesAliases(self: Self) bool {
+        return self.object.msgSend(bool, "resolvesAliases", .{});
+    }
+
+    /// `-[NSOpenPanel setResolvesAliases:]`
+    pub fn setResolvesAliases(self: Self, resolves_aliases: bool) void {
+        return self.object.msgSend(void, "setResolvesAliases:", .{resolves_aliases});
+    }
+
+    /// `-[NSOpenPanel allowsMultipleSelection]`
+    pub fn allowsMultipleSelection(self: Self) bool {
+        return self.object.msgSend(bool, "allowsMultipleSelection", .{});
+    }
+
+    /// `-[NSOpenPanel setAllowsMultipleSelection:]`
+    pub fn setAllowsMultipleSelection(self: Self, allows_multiple_selection: bool) void {
+        return self.object.msgSend(
+            void,
+            "setAllowsMultipleSelection:",
+            .{allows_multiple_selection},
+        );
+    }
+
+    /// `-[NSOpenPanel canChooseFiles]`
+    pub fn canChooseFiles(self: Self) bool {
+        return self.object.msgSend(bool, "canChooseFiles", .{});
+    }
+
+    /// `-[NSOpenPanel setCanChooseFiles:]`
+    pub fn setCanChooseFiles(self: Self, can_choose_files: bool) void {
+        return self.object.msgSend(void, "setCanChooseFiles:", .{can_choose_files});
+    }
+
+    /// `-[NSOpenPanel canChooseDirectories]`
+    pub fn canChooseDirectories(self: Self) bool {
+        return self.object.msgSend(bool, "canChooseDirectories", .{});
+    }
+
+    /// `-[NSOpenPanel setCanChooseDirectories:]`
+    pub fn setCanChooseDirectories(self: Self, can_choose_directories: bool) void {
+        return self.object.msgSend(void, "setCanChooseDirectories:", .{can_choose_directories});
+    }
+
+    /// `-[NSOpenPanel canResolveUbiquitousConflicts]`
+    pub fn canResolveUbiquitousConflicts(self: Self) bool {
+        return self.object.msgSend(bool, "canResolveUbiquitousConflicts", .{});
+    }
+
+    /// `-[NSOpenPanel setCanResolveUbiquitousConflicts:]`
+    pub fn setCanResolveUbiquitousConflicts(
+        self: Self,
+        can_resolve_ubiquitous_conflicts: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setCanResolveUbiquitousConflicts:",
+            .{can_resolve_ubiquitous_conflicts},
+        );
+    }
+
+    /// `-[NSOpenPanel canDownloadUbiquitousContents]`
+    pub fn canDownloadUbiquitousContents(self: Self) bool {
+        return self.object.msgSend(bool, "canDownloadUbiquitousContents", .{});
+    }
+
+    /// `-[NSOpenPanel setCanDownloadUbiquitousContents:]`
+    pub fn setCanDownloadUbiquitousContents(
+        self: Self,
+        can_download_ubiquitous_contents: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setCanDownloadUbiquitousContents:",
+            .{can_download_ubiquitous_contents},
+        );
+    }
+
+    /// `-[NSOpenPanel isAccessoryViewDisclosed]`
+    pub fn isAccessoryViewDisclosed(self: Self) bool {
+        return self.object.msgSend(bool, "isAccessoryViewDisclosed", .{});
+    }
+
+    /// `-[NSOpenPanel setAccessoryViewDisclosed:]`
+    pub fn setAccessoryViewDisclosed(self: Self, accessory_view_disclosed: bool) void {
+        return self.object.msgSend(
+            void,
+            "setAccessoryViewDisclosed:",
+            .{accessory_view_disclosed},
+        );
+    }
+
+    /// `-[NSOpenPanel filenames]`
+    pub fn filenames(self: Self) foundation.Array(objc.Object) {
+        return self.object.msgSend(foundation.Array(objc.Object), "filenames", .{});
+    }
+
+    /// -[NSOpenPanel beginSheetForDirectory:file:types:modalForWindow:modalDelegate:
+    /// didEndSelector:contextInfo:]
+    pub fn beginSheetForDirectoryFileTypesModalForWindowModalDelegateDidEndSelectorContextInfo(
+        self: Self,
+        path: ?foundation.String,
+        name: ?foundation.String,
+        file_types: ?foundation.Array(objc.Object),
+        doc_window: ?Window,
+        delegate_: ?objc.Object,
+        did_end_selector: ?objc.Sel,
+        context_info: ?*anyopaque,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "beginSheetForDirectory:file:types:modalForWindow:modalDelegate:didEndSelector:contextInfo:",
+            .{ path, name, file_types, doc_window, delegate_, did_end_selector, context_info },
+        );
+    }
+
+    /// `-[NSOpenPanel beginForDirectory:file:types:modelessDelegate:didEndSelector:contextInfo:]`
+    pub fn beginForDirectoryFileTypesModelessDelegateDidEndSelectorContextInfo(
+        self: Self,
+        path: ?foundation.String,
+        name: ?foundation.String,
+        file_types: ?foundation.Array(objc.Object),
+        delegate_: ?objc.Object,
+        did_end_selector: ?objc.Sel,
+        context_info: ?*anyopaque,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "beginForDirectory:file:types:modelessDelegate:didEndSelector:contextInfo:",
+            .{ path, name, file_types, delegate_, did_end_selector, context_info },
+        );
+    }
+
+    /// `-[NSOpenPanel runModalForDirectory:file:types:]`
+    pub fn runModalForDirectoryFileTypes(
+        self: Self,
+        path: ?foundation.String,
+        name: ?foundation.String,
+        file_types: ?foundation.Array(objc.Object),
+    ) objc.Integer {
+        return self.object.msgSend(
+            objc.Integer,
+            "runModalForDirectory:file:types:",
+            .{ path, name, file_types },
+        );
+    }
+
+    /// `-[NSOpenPanel runModalForTypes:]`
+    pub fn runModalForTypes(self: Self, file_types: ?foundation.Array(objc.Object)) objc.Integer {
+        return self.object.msgSend(objc.Integer, "runModalForTypes:", .{file_types});
+    }
+
+    /// `+[NSSavePanel savePanel]`
+    pub fn savePanel() SavePanel {
+        return class().msgSend(SavePanel, "savePanel", .{});
+    }
+
+    /// `-[NSSavePanel validateVisibleColumns]`
+    pub fn validateVisibleColumns(self: Self) void {
+        return self.object.msgSend(void, "validateVisibleColumns", .{});
+    }
+
+    /// `-[NSSavePanel ok:]`
+    pub fn ok(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "ok:", .{sender});
+    }
+
+    /// `-[NSSavePanel cancel:]`
+    pub fn cancel(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "cancel:", .{sender});
+    }
+
+    /// `-[NSSavePanel beginSheetModalForWindow:completionHandler:]`
+    pub fn beginSheetModalForWindowCompletionHandler(
+        self: Self,
+        window: Window,
+        handler: objc.BlockRef(fn (ModalResponse) void),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "beginSheetModalForWindow:completionHandler:",
+            .{ window, handler },
+        );
+    }
+
+    /// `-[NSSavePanel beginWithCompletionHandler:]`
+    pub fn beginWithCompletionHandler(
+        self: Self,
+        handler: objc.BlockRef(fn (ModalResponse) void),
+    ) void {
+        return self.object.msgSend(void, "beginWithCompletionHandler:", .{handler});
+    }
+
+    /// `-[NSSavePanel runModal]`
+    pub fn runModal(self: Self) ModalResponse {
+        return self.object.msgSend(ModalResponse, "runModal", .{});
+    }
+
+    /// `-[NSSavePanel URL]`
+    pub fn url(self: Self) ?foundation.Url {
+        return self.object.msgSend(?foundation.Url, "URL", .{});
+    }
+
+    /// `-[NSSavePanel identifier]`
+    pub fn identifier(self: Self) ?foundation.String {
+        return self.object.msgSend(?foundation.String, "identifier", .{});
+    }
+
+    /// `-[NSSavePanel setIdentifier:]`
+    pub fn setIdentifier(self: Self, identifier_: ?foundation.String) void {
+        return self.object.msgSend(void, "setIdentifier:", .{identifier_});
+    }
+
+    /// `-[NSSavePanel directoryURL]`
+    pub fn directoryURL(self: Self) ?foundation.Url {
+        return self.object.msgSend(?foundation.Url, "directoryURL", .{});
+    }
+
+    /// `-[NSSavePanel setDirectoryURL:]`
+    pub fn setDirectoryURL(self: Self, directory_url: ?foundation.Url) void {
+        return self.object.msgSend(void, "setDirectoryURL:", .{directory_url});
+    }
+
+    /// `-[NSSavePanel allowedContentTypes]`
+    pub fn allowedContentTypes(self: Self) foundation.Array(uniform_types.Type) {
+        return self.object.msgSend(
+            foundation.Array(uniform_types.Type),
+            "allowedContentTypes",
+            .{},
+        );
+    }
+
+    /// `-[NSSavePanel setAllowedContentTypes:]`
+    pub fn setAllowedContentTypes(
+        self: Self,
+        allowed_content_types: foundation.Array(uniform_types.Type),
+    ) void {
+        return self.object.msgSend(void, "setAllowedContentTypes:", .{allowed_content_types});
+    }
+
+    /// `-[NSSavePanel allowsOtherFileTypes]`
+    pub fn allowsOtherFileTypes(self: Self) bool {
+        return self.object.msgSend(bool, "allowsOtherFileTypes", .{});
+    }
+
+    /// `-[NSSavePanel setAllowsOtherFileTypes:]`
+    pub fn setAllowsOtherFileTypes(self: Self, allows_other_file_types: bool) void {
+        return self.object.msgSend(void, "setAllowsOtherFileTypes:", .{allows_other_file_types});
+    }
+
+    /// `-[NSSavePanel currentContentType]`
+    pub fn currentContentType(self: Self) ?uniform_types.Type {
+        return self.object.msgSend(?uniform_types.Type, "currentContentType", .{});
+    }
+
+    /// `-[NSSavePanel setCurrentContentType:]`
+    pub fn setCurrentContentType(self: Self, current_content_type: ?uniform_types.Type) void {
+        return self.object.msgSend(void, "setCurrentContentType:", .{current_content_type});
+    }
+
+    /// `-[NSSavePanel accessoryView]`
+    pub fn accessoryView(self: Self) ?View {
+        return self.object.msgSend(?View, "accessoryView", .{});
+    }
+
+    /// `-[NSSavePanel setAccessoryView:]`
+    pub fn setAccessoryView(self: Self, accessory_view: ?View) void {
+        return self.object.msgSend(void, "setAccessoryView:", .{accessory_view});
+    }
+
+    /// `-[NSSavePanel delegate]`
+    pub fn delegate(self: Self) ?OpenSavePanelDelegate {
+        return self.object.msgSend(?OpenSavePanelDelegate, "delegate", .{});
+    }
+
+    /// `-[NSSavePanel setDelegate:]`
+    pub fn setDelegate(self: Self, delegate_: ?OpenSavePanelDelegate) void {
+        return self.object.msgSend(void, "setDelegate:", .{delegate_});
+    }
+
+    /// `-[NSSavePanel isExpanded]`
+    pub fn isExpanded(self: Self) bool {
+        return self.object.msgSend(bool, "isExpanded", .{});
+    }
+
+    /// `-[NSSavePanel canCreateDirectories]`
+    pub fn canCreateDirectories(self: Self) bool {
+        return self.object.msgSend(bool, "canCreateDirectories", .{});
+    }
+
+    /// `-[NSSavePanel setCanCreateDirectories:]`
+    pub fn setCanCreateDirectories(self: Self, can_create_directories: bool) void {
+        return self.object.msgSend(void, "setCanCreateDirectories:", .{can_create_directories});
+    }
+
+    /// `-[NSSavePanel canSelectHiddenExtension]`
+    pub fn canSelectHiddenExtension(self: Self) bool {
+        return self.object.msgSend(bool, "canSelectHiddenExtension", .{});
+    }
+
+    /// `-[NSSavePanel setCanSelectHiddenExtension:]`
+    pub fn setCanSelectHiddenExtension(self: Self, can_select_hidden_extension: bool) void {
+        return self.object.msgSend(
+            void,
+            "setCanSelectHiddenExtension:",
+            .{can_select_hidden_extension},
+        );
+    }
+
+    /// `-[NSSavePanel isExtensionHidden]`
+    pub fn isExtensionHidden(self: Self) bool {
+        return self.object.msgSend(bool, "isExtensionHidden", .{});
+    }
+
+    /// `-[NSSavePanel setExtensionHidden:]`
+    pub fn setExtensionHidden(self: Self, extension_hidden: bool) void {
+        return self.object.msgSend(void, "setExtensionHidden:", .{extension_hidden});
+    }
+
+    /// `-[NSSavePanel treatsFilePackagesAsDirectories]`
+    pub fn treatsFilePackagesAsDirectories(self: Self) bool {
+        return self.object.msgSend(bool, "treatsFilePackagesAsDirectories", .{});
+    }
+
+    /// `-[NSSavePanel setTreatsFilePackagesAsDirectories:]`
+    pub fn setTreatsFilePackagesAsDirectories(
+        self: Self,
+        treats_file_packages_as_directories: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setTreatsFilePackagesAsDirectories:",
+            .{treats_file_packages_as_directories},
+        );
+    }
+
+    /// `-[NSSavePanel prompt]`
+    pub fn prompt(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "prompt", .{});
+    }
+
+    /// `-[NSSavePanel setPrompt:]`
+    pub fn setPrompt(self: Self, prompt_: ?foundation.String) void {
+        return self.object.msgSend(void, "setPrompt:", .{prompt_});
+    }
+
+    /// `-[NSSavePanel title]`
+    pub fn title(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "title", .{});
+    }
+
+    /// `-[NSSavePanel setTitle:]`
+    pub fn setTitle(self: Self, title_: ?foundation.String) void {
+        return self.object.msgSend(void, "setTitle:", .{title_});
+    }
+
+    /// `-[NSSavePanel nameFieldLabel]`
+    pub fn nameFieldLabel(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "nameFieldLabel", .{});
+    }
+
+    /// `-[NSSavePanel setNameFieldLabel:]`
+    pub fn setNameFieldLabel(self: Self, name_field_label: ?foundation.String) void {
+        return self.object.msgSend(void, "setNameFieldLabel:", .{name_field_label});
+    }
+
+    /// `-[NSSavePanel nameFieldStringValue]`
+    pub fn nameFieldStringValue(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "nameFieldStringValue", .{});
+    }
+
+    /// `-[NSSavePanel setNameFieldStringValue:]`
+    pub fn setNameFieldStringValue(self: Self, name_field_string_value: foundation.String) void {
+        return self.object.msgSend(void, "setNameFieldStringValue:", .{name_field_string_value});
+    }
+
+    /// `-[NSSavePanel message]`
+    pub fn message(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "message", .{});
+    }
+
+    /// `-[NSSavePanel setMessage:]`
+    pub fn setMessage(self: Self, message_: ?foundation.String) void {
+        return self.object.msgSend(void, "setMessage:", .{message_});
+    }
+
+    /// `-[NSSavePanel showsHiddenFiles]`
+    pub fn showsHiddenFiles(self: Self) bool {
+        return self.object.msgSend(bool, "showsHiddenFiles", .{});
+    }
+
+    /// `-[NSSavePanel setShowsHiddenFiles:]`
+    pub fn setShowsHiddenFiles(self: Self, shows_hidden_files: bool) void {
+        return self.object.msgSend(void, "setShowsHiddenFiles:", .{shows_hidden_files});
+    }
+
+    /// `-[NSSavePanel showsTagField]`
+    pub fn showsTagField(self: Self) bool {
+        return self.object.msgSend(bool, "showsTagField", .{});
+    }
+
+    /// `-[NSSavePanel setShowsTagField:]`
+    pub fn setShowsTagField(self: Self, shows_tag_field: bool) void {
+        return self.object.msgSend(void, "setShowsTagField:", .{shows_tag_field});
+    }
+
+    /// `-[NSSavePanel tagNames]`
+    pub fn tagNames(self: Self) ?foundation.Array(foundation.String) {
+        return self.object.msgSend(?foundation.Array(foundation.String), "tagNames", .{});
+    }
+
+    /// `-[NSSavePanel setTagNames:]`
+    pub fn setTagNames(self: Self, tag_names: ?foundation.Array(foundation.String)) void {
+        return self.object.msgSend(void, "setTagNames:", .{tag_names});
+    }
+
+    /// `-[NSSavePanel showsContentTypes]`
+    pub fn showsContentTypes(self: Self) bool {
+        return self.object.msgSend(bool, "showsContentTypes", .{});
+    }
+
+    /// `-[NSSavePanel setShowsContentTypes:]`
+    pub fn setShowsContentTypes(self: Self, shows_content_types: bool) void {
+        return self.object.msgSend(void, "setShowsContentTypes:", .{shows_content_types});
+    }
+
+    /// `-[NSSavePanel filename]`
+    pub fn filename(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "filename", .{});
+    }
+
+    /// `-[NSSavePanel directory]`
+    pub fn directory(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "directory", .{});
+    }
+
+    /// `-[NSSavePanel setDirectory:]`
+    pub fn setDirectory(self: Self, path: ?foundation.String) void {
+        return self.object.msgSend(void, "setDirectory:", .{path});
+    }
+
+    /// `-[NSSavePanel requiredFileType]`
+    pub fn requiredFileType(self: Self) ?foundation.String {
+        return self.object.msgSend(?foundation.String, "requiredFileType", .{});
+    }
+
+    /// `-[NSSavePanel setRequiredFileType:]`
+    pub fn setRequiredFileType(self: Self, @"type": ?foundation.String) void {
+        return self.object.msgSend(void, "setRequiredFileType:", .{@"type"});
+    }
+
+    /// -[NSSavePanel beginSheetForDirectory:file:modalForWindow:modalDelegate:didEndSelector:
+    /// contextInfo:]
+    pub fn beginSheetForDirectoryFileModalForWindowModalDelegateDidEndSelectorContextInfo(
+        self: Self,
+        path: ?foundation.String,
+        name: ?foundation.String,
+        doc_window: ?Window,
+        delegate_: ?objc.Object,
+        did_end_selector: ?objc.Sel,
+        context_info: ?*anyopaque,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "beginSheetForDirectory:file:modalForWindow:modalDelegate:didEndSelector:contextInfo:",
+            .{ path, name, doc_window, delegate_, did_end_selector, context_info },
+        );
+    }
+
+    /// `-[NSSavePanel runModalForDirectory:file:]`
+    pub fn runModalForDirectoryFile(
+        self: Self,
+        path: ?foundation.String,
+        name: ?foundation.String,
+    ) objc.Integer {
+        return self.object.msgSend(objc.Integer, "runModalForDirectory:file:", .{ path, name });
+    }
+
+    /// `-[NSSavePanel selectText:]`
+    pub fn selectText(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "selectText:", .{sender});
+    }
+
+    /// `-[NSSavePanel allowedFileTypes]`
+    pub fn allowedFileTypes(self: Self) ?foundation.Array(foundation.String) {
+        return self.object.msgSend(?foundation.Array(foundation.String), "allowedFileTypes", .{});
+    }
+
+    /// `-[NSSavePanel setAllowedFileTypes:]`
+    pub fn setAllowedFileTypes(
+        self: Self,
+        allowed_file_types: ?foundation.Array(foundation.String),
+    ) void {
+        return self.object.msgSend(void, "setAllowedFileTypes:", .{allowed_file_types});
+    }
+
+    /// `-[NSPanel isFloatingPanel]`
+    pub fn isFloatingPanel(self: Self) bool {
+        return self.object.msgSend(bool, "isFloatingPanel", .{});
+    }
+
+    /// `-[NSPanel setFloatingPanel:]`
+    pub fn setFloatingPanel(self: Self, floating_panel: bool) void {
+        return self.object.msgSend(void, "setFloatingPanel:", .{floating_panel});
+    }
+
+    /// `-[NSPanel becomesKeyOnlyIfNeeded]`
+    pub fn becomesKeyOnlyIfNeeded(self: Self) bool {
+        return self.object.msgSend(bool, "becomesKeyOnlyIfNeeded", .{});
+    }
+
+    /// `-[NSPanel setBecomesKeyOnlyIfNeeded:]`
+    pub fn setBecomesKeyOnlyIfNeeded(self: Self, becomes_key_only_if_needed: bool) void {
+        return self.object.msgSend(
+            void,
+            "setBecomesKeyOnlyIfNeeded:",
+            .{becomes_key_only_if_needed},
+        );
+    }
+
+    /// `-[NSPanel worksWhenModal]`
+    pub fn worksWhenModal(self: Self) bool {
+        return self.object.msgSend(bool, "worksWhenModal", .{});
+    }
+
+    /// `-[NSPanel setWorksWhenModal:]`
+    pub fn setWorksWhenModal(self: Self, works_when_modal: bool) void {
+        return self.object.msgSend(void, "setWorksWhenModal:", .{works_when_modal});
+    }
+
+    /// `+[NSWindow frameRectForContentRect:styleMask:]`
+    pub fn frameRectForContentRectStyleMask(c_rect: cg.Rect, style: WindowStyleMask) cg.Rect {
+        return class().msgSend(cg.Rect, "frameRectForContentRect:styleMask:", .{ c_rect, style });
+    }
+
+    /// `+[NSWindow contentRectForFrameRect:styleMask:]`
+    pub fn contentRectForFrameRectStyleMask(f_rect: cg.Rect, style: WindowStyleMask) cg.Rect {
+        return class().msgSend(cg.Rect, "contentRectForFrameRect:styleMask:", .{ f_rect, style });
+    }
+
+    /// `+[NSWindow minFrameWidthWithTitle:styleMask:]`
+    pub fn minFrameWidthWithTitleStyleMask(
+        title_: foundation.String,
+        style: WindowStyleMask,
+    ) cg.Float {
+        return class().msgSend(cg.Float, "minFrameWidthWithTitle:styleMask:", .{ title_, style });
+    }
+
+    /// `-[NSWindow frameRectForContentRect:]`
+    pub fn frameRectForContentRect(self: Self, content_rect: cg.Rect) cg.Rect {
+        return self.object.msgSend(cg.Rect, "frameRectForContentRect:", .{content_rect});
+    }
+
+    /// `-[NSWindow contentRectForFrameRect:]`
+    pub fn contentRectForFrameRect(self: Self, frame_rect: cg.Rect) cg.Rect {
+        return self.object.msgSend(cg.Rect, "contentRectForFrameRect:", .{frame_rect});
+    }
+
+    /// `-[NSWindow initWithContentRect:styleMask:backing:defer:]`
+    pub fn initWithContentRectStyleMaskBackingDefer(
+        self: Self,
+        content_rect: cg.Rect,
+        style: WindowStyleMask,
+        backing_store_type: BackingStoreType,
+        flag: bool,
+    ) OpenPanel {
+        return self.object.msgSend(
+            OpenPanel,
+            "initWithContentRect:styleMask:backing:defer:",
+            .{ content_rect, style, backing_store_type, flag },
+        );
+    }
+
+    /// `-[NSWindow initWithContentRect:styleMask:backing:defer:screen:]`
+    pub fn initWithContentRectStyleMaskBackingDeferScreen(
+        self: Self,
+        content_rect: cg.Rect,
+        style: WindowStyleMask,
+        backing_store_type: BackingStoreType,
+        flag: bool,
+        screen_: ?Screen,
+    ) OpenPanel {
+        return self.object.msgSend(
+            OpenPanel,
+            "initWithContentRect:styleMask:backing:defer:screen:",
+            .{ content_rect, style, backing_store_type, flag, screen_ },
+        );
+    }
+
+    /// `-[NSWindow addTitlebarAccessoryViewController:]`
+    pub fn addTitlebarAccessoryViewController(self: Self, child_view_controller: objc.Object) void {
+        return self.object.msgSend(
+            void,
+            "addTitlebarAccessoryViewController:",
+            .{child_view_controller},
+        );
+    }
+
+    /// `-[NSWindow insertTitlebarAccessoryViewController:atIndex:]`
+    pub fn insertTitlebarAccessoryViewControllerAtIndex(
+        self: Self,
+        child_view_controller: objc.Object,
+        index: objc.Integer,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "insertTitlebarAccessoryViewController:atIndex:",
+            .{ child_view_controller, index },
+        );
+    }
+
+    /// `-[NSWindow removeTitlebarAccessoryViewControllerAtIndex:]`
+    pub fn removeTitlebarAccessoryViewControllerAtIndex(self: Self, index: objc.Integer) void {
+        return self.object.msgSend(
+            void,
+            "removeTitlebarAccessoryViewControllerAtIndex:",
+            .{index},
+        );
+    }
+
+    /// `-[NSWindow setTitleWithRepresentedFilename:]`
+    pub fn setTitleWithRepresentedFilename(self: Self, filename_: foundation.String) void {
+        return self.object.msgSend(void, "setTitleWithRepresentedFilename:", .{filename_});
+    }
+
+    /// `-[NSWindow fieldEditor:forObject:]`
+    pub fn fieldEditorForObject(self: Self, create_flag: bool, object_: ?objc.Object) ?objc.Object {
+        return self.object.msgSend(
+            ?objc.Object,
+            "fieldEditor:forObject:",
+            .{ create_flag, object_ },
+        );
+    }
+
+    /// `-[NSWindow endEditingFor:]`
+    pub fn endEditingFor(self: Self, object_: ?objc.Object) void {
+        return self.object.msgSend(void, "endEditingFor:", .{object_});
+    }
+
+    /// `-[NSWindow constrainFrameRect:toScreen:]`
+    pub fn constrainFrameRectToScreen(self: Self, frame_rect: cg.Rect, screen_: ?Screen) cg.Rect {
+        return self.object.msgSend(
+            cg.Rect,
+            "constrainFrameRect:toScreen:",
+            .{ frame_rect, screen_ },
+        );
+    }
+
+    /// `-[NSWindow setFrame:display:]`
+    pub fn setFrameDisplay(self: Self, frame_rect: cg.Rect, flag: bool) void {
+        return self.object.msgSend(void, "setFrame:display:", .{ frame_rect, flag });
+    }
+
+    /// `-[NSWindow setContentSize:]`
+    pub fn setContentSize(self: Self, size: cg.Size) void {
+        return self.object.msgSend(void, "setContentSize:", .{size});
+    }
+
+    /// `-[NSWindow setFrameOrigin:]`
+    pub fn setFrameOrigin(self: Self, point: cg.Point) void {
+        return self.object.msgSend(void, "setFrameOrigin:", .{point});
+    }
+
+    /// `-[NSWindow setFrameTopLeftPoint:]`
+    pub fn setFrameTopLeftPoint(self: Self, point: cg.Point) void {
+        return self.object.msgSend(void, "setFrameTopLeftPoint:", .{point});
+    }
+
+    /// `-[NSWindow cascadeTopLeftFromPoint:]`
+    pub fn cascadeTopLeftFromPoint(self: Self, top_left_point: cg.Point) cg.Point {
+        return self.object.msgSend(cg.Point, "cascadeTopLeftFromPoint:", .{top_left_point});
+    }
+
+    /// `-[NSWindow animationResizeTime:]`
+    pub fn animationResizeTime(self: Self, new_frame: cg.Rect) f64 {
+        return self.object.msgSend(f64, "animationResizeTime:", .{new_frame});
+    }
+
+    /// `-[NSWindow setFrame:display:animate:]`
+    pub fn setFrameDisplayAnimate(
+        self: Self,
+        frame_rect: cg.Rect,
+        display_flag: bool,
+        animate_flag: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setFrame:display:animate:",
+            .{ frame_rect, display_flag, animate_flag },
+        );
+    }
+
+    /// `-[NSWindow displayIfNeeded]`
+    pub fn displayIfNeeded(self: Self) void {
+        return self.object.msgSend(void, "displayIfNeeded", .{});
+    }
+
+    /// `-[NSWindow display]`
+    pub fn display(self: Self) void {
+        return self.object.msgSend(void, "display", .{});
+    }
+
+    /// `-[NSWindow update]`
+    pub fn update(self: Self) void {
+        return self.object.msgSend(void, "update", .{});
+    }
+
+    /// `-[NSWindow makeFirstResponder:]`
+    pub fn makeFirstResponder(self: Self, responder: ?Responder) bool {
+        return self.object.msgSend(bool, "makeFirstResponder:", .{responder});
+    }
+
+    /// `-[NSWindow close]`
+    pub fn close(self: Self) void {
+        return self.object.msgSend(void, "close", .{});
+    }
+
+    /// `-[NSWindow miniaturize:]`
+    pub fn miniaturize(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "miniaturize:", .{sender});
+    }
+
+    /// `-[NSWindow deminiaturize:]`
+    pub fn deminiaturize(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "deminiaturize:", .{sender});
+    }
+
+    /// `-[NSWindow zoom:]`
+    pub fn zoom(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "zoom:", .{sender});
+    }
+
+    /// `-[NSWindow tryToPerform:with:]`
+    pub fn tryToPerformWith(self: Self, action: objc.Sel, object_: ?objc.Object) bool {
+        return self.object.msgSend(bool, "tryToPerform:with:", .{ action, object_ });
+    }
+
+    /// `-[NSWindow validRequestorForSendType:returnType:]`
+    pub fn validRequestorForSendTypeReturnType(
+        self: Self,
+        send_type: ?foundation.String,
+        return_type: ?foundation.String,
+    ) ?objc.Object {
+        return self.object.msgSend(
+            ?objc.Object,
+            "validRequestorForSendType:returnType:",
+            .{ send_type, return_type },
+        );
+    }
+
+    /// `-[NSWindow setContentBorderThickness:forEdge:]`
+    pub fn setContentBorderThicknessForEdge(self: Self, thickness: cg.Float, edge: RectEdge) void {
+        return self.object.msgSend(
+            void,
+            "setContentBorderThickness:forEdge:",
+            .{ thickness, edge },
+        );
+    }
+
+    /// `-[NSWindow contentBorderThicknessForEdge:]`
+    pub fn contentBorderThicknessForEdge(self: Self, edge: RectEdge) cg.Float {
+        return self.object.msgSend(cg.Float, "contentBorderThicknessForEdge:", .{edge});
+    }
+
+    /// `-[NSWindow setAutorecalculatesContentBorderThickness:forEdge:]`
+    pub fn setAutorecalculatesContentBorderThicknessForEdge(
+        self: Self,
+        flag: bool,
+        edge: RectEdge,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAutorecalculatesContentBorderThickness:forEdge:",
+            .{ flag, edge },
+        );
+    }
+
+    /// `-[NSWindow autorecalculatesContentBorderThicknessForEdge:]`
+    pub fn autorecalculatesContentBorderThicknessForEdge(self: Self, edge: RectEdge) bool {
+        return self.object.msgSend(
+            bool,
+            "autorecalculatesContentBorderThicknessForEdge:",
+            .{edge},
+        );
+    }
+
+    /// `-[NSWindow center]`
+    pub fn center(self: Self) void {
+        return self.object.msgSend(void, "center", .{});
+    }
+
+    /// `-[NSWindow makeKeyAndOrderFront:]`
+    pub fn makeKeyAndOrderFront(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "makeKeyAndOrderFront:", .{sender});
+    }
+
+    /// `-[NSWindow orderFront:]`
+    pub fn orderFront(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "orderFront:", .{sender});
+    }
+
+    /// `-[NSWindow orderBack:]`
+    pub fn orderBack(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "orderBack:", .{sender});
+    }
+
+    /// `-[NSWindow orderOut:]`
+    pub fn orderOut(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "orderOut:", .{sender});
+    }
+
+    /// `-[NSWindow orderWindow:relativeTo:]`
+    pub fn orderWindowRelativeTo(
+        self: Self,
+        place: WindowOrderingMode,
+        other_win: objc.Integer,
+    ) void {
+        return self.object.msgSend(void, "orderWindow:relativeTo:", .{ place, other_win });
+    }
+
+    /// `-[NSWindow orderFrontRegardless]`
+    pub fn orderFrontRegardless(self: Self) void {
+        return self.object.msgSend(void, "orderFrontRegardless", .{});
+    }
+
+    /// `-[NSWindow makeKeyWindow]`
+    pub fn makeKeyWindow(self: Self) void {
+        return self.object.msgSend(void, "makeKeyWindow", .{});
+    }
+
+    /// `-[NSWindow makeMainWindow]`
+    pub fn makeMainWindow(self: Self) void {
+        return self.object.msgSend(void, "makeMainWindow", .{});
+    }
+
+    /// `-[NSWindow becomeKeyWindow]`
+    pub fn becomeKeyWindow(self: Self) void {
+        return self.object.msgSend(void, "becomeKeyWindow", .{});
+    }
+
+    /// `-[NSWindow resignKeyWindow]`
+    pub fn resignKeyWindow(self: Self) void {
+        return self.object.msgSend(void, "resignKeyWindow", .{});
+    }
+
+    /// `-[NSWindow becomeMainWindow]`
+    pub fn becomeMainWindow(self: Self) void {
+        return self.object.msgSend(void, "becomeMainWindow", .{});
+    }
+
+    /// `-[NSWindow resignMainWindow]`
+    pub fn resignMainWindow(self: Self) void {
+        return self.object.msgSend(void, "resignMainWindow", .{});
+    }
+
+    /// `-[NSWindow convertRectToScreen:]`
+    pub fn convertRectToScreen(self: Self, rect: cg.Rect) cg.Rect {
+        return self.object.msgSend(cg.Rect, "convertRectToScreen:", .{rect});
+    }
+
+    /// `-[NSWindow convertRectFromScreen:]`
+    pub fn convertRectFromScreen(self: Self, rect: cg.Rect) cg.Rect {
+        return self.object.msgSend(cg.Rect, "convertRectFromScreen:", .{rect});
+    }
+
+    /// `-[NSWindow convertPointToScreen:]`
+    pub fn convertPointToScreen(self: Self, point: cg.Point) cg.Point {
+        return self.object.msgSend(cg.Point, "convertPointToScreen:", .{point});
+    }
+
+    /// `-[NSWindow convertPointFromScreen:]`
+    pub fn convertPointFromScreen(self: Self, point: cg.Point) cg.Point {
+        return self.object.msgSend(cg.Point, "convertPointFromScreen:", .{point});
+    }
+
+    /// `-[NSWindow convertRectToBacking:]`
+    pub fn convertRectToBacking(self: Self, rect: cg.Rect) cg.Rect {
+        return self.object.msgSend(cg.Rect, "convertRectToBacking:", .{rect});
+    }
+
+    /// `-[NSWindow convertRectFromBacking:]`
+    pub fn convertRectFromBacking(self: Self, rect: cg.Rect) cg.Rect {
+        return self.object.msgSend(cg.Rect, "convertRectFromBacking:", .{rect});
+    }
+
+    /// `-[NSWindow convertPointToBacking:]`
+    pub fn convertPointToBacking(self: Self, point: cg.Point) cg.Point {
+        return self.object.msgSend(cg.Point, "convertPointToBacking:", .{point});
+    }
+
+    /// `-[NSWindow convertPointFromBacking:]`
+    pub fn convertPointFromBacking(self: Self, point: cg.Point) cg.Point {
+        return self.object.msgSend(cg.Point, "convertPointFromBacking:", .{point});
+    }
+
+    /// `-[NSWindow backingAlignedRect:options:]`
+    pub fn backingAlignedRectOptions(self: Self, rect: cg.Rect, options: AlignmentOptions) cg.Rect {
+        return self.object.msgSend(cg.Rect, "backingAlignedRect:options:", .{ rect, options });
+    }
+
+    /// `-[NSWindow performClose:]`
+    pub fn performClose(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "performClose:", .{sender});
+    }
+
+    /// `-[NSWindow performMiniaturize:]`
+    pub fn performMiniaturize(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "performMiniaturize:", .{sender});
+    }
+
+    /// `-[NSWindow performZoom:]`
+    pub fn performZoom(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "performZoom:", .{sender});
+    }
+
+    /// `-[NSWindow dataWithEPSInsideRect:]`
+    pub fn dataWithEPSInsideRect(self: Self, rect: cg.Rect) foundation.Data {
+        return self.object.msgSend(foundation.Data, "dataWithEPSInsideRect:", .{rect});
+    }
+
+    /// `-[NSWindow dataWithPDFInsideRect:]`
+    pub fn dataWithPDFInsideRect(self: Self, rect: cg.Rect) foundation.Data {
+        return self.object.msgSend(foundation.Data, "dataWithPDFInsideRect:", .{rect});
+    }
+
+    /// `-[NSWindow print:]`
+    pub fn print(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "print:", .{sender});
+    }
+
+    /// `-[NSWindow setDynamicDepthLimit:]`
+    pub fn setDynamicDepthLimit(self: Self, flag: bool) void {
+        return self.object.msgSend(void, "setDynamicDepthLimit:", .{flag});
+    }
+
+    /// `-[NSWindow invalidateShadow]`
+    pub fn invalidateShadow(self: Self) void {
+        return self.object.msgSend(void, "invalidateShadow", .{});
+    }
+
+    /// `-[NSWindow toggleFullScreen:]`
+    pub fn toggleFullScreen(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "toggleFullScreen:", .{sender});
+    }
+
+    /// `-[NSWindow setFrameFromString:]`
+    pub fn setFrameFromString(self: Self, string: foundation.String) void {
+        return self.object.msgSend(void, "setFrameFromString:", .{string});
+    }
+
+    /// `-[NSWindow saveFrameUsingName:]`
+    pub fn saveFrameUsingName(self: Self, name: foundation.String) void {
+        return self.object.msgSend(void, "saveFrameUsingName:", .{name});
+    }
+
+    /// `-[NSWindow setFrameUsingName:force:]`
+    pub fn setFrameUsingNameForce(self: Self, name: foundation.String, force: bool) bool {
+        return self.object.msgSend(bool, "setFrameUsingName:force:", .{ name, force });
+    }
+
+    /// `-[NSWindow setFrameUsingName:]`
+    pub fn setFrameUsingName(self: Self, name: foundation.String) bool {
+        return self.object.msgSend(bool, "setFrameUsingName:", .{name});
+    }
+
+    /// `-[NSWindow setFrameAutosaveName:]`
+    pub fn setFrameAutosaveName(self: Self, name: foundation.String) bool {
+        return self.object.msgSend(bool, "setFrameAutosaveName:", .{name});
+    }
+
+    /// `+[NSWindow removeFrameUsingName:]`
+    pub fn removeFrameUsingName(name: foundation.String) void {
+        return class().msgSend(void, "removeFrameUsingName:", .{name});
+    }
+
+    /// `-[NSWindow beginSheet:completionHandler:]`
+    pub fn beginSheetCompletionHandler(
+        self: Self,
+        sheet_window: Window,
+        handler: ?objc.BlockRef(fn (ModalResponse) void),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "beginSheet:completionHandler:",
+            .{ sheet_window, handler },
+        );
+    }
+
+    /// `-[NSWindow beginCriticalSheet:completionHandler:]`
+    pub fn beginCriticalSheetCompletionHandler(
+        self: Self,
+        sheet_window: Window,
+        handler: ?objc.BlockRef(fn (ModalResponse) void),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "beginCriticalSheet:completionHandler:",
+            .{ sheet_window, handler },
+        );
+    }
+
+    /// `-[NSWindow endSheet:]`
+    pub fn endSheet(self: Self, sheet_window: Window) void {
+        return self.object.msgSend(void, "endSheet:", .{sheet_window});
+    }
+
+    /// `-[NSWindow endSheet:returnCode:]`
+    pub fn endSheetReturnCode(self: Self, sheet_window: Window, return_code: ModalResponse) void {
+        return self.object.msgSend(void, "endSheet:returnCode:", .{ sheet_window, return_code });
+    }
+
+    /// `+[NSWindow standardWindowButton:forStyleMask:]`
+    pub fn standardWindowButtonForStyleMask(b: WindowButton, style_mask: WindowStyleMask) ?Button {
+        return class().msgSend(?Button, "standardWindowButton:forStyleMask:", .{ b, style_mask });
+    }
+
+    /// `-[NSWindow standardWindowButton:]`
+    pub fn standardWindowButton(self: Self, b: WindowButton) ?Button {
+        return self.object.msgSend(?Button, "standardWindowButton:", .{b});
+    }
+
+    /// `-[NSWindow addChildWindow:ordered:]`
+    pub fn addChildWindowOrdered(self: Self, child_win: Window, place: WindowOrderingMode) void {
+        return self.object.msgSend(void, "addChildWindow:ordered:", .{ child_win, place });
+    }
+
+    /// `-[NSWindow removeChildWindow:]`
+    pub fn removeChildWindow(self: Self, child_win: Window) void {
+        return self.object.msgSend(void, "removeChildWindow:", .{child_win});
+    }
+
+    /// `-[NSWindow canRepresentDisplayGamut:]`
+    pub fn canRepresentDisplayGamut(self: Self, display_gamut: DisplayGamut) bool {
+        return self.object.msgSend(bool, "canRepresentDisplayGamut:", .{display_gamut});
+    }
+
+    /// `+[NSWindow windowNumbersWithOptions:]`
+    pub fn windowNumbersWithOptions(
+        options: WindowNumberListOptions,
+    ) ?foundation.Array(foundation.Number) {
+        return class().msgSend(
+            ?foundation.Array(foundation.Number),
+            "windowNumbersWithOptions:",
+            .{options},
+        );
+    }
+
+    /// `+[NSWindow windowNumberAtPoint:belowWindowWithWindowNumber:]`
+    pub fn windowNumberAtPointBelowWindowWithWindowNumber(
+        point: cg.Point,
+        window_number: objc.Integer,
+    ) objc.Integer {
+        return class().msgSend(
+            objc.Integer,
+            "windowNumberAtPoint:belowWindowWithWindowNumber:",
+            .{ point, window_number },
+        );
+    }
+
+    /// `+[NSWindow windowWithContentViewController:]`
+    pub fn windowWithContentViewController(content_view_controller: objc.Object) OpenPanel {
+        return class().msgSend(
+            OpenPanel,
+            "windowWithContentViewController:",
+            .{content_view_controller},
+        );
+    }
+
+    /// `-[NSWindow performWindowDragWithEvent:]`
+    pub fn performWindowDragWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "performWindowDragWithEvent:", .{event});
+    }
+
+    /// `-[NSWindow selectNextKeyView:]`
+    pub fn selectNextKeyView(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "selectNextKeyView:", .{sender});
+    }
+
+    /// `-[NSWindow selectPreviousKeyView:]`
+    pub fn selectPreviousKeyView(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "selectPreviousKeyView:", .{sender});
+    }
+
+    /// `-[NSWindow selectKeyViewFollowingView:]`
+    pub fn selectKeyViewFollowingView(self: Self, view: View) void {
+        return self.object.msgSend(void, "selectKeyViewFollowingView:", .{view});
+    }
+
+    /// `-[NSWindow selectKeyViewPrecedingView:]`
+    pub fn selectKeyViewPrecedingView(self: Self, view: View) void {
+        return self.object.msgSend(void, "selectKeyViewPrecedingView:", .{view});
+    }
+
+    /// `-[NSWindow disableKeyEquivalentForDefaultButtonCell]`
+    pub fn disableKeyEquivalentForDefaultButtonCell(self: Self) void {
+        return self.object.msgSend(void, "disableKeyEquivalentForDefaultButtonCell", .{});
+    }
+
+    /// `-[NSWindow enableKeyEquivalentForDefaultButtonCell]`
+    pub fn enableKeyEquivalentForDefaultButtonCell(self: Self) void {
+        return self.object.msgSend(void, "enableKeyEquivalentForDefaultButtonCell", .{});
+    }
+
+    /// `-[NSWindow recalculateKeyViewLoop]`
+    pub fn recalculateKeyViewLoop(self: Self) void {
+        return self.object.msgSend(void, "recalculateKeyViewLoop", .{});
+    }
+
+    /// `-[NSWindow toggleToolbarShown:]`
+    pub fn toggleToolbarShown(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "toggleToolbarShown:", .{sender});
+    }
+
+    /// `-[NSWindow runToolbarCustomizationPalette:]`
+    pub fn runToolbarCustomizationPalette(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "runToolbarCustomizationPalette:", .{sender});
+    }
+
+    /// `-[NSWindow selectNextTab:]`
+    pub fn selectNextTab(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "selectNextTab:", .{sender});
+    }
+
+    /// `-[NSWindow selectPreviousTab:]`
+    pub fn selectPreviousTab(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "selectPreviousTab:", .{sender});
+    }
+
+    /// `-[NSWindow moveTabToNewWindow:]`
+    pub fn moveTabToNewWindow(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "moveTabToNewWindow:", .{sender});
+    }
+
+    /// `-[NSWindow mergeAllWindows:]`
+    pub fn mergeAllWindows(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "mergeAllWindows:", .{sender});
+    }
+
+    /// `-[NSWindow toggleTabBar:]`
+    pub fn toggleTabBar(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "toggleTabBar:", .{sender});
+    }
+
+    /// `-[NSWindow toggleTabOverview:]`
+    pub fn toggleTabOverview(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "toggleTabOverview:", .{sender});
+    }
+
+    /// `-[NSWindow addTabbedWindow:ordered:]`
+    pub fn addTabbedWindowOrdered(self: Self, window: Window, ordered: WindowOrderingMode) void {
+        return self.object.msgSend(void, "addTabbedWindow:ordered:", .{ window, ordered });
+    }
+
+    /// `-[NSWindow transferWindowSharingToWindow:completionHandler:]`
+    pub fn transferWindowSharingToWindowCompletionHandler(
+        self: Self,
+        window: Window,
+        completion_handler: objc.BlockRef(fn (?foundation.ErrorObject) void),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "transferWindowSharingToWindow:completionHandler:",
+            .{ window, completion_handler },
+        );
+    }
+
+    /// `-[NSWindow requestSharingOfWindow:completionHandler:]`
+    pub fn requestSharingOfWindowCompletionHandler(
+        self: Self,
+        window: Window,
+        completion_handler: objc.BlockRef(fn (?foundation.ErrorObject) void),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "requestSharingOfWindow:completionHandler:",
+            .{ window, completion_handler },
+        );
+    }
+
+    /// `-[NSWindow requestSharingOfWindowUsingPreview:title:completionHandler:]`
+    pub fn requestSharingOfWindowUsingPreviewTitleCompletionHandler(
+        self: Self,
+        image: Image,
+        title_: foundation.String,
+        completion_handler: objc.BlockRef(fn (?foundation.ErrorObject) void),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "requestSharingOfWindowUsingPreview:title:completionHandler:",
+            .{ image, title_, completion_handler },
+        );
+    }
+
+    /// `+[NSWindow defaultDepthLimit]`
+    pub fn defaultDepthLimit() WindowDepth {
+        return class().msgSend(WindowDepth, "defaultDepthLimit", .{});
+    }
+
+    /// `-[NSWindow subtitle]`
+    pub fn subtitle(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "subtitle", .{});
+    }
+
+    /// `-[NSWindow setSubtitle:]`
+    pub fn setSubtitle(self: Self, subtitle_: foundation.String) void {
+        return self.object.msgSend(void, "setSubtitle:", .{subtitle_});
+    }
+
+    /// `-[NSWindow titleVisibility]`
+    pub fn titleVisibility(self: Self) WindowTitleVisibility {
+        return self.object.msgSend(WindowTitleVisibility, "titleVisibility", .{});
+    }
+
+    /// `-[NSWindow setTitleVisibility:]`
+    pub fn setTitleVisibility(self: Self, title_visibility: WindowTitleVisibility) void {
+        return self.object.msgSend(void, "setTitleVisibility:", .{title_visibility});
+    }
+
+    /// `-[NSWindow titlebarAppearsTransparent]`
+    pub fn titlebarAppearsTransparent(self: Self) bool {
+        return self.object.msgSend(bool, "titlebarAppearsTransparent", .{});
+    }
+
+    /// `-[NSWindow setTitlebarAppearsTransparent:]`
+    pub fn setTitlebarAppearsTransparent(self: Self, titlebar_appears_transparent: bool) void {
+        return self.object.msgSend(
+            void,
+            "setTitlebarAppearsTransparent:",
+            .{titlebar_appears_transparent},
+        );
+    }
+
+    /// `-[NSWindow toolbarStyle]`
+    pub fn toolbarStyle(self: Self) WindowToolbarStyle {
+        return self.object.msgSend(WindowToolbarStyle, "toolbarStyle", .{});
+    }
+
+    /// `-[NSWindow setToolbarStyle:]`
+    pub fn setToolbarStyle(self: Self, toolbar_style: WindowToolbarStyle) void {
+        return self.object.msgSend(void, "setToolbarStyle:", .{toolbar_style});
+    }
+
+    /// `-[NSWindow contentLayoutRect]`
+    pub fn contentLayoutRect(self: Self) cg.Rect {
+        return self.object.msgSend(cg.Rect, "contentLayoutRect", .{});
+    }
+
+    /// `-[NSWindow contentLayoutGuide]`
+    pub fn contentLayoutGuide(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "contentLayoutGuide", .{});
+    }
+
+    /// `-[NSWindow titlebarAccessoryViewControllers]`
+    pub fn titlebarAccessoryViewControllers(self: Self) foundation.Array(objc.Object) {
+        return self.object.msgSend(
+            foundation.Array(objc.Object),
+            "titlebarAccessoryViewControllers",
+            .{},
+        );
+    }
+
+    /// `-[NSWindow setTitlebarAccessoryViewControllers:]`
+    pub fn setTitlebarAccessoryViewControllers(
+        self: Self,
+        titlebar_accessory_view_controllers: foundation.Array(objc.Object),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setTitlebarAccessoryViewControllers:",
+            .{titlebar_accessory_view_controllers},
+        );
+    }
+
+    /// `-[NSWindow representedURL]`
+    pub fn representedURL(self: Self) ?foundation.Url {
+        return self.object.msgSend(?foundation.Url, "representedURL", .{});
+    }
+
+    /// `-[NSWindow setRepresentedURL:]`
+    pub fn setRepresentedURL(self: Self, represented_url: ?foundation.Url) void {
+        return self.object.msgSend(void, "setRepresentedURL:", .{represented_url});
+    }
+
+    /// `-[NSWindow representedFilename]`
+    pub fn representedFilename(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "representedFilename", .{});
+    }
+
+    /// `-[NSWindow setRepresentedFilename:]`
+    pub fn setRepresentedFilename(self: Self, represented_filename: foundation.String) void {
+        return self.object.msgSend(void, "setRepresentedFilename:", .{represented_filename});
+    }
+
+    /// `-[NSWindow isExcludedFromWindowsMenu]`
+    pub fn isExcludedFromWindowsMenu(self: Self) bool {
+        return self.object.msgSend(bool, "isExcludedFromWindowsMenu", .{});
+    }
+
+    /// `-[NSWindow setExcludedFromWindowsMenu:]`
+    pub fn setExcludedFromWindowsMenu(self: Self, excluded_from_windows_menu: bool) void {
+        return self.object.msgSend(
+            void,
+            "setExcludedFromWindowsMenu:",
+            .{excluded_from_windows_menu},
+        );
+    }
+
+    /// `-[NSWindow contentView]`
+    pub fn contentView(self: Self) ?View {
+        return self.object.msgSend(?View, "contentView", .{});
+    }
+
+    /// `-[NSWindow setContentView:]`
+    pub fn setContentView(self: Self, content_view: ?View) void {
+        return self.object.msgSend(void, "setContentView:", .{content_view});
+    }
+
+    /// `-[NSWindow windowNumber]`
+    pub fn windowNumber(self: Self) objc.Integer {
+        return self.object.msgSend(objc.Integer, "windowNumber", .{});
+    }
+
+    /// `-[NSWindow styleMask]`
+    pub fn styleMask(self: Self) WindowStyleMask {
+        return self.object.msgSend(WindowStyleMask, "styleMask", .{});
+    }
+
+    /// `-[NSWindow setStyleMask:]`
+    pub fn setStyleMask(self: Self, style_mask: WindowStyleMask) void {
+        return self.object.msgSend(void, "setStyleMask:", .{style_mask});
+    }
+
+    /// `-[NSWindow cascadingReferenceFrame]`
+    pub fn cascadingReferenceFrame(self: Self) cg.Rect {
+        return self.object.msgSend(cg.Rect, "cascadingReferenceFrame", .{});
+    }
+
+    /// `-[NSWindow frame]`
+    pub fn frame(self: Self) cg.Rect {
+        return self.object.msgSend(cg.Rect, "frame", .{});
+    }
+
+    /// `-[NSWindow inLiveResize]`
+    pub fn inLiveResize(self: Self) bool {
+        return self.object.msgSend(bool, "inLiveResize", .{});
+    }
+
+    /// `-[NSWindow resizeIncrements]`
+    pub fn resizeIncrements(self: Self) cg.Size {
+        return self.object.msgSend(cg.Size, "resizeIncrements", .{});
+    }
+
+    /// `-[NSWindow setResizeIncrements:]`
+    pub fn setResizeIncrements(self: Self, resize_increments: cg.Size) void {
+        return self.object.msgSend(void, "setResizeIncrements:", .{resize_increments});
+    }
+
+    /// `-[NSWindow aspectRatio]`
+    pub fn aspectRatio(self: Self) cg.Size {
+        return self.object.msgSend(cg.Size, "aspectRatio", .{});
+    }
+
+    /// `-[NSWindow setAspectRatio:]`
+    pub fn setAspectRatio(self: Self, aspect_ratio: cg.Size) void {
+        return self.object.msgSend(void, "setAspectRatio:", .{aspect_ratio});
+    }
+
+    /// `-[NSWindow contentResizeIncrements]`
+    pub fn contentResizeIncrements(self: Self) cg.Size {
+        return self.object.msgSend(cg.Size, "contentResizeIncrements", .{});
+    }
+
+    /// `-[NSWindow setContentResizeIncrements:]`
+    pub fn setContentResizeIncrements(self: Self, content_resize_increments: cg.Size) void {
+        return self.object.msgSend(
+            void,
+            "setContentResizeIncrements:",
+            .{content_resize_increments},
+        );
+    }
+
+    /// `-[NSWindow contentAspectRatio]`
+    pub fn contentAspectRatio(self: Self) cg.Size {
+        return self.object.msgSend(cg.Size, "contentAspectRatio", .{});
+    }
+
+    /// `-[NSWindow setContentAspectRatio:]`
+    pub fn setContentAspectRatio(self: Self, content_aspect_ratio: cg.Size) void {
+        return self.object.msgSend(void, "setContentAspectRatio:", .{content_aspect_ratio});
+    }
+
+    /// `-[NSWindow viewsNeedDisplay]`
+    pub fn viewsNeedDisplay(self: Self) bool {
+        return self.object.msgSend(bool, "viewsNeedDisplay", .{});
+    }
+
+    /// `-[NSWindow setViewsNeedDisplay:]`
+    pub fn setViewsNeedDisplay(self: Self, views_need_display: bool) void {
+        return self.object.msgSend(void, "setViewsNeedDisplay:", .{views_need_display});
+    }
+
+    /// `-[NSWindow preservesContentDuringLiveResize]`
+    pub fn preservesContentDuringLiveResize(self: Self) bool {
+        return self.object.msgSend(bool, "preservesContentDuringLiveResize", .{});
+    }
+
+    /// `-[NSWindow setPreservesContentDuringLiveResize:]`
+    pub fn setPreservesContentDuringLiveResize(
+        self: Self,
+        preserves_content_during_live_resize: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setPreservesContentDuringLiveResize:",
+            .{preserves_content_during_live_resize},
+        );
+    }
+
+    /// `-[NSWindow firstResponder]`
+    pub fn firstResponder(self: Self) ?Responder {
+        return self.object.msgSend(?Responder, "firstResponder", .{});
+    }
+
+    /// `-[NSWindow resizeFlags]`
+    pub fn resizeFlags(self: Self) EventModifierFlags {
+        return self.object.msgSend(EventModifierFlags, "resizeFlags", .{});
+    }
+
+    /// `-[NSWindow isReleasedWhenClosed]`
+    pub fn isReleasedWhenClosed(self: Self) bool {
+        return self.object.msgSend(bool, "isReleasedWhenClosed", .{});
+    }
+
+    /// `-[NSWindow setReleasedWhenClosed:]`
+    pub fn setReleasedWhenClosed(self: Self, released_when_closed: bool) void {
+        return self.object.msgSend(void, "setReleasedWhenClosed:", .{released_when_closed});
+    }
+
+    /// `-[NSWindow isZoomed]`
+    pub fn isZoomed(self: Self) bool {
+        return self.object.msgSend(bool, "isZoomed", .{});
+    }
+
+    /// `-[NSWindow isMiniaturized]`
+    pub fn isMiniaturized(self: Self) bool {
+        return self.object.msgSend(bool, "isMiniaturized", .{});
+    }
+
+    /// `-[NSWindow backgroundColor]`
+    pub fn backgroundColor(self: Self) Color {
+        return self.object.msgSend(Color, "backgroundColor", .{});
+    }
+
+    /// `-[NSWindow setBackgroundColor:]`
+    pub fn setBackgroundColor(self: Self, background_color: ?Color) void {
+        return self.object.msgSend(void, "setBackgroundColor:", .{background_color});
+    }
+
+    /// `-[NSWindow isMovable]`
+    pub fn isMovable(self: Self) bool {
+        return self.object.msgSend(bool, "isMovable", .{});
+    }
+
+    /// `-[NSWindow setMovable:]`
+    pub fn setMovable(self: Self, movable: bool) void {
+        return self.object.msgSend(void, "setMovable:", .{movable});
+    }
+
+    /// `-[NSWindow isMovableByWindowBackground]`
+    pub fn isMovableByWindowBackground(self: Self) bool {
+        return self.object.msgSend(bool, "isMovableByWindowBackground", .{});
+    }
+
+    /// `-[NSWindow setMovableByWindowBackground:]`
+    pub fn setMovableByWindowBackground(self: Self, movable_by_window_background: bool) void {
+        return self.object.msgSend(
+            void,
+            "setMovableByWindowBackground:",
+            .{movable_by_window_background},
+        );
+    }
+
+    /// `-[NSWindow hidesOnDeactivate]`
+    pub fn hidesOnDeactivate(self: Self) bool {
+        return self.object.msgSend(bool, "hidesOnDeactivate", .{});
+    }
+
+    /// `-[NSWindow setHidesOnDeactivate:]`
+    pub fn setHidesOnDeactivate(self: Self, hides_on_deactivate: bool) void {
+        return self.object.msgSend(void, "setHidesOnDeactivate:", .{hides_on_deactivate});
+    }
+
+    /// `-[NSWindow canHide]`
+    pub fn canHide(self: Self) bool {
+        return self.object.msgSend(bool, "canHide", .{});
+    }
+
+    /// `-[NSWindow setCanHide:]`
+    pub fn setCanHide(self: Self, can_hide: bool) void {
+        return self.object.msgSend(void, "setCanHide:", .{can_hide});
+    }
+
+    /// `-[NSWindow miniwindowImage]`
+    pub fn miniwindowImage(self: Self) ?Image {
+        return self.object.msgSend(?Image, "miniwindowImage", .{});
+    }
+
+    /// `-[NSWindow setMiniwindowImage:]`
+    pub fn setMiniwindowImage(self: Self, miniwindow_image: ?Image) void {
+        return self.object.msgSend(void, "setMiniwindowImage:", .{miniwindow_image});
+    }
+
+    /// `-[NSWindow miniwindowTitle]`
+    pub fn miniwindowTitle(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "miniwindowTitle", .{});
+    }
+
+    /// `-[NSWindow setMiniwindowTitle:]`
+    pub fn setMiniwindowTitle(self: Self, miniwindow_title: ?foundation.String) void {
+        return self.object.msgSend(void, "setMiniwindowTitle:", .{miniwindow_title});
+    }
+
+    /// `-[NSWindow dockTile]`
+    pub fn dockTile(self: Self) objc.Object {
+        return self.object.msgSend(objc.Object, "dockTile", .{});
+    }
+
+    /// `-[NSWindow isDocumentEdited]`
+    pub fn isDocumentEdited(self: Self) bool {
+        return self.object.msgSend(bool, "isDocumentEdited", .{});
+    }
+
+    /// `-[NSWindow setDocumentEdited:]`
+    pub fn setDocumentEdited(self: Self, document_edited: bool) void {
+        return self.object.msgSend(void, "setDocumentEdited:", .{document_edited});
+    }
+
+    /// `-[NSWindow isVisible]`
+    pub fn isVisible(self: Self) bool {
+        return self.object.msgSend(bool, "isVisible", .{});
+    }
+
+    /// `-[NSWindow isKeyWindow]`
+    pub fn isKeyWindow(self: Self) bool {
+        return self.object.msgSend(bool, "isKeyWindow", .{});
+    }
+
+    /// `-[NSWindow isMainWindow]`
+    pub fn isMainWindow(self: Self) bool {
+        return self.object.msgSend(bool, "isMainWindow", .{});
+    }
+
+    /// `-[NSWindow canBecomeKeyWindow]`
+    pub fn canBecomeKeyWindow(self: Self) bool {
+        return self.object.msgSend(bool, "canBecomeKeyWindow", .{});
+    }
+
+    /// `-[NSWindow canBecomeMainWindow]`
+    pub fn canBecomeMainWindow(self: Self) bool {
+        return self.object.msgSend(bool, "canBecomeMainWindow", .{});
+    }
+
+    /// `-[NSWindow preventsApplicationTerminationWhenModal]`
+    pub fn preventsApplicationTerminationWhenModal(self: Self) bool {
+        return self.object.msgSend(bool, "preventsApplicationTerminationWhenModal", .{});
+    }
+
+    /// `-[NSWindow setPreventsApplicationTerminationWhenModal:]`
+    pub fn setPreventsApplicationTerminationWhenModal(
+        self: Self,
+        prevents_application_termination_when_modal: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setPreventsApplicationTerminationWhenModal:",
+            .{prevents_application_termination_when_modal},
+        );
+    }
+
+    /// `-[NSWindow backingScaleFactor]`
+    pub fn backingScaleFactor(self: Self) cg.Float {
+        return self.object.msgSend(cg.Float, "backingScaleFactor", .{});
+    }
+
+    /// `-[NSWindow allowsToolTipsWhenApplicationIsInactive]`
+    pub fn allowsToolTipsWhenApplicationIsInactive(self: Self) bool {
+        return self.object.msgSend(bool, "allowsToolTipsWhenApplicationIsInactive", .{});
+    }
+
+    /// `-[NSWindow setAllowsToolTipsWhenApplicationIsInactive:]`
+    pub fn setAllowsToolTipsWhenApplicationIsInactive(
+        self: Self,
+        allows_tool_tips_when_application_is_inactive: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAllowsToolTipsWhenApplicationIsInactive:",
+            .{allows_tool_tips_when_application_is_inactive},
+        );
+    }
+
+    /// `-[NSWindow backingType]`
+    pub fn backingType(self: Self) BackingStoreType {
+        return self.object.msgSend(BackingStoreType, "backingType", .{});
+    }
+
+    /// `-[NSWindow setBackingType:]`
+    pub fn setBackingType(self: Self, backing_type: BackingStoreType) void {
+        return self.object.msgSend(void, "setBackingType:", .{backing_type});
+    }
+
+    /// `-[NSWindow level]`
+    pub fn level(self: Self) objc.Integer {
+        return self.object.msgSend(objc.Integer, "level", .{});
+    }
+
+    /// `-[NSWindow setLevel:]`
+    pub fn setLevel(self: Self, level_: objc.Integer) void {
+        return self.object.msgSend(void, "setLevel:", .{level_});
+    }
+
+    /// `-[NSWindow depthLimit]`
+    pub fn depthLimit(self: Self) WindowDepth {
+        return self.object.msgSend(WindowDepth, "depthLimit", .{});
+    }
+
+    /// `-[NSWindow setDepthLimit:]`
+    pub fn setDepthLimit(self: Self, depth_limit: WindowDepth) void {
+        return self.object.msgSend(void, "setDepthLimit:", .{depth_limit});
+    }
+
+    /// `-[NSWindow hasDynamicDepthLimit]`
+    pub fn hasDynamicDepthLimit(self: Self) bool {
+        return self.object.msgSend(bool, "hasDynamicDepthLimit", .{});
+    }
+
+    /// `-[NSWindow screen]`
+    pub fn screen(self: Self) ?Screen {
+        return self.object.msgSend(?Screen, "screen", .{});
+    }
+
+    /// `-[NSWindow deepestScreen]`
+    pub fn deepestScreen(self: Self) ?Screen {
+        return self.object.msgSend(?Screen, "deepestScreen", .{});
+    }
+
+    /// `-[NSWindow hasShadow]`
+    pub fn hasShadow(self: Self) bool {
+        return self.object.msgSend(bool, "hasShadow", .{});
+    }
+
+    /// `-[NSWindow setHasShadow:]`
+    pub fn setHasShadow(self: Self, has_shadow: bool) void {
+        return self.object.msgSend(void, "setHasShadow:", .{has_shadow});
+    }
+
+    /// `-[NSWindow alphaValue]`
+    pub fn alphaValue(self: Self) cg.Float {
+        return self.object.msgSend(cg.Float, "alphaValue", .{});
+    }
+
+    /// `-[NSWindow setAlphaValue:]`
+    pub fn setAlphaValue(self: Self, alpha_value: cg.Float) void {
+        return self.object.msgSend(void, "setAlphaValue:", .{alpha_value});
+    }
+
+    /// `-[NSWindow isOpaque]`
+    pub fn isOpaque(self: Self) bool {
+        return self.object.msgSend(bool, "isOpaque", .{});
+    }
+
+    /// `-[NSWindow setOpaque:]`
+    pub fn setOpaque(self: Self, @"opaque": bool) void {
+        return self.object.msgSend(void, "setOpaque:", .{@"opaque"});
+    }
+
+    /// `-[NSWindow sharingType]`
+    pub fn sharingType(self: Self) WindowSharingType {
+        return self.object.msgSend(WindowSharingType, "sharingType", .{});
+    }
+
+    /// `-[NSWindow setSharingType:]`
+    pub fn setSharingType(self: Self, sharing_type: WindowSharingType) void {
+        return self.object.msgSend(void, "setSharingType:", .{sharing_type});
+    }
+
+    /// `-[NSWindow allowsConcurrentViewDrawing]`
+    pub fn allowsConcurrentViewDrawing(self: Self) bool {
+        return self.object.msgSend(bool, "allowsConcurrentViewDrawing", .{});
+    }
+
+    /// `-[NSWindow setAllowsConcurrentViewDrawing:]`
+    pub fn setAllowsConcurrentViewDrawing(self: Self, allows_concurrent_view_drawing: bool) void {
+        return self.object.msgSend(
+            void,
+            "setAllowsConcurrentViewDrawing:",
+            .{allows_concurrent_view_drawing},
+        );
+    }
+
+    /// `-[NSWindow displaysWhenScreenProfileChanges]`
+    pub fn displaysWhenScreenProfileChanges(self: Self) bool {
+        return self.object.msgSend(bool, "displaysWhenScreenProfileChanges", .{});
+    }
+
+    /// `-[NSWindow setDisplaysWhenScreenProfileChanges:]`
+    pub fn setDisplaysWhenScreenProfileChanges(
+        self: Self,
+        displays_when_screen_profile_changes: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setDisplaysWhenScreenProfileChanges:",
+            .{displays_when_screen_profile_changes},
+        );
+    }
+
+    /// `-[NSWindow canBecomeVisibleWithoutLogin]`
+    pub fn canBecomeVisibleWithoutLogin(self: Self) bool {
+        return self.object.msgSend(bool, "canBecomeVisibleWithoutLogin", .{});
+    }
+
+    /// `-[NSWindow setCanBecomeVisibleWithoutLogin:]`
+    pub fn setCanBecomeVisibleWithoutLogin(
+        self: Self,
+        can_become_visible_without_login: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setCanBecomeVisibleWithoutLogin:",
+            .{can_become_visible_without_login},
+        );
+    }
+
+    /// `-[NSWindow collectionBehavior]`
+    pub fn collectionBehavior(self: Self) WindowCollectionBehavior {
+        return self.object.msgSend(WindowCollectionBehavior, "collectionBehavior", .{});
+    }
+
+    /// `-[NSWindow setCollectionBehavior:]`
+    pub fn setCollectionBehavior(self: Self, collection_behavior: WindowCollectionBehavior) void {
+        return self.object.msgSend(void, "setCollectionBehavior:", .{collection_behavior});
+    }
+
+    /// `-[NSWindow animationBehavior]`
+    pub fn animationBehavior(self: Self) WindowAnimationBehavior {
+        return self.object.msgSend(WindowAnimationBehavior, "animationBehavior", .{});
+    }
+
+    /// `-[NSWindow setAnimationBehavior:]`
+    pub fn setAnimationBehavior(self: Self, animation_behavior: WindowAnimationBehavior) void {
+        return self.object.msgSend(void, "setAnimationBehavior:", .{animation_behavior});
+    }
+
+    /// `-[NSWindow isOnActiveSpace]`
+    pub fn isOnActiveSpace(self: Self) bool {
+        return self.object.msgSend(bool, "isOnActiveSpace", .{});
+    }
+
+    /// `-[NSWindow stringWithSavedFrame]`
+    pub fn stringWithSavedFrame(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "stringWithSavedFrame", .{});
+    }
+
+    /// `-[NSWindow frameAutosaveName]`
+    pub fn frameAutosaveName(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "frameAutosaveName", .{});
+    }
+
+    /// `-[NSWindow minSize]`
+    pub fn minSize(self: Self) cg.Size {
+        return self.object.msgSend(cg.Size, "minSize", .{});
+    }
+
+    /// `-[NSWindow setMinSize:]`
+    pub fn setMinSize(self: Self, min_size: cg.Size) void {
+        return self.object.msgSend(void, "setMinSize:", .{min_size});
+    }
+
+    /// `-[NSWindow maxSize]`
+    pub fn maxSize(self: Self) cg.Size {
+        return self.object.msgSend(cg.Size, "maxSize", .{});
+    }
+
+    /// `-[NSWindow setMaxSize:]`
+    pub fn setMaxSize(self: Self, max_size: cg.Size) void {
+        return self.object.msgSend(void, "setMaxSize:", .{max_size});
+    }
+
+    /// `-[NSWindow contentMinSize]`
+    pub fn contentMinSize(self: Self) cg.Size {
+        return self.object.msgSend(cg.Size, "contentMinSize", .{});
+    }
+
+    /// `-[NSWindow setContentMinSize:]`
+    pub fn setContentMinSize(self: Self, content_min_size: cg.Size) void {
+        return self.object.msgSend(void, "setContentMinSize:", .{content_min_size});
+    }
+
+    /// `-[NSWindow contentMaxSize]`
+    pub fn contentMaxSize(self: Self) cg.Size {
+        return self.object.msgSend(cg.Size, "contentMaxSize", .{});
+    }
+
+    /// `-[NSWindow setContentMaxSize:]`
+    pub fn setContentMaxSize(self: Self, content_max_size: cg.Size) void {
+        return self.object.msgSend(void, "setContentMaxSize:", .{content_max_size});
+    }
+
+    /// `-[NSWindow minFullScreenContentSize]`
+    pub fn minFullScreenContentSize(self: Self) cg.Size {
+        return self.object.msgSend(cg.Size, "minFullScreenContentSize", .{});
+    }
+
+    /// `-[NSWindow setMinFullScreenContentSize:]`
+    pub fn setMinFullScreenContentSize(self: Self, min_full_screen_content_size: cg.Size) void {
+        return self.object.msgSend(
+            void,
+            "setMinFullScreenContentSize:",
+            .{min_full_screen_content_size},
+        );
+    }
+
+    /// `-[NSWindow maxFullScreenContentSize]`
+    pub fn maxFullScreenContentSize(self: Self) cg.Size {
+        return self.object.msgSend(cg.Size, "maxFullScreenContentSize", .{});
+    }
+
+    /// `-[NSWindow setMaxFullScreenContentSize:]`
+    pub fn setMaxFullScreenContentSize(self: Self, max_full_screen_content_size: cg.Size) void {
+        return self.object.msgSend(
+            void,
+            "setMaxFullScreenContentSize:",
+            .{max_full_screen_content_size},
+        );
+    }
+
+    /// `-[NSWindow deviceDescription]`
+    pub fn deviceDescription(self: Self) foundation.Dictionary(objc.Object, objc.Object) {
+        return self.object.msgSend(
+            foundation.Dictionary(objc.Object, objc.Object),
+            "deviceDescription",
+            .{},
+        );
+    }
+
+    /// `-[NSWindow windowController]`
+    pub fn windowController(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "windowController", .{});
+    }
+
+    /// `-[NSWindow setWindowController:]`
+    pub fn setWindowController(self: Self, window_controller: ?objc.Object) void {
+        return self.object.msgSend(void, "setWindowController:", .{window_controller});
+    }
+
+    /// `-[NSWindow sheets]`
+    pub fn sheets(self: Self) foundation.Array(Window) {
+        return self.object.msgSend(foundation.Array(Window), "sheets", .{});
+    }
+
+    /// `-[NSWindow attachedSheet]`
+    pub fn attachedSheet(self: Self) ?Window {
+        return self.object.msgSend(?Window, "attachedSheet", .{});
+    }
+
+    /// `-[NSWindow isSheet]`
+    pub fn isSheet(self: Self) bool {
+        return self.object.msgSend(bool, "isSheet", .{});
+    }
+
+    /// `-[NSWindow sheetParent]`
+    pub fn sheetParent(self: Self) ?Window {
+        return self.object.msgSend(?Window, "sheetParent", .{});
+    }
+
+    /// `-[NSWindow childWindows]`
+    pub fn childWindows(self: Self) ?foundation.Array(Window) {
+        return self.object.msgSend(?foundation.Array(Window), "childWindows", .{});
+    }
+
+    /// `-[NSWindow parentWindow]`
+    pub fn parentWindow(self: Self) ?Window {
+        return self.object.msgSend(?Window, "parentWindow", .{});
+    }
+
+    /// `-[NSWindow setParentWindow:]`
+    pub fn setParentWindow(self: Self, parent_window: ?Window) void {
+        return self.object.msgSend(void, "setParentWindow:", .{parent_window});
+    }
+
+    /// `-[NSWindow appearanceSource]`
+    pub fn appearanceSource(self: Self) objc.Object {
+        return self.object.msgSend(objc.Object, "appearanceSource", .{});
+    }
+
+    /// `-[NSWindow setAppearanceSource:]`
+    pub fn setAppearanceSource(self: Self, appearance_source: ?objc.Object) void {
+        return self.object.msgSend(void, "setAppearanceSource:", .{appearance_source});
+    }
+
+    /// `-[NSWindow colorSpace]`
+    pub fn colorSpace(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "colorSpace", .{});
+    }
+
+    /// `-[NSWindow setColorSpace:]`
+    pub fn setColorSpace(self: Self, color_space: ?objc.Object) void {
+        return self.object.msgSend(void, "setColorSpace:", .{color_space});
+    }
+
+    /// `-[NSWindow occlusionState]`
+    pub fn occlusionState(self: Self) WindowOcclusionState {
+        return self.object.msgSend(WindowOcclusionState, "occlusionState", .{});
+    }
+
+    /// `-[NSWindow titlebarSeparatorStyle]`
+    pub fn titlebarSeparatorStyle(self: Self) TitlebarSeparatorStyle {
+        return self.object.msgSend(TitlebarSeparatorStyle, "titlebarSeparatorStyle", .{});
+    }
+
+    /// `-[NSWindow setTitlebarSeparatorStyle:]`
+    pub fn setTitlebarSeparatorStyle(
+        self: Self,
+        titlebar_separator_style: TitlebarSeparatorStyle,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setTitlebarSeparatorStyle:",
+            .{titlebar_separator_style},
+        );
+    }
+
+    /// `-[NSWindow contentViewController]`
+    pub fn contentViewController(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "contentViewController", .{});
+    }
+
+    /// `-[NSWindow setContentViewController:]`
+    pub fn setContentViewController(self: Self, content_view_controller: ?objc.Object) void {
+        return self.object.msgSend(void, "setContentViewController:", .{content_view_controller});
+    }
+
+    /// `-[NSWindow initialFirstResponder]`
+    pub fn initialFirstResponder(self: Self) ?View {
+        return self.object.msgSend(?View, "initialFirstResponder", .{});
+    }
+
+    /// `-[NSWindow setInitialFirstResponder:]`
+    pub fn setInitialFirstResponder(self: Self, initial_first_responder: ?View) void {
+        return self.object.msgSend(void, "setInitialFirstResponder:", .{initial_first_responder});
+    }
+
+    /// `-[NSWindow keyViewSelectionDirection]`
+    pub fn keyViewSelectionDirection(self: Self) SelectionDirection {
+        return self.object.msgSend(SelectionDirection, "keyViewSelectionDirection", .{});
+    }
+
+    /// `-[NSWindow defaultButtonCell]`
+    pub fn defaultButtonCell(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "defaultButtonCell", .{});
+    }
+
+    /// `-[NSWindow setDefaultButtonCell:]`
+    pub fn setDefaultButtonCell(self: Self, default_button_cell: ?objc.Object) void {
+        return self.object.msgSend(void, "setDefaultButtonCell:", .{default_button_cell});
+    }
+
+    /// `-[NSWindow autorecalculatesKeyViewLoop]`
+    pub fn autorecalculatesKeyViewLoop(self: Self) bool {
+        return self.object.msgSend(bool, "autorecalculatesKeyViewLoop", .{});
+    }
+
+    /// `-[NSWindow setAutorecalculatesKeyViewLoop:]`
+    pub fn setAutorecalculatesKeyViewLoop(self: Self, autorecalculates_key_view_loop: bool) void {
+        return self.object.msgSend(
+            void,
+            "setAutorecalculatesKeyViewLoop:",
+            .{autorecalculates_key_view_loop},
+        );
+    }
+
+    /// `-[NSWindow toolbar]`
+    pub fn toolbar(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "toolbar", .{});
+    }
+
+    /// `-[NSWindow setToolbar:]`
+    pub fn setToolbar(self: Self, toolbar_: ?objc.Object) void {
+        return self.object.msgSend(void, "setToolbar:", .{toolbar_});
+    }
+
+    /// `-[NSWindow showsToolbarButton]`
+    pub fn showsToolbarButton(self: Self) bool {
+        return self.object.msgSend(bool, "showsToolbarButton", .{});
+    }
+
+    /// `-[NSWindow setShowsToolbarButton:]`
+    pub fn setShowsToolbarButton(self: Self, shows_toolbar_button: bool) void {
+        return self.object.msgSend(void, "setShowsToolbarButton:", .{shows_toolbar_button});
+    }
+
+    /// `+[NSWindow allowsAutomaticWindowTabbing]`
+    pub fn allowsAutomaticWindowTabbing() bool {
+        return class().msgSend(bool, "allowsAutomaticWindowTabbing", .{});
+    }
+
+    /// `+[NSWindow setAllowsAutomaticWindowTabbing:]`
+    pub fn setAllowsAutomaticWindowTabbing(allows_automatic_window_tabbing: bool) void {
+        return class().msgSend(
+            void,
+            "setAllowsAutomaticWindowTabbing:",
+            .{allows_automatic_window_tabbing},
+        );
+    }
+
+    /// `+[NSWindow userTabbingPreference]`
+    pub fn userTabbingPreference() WindowUserTabbingPreference {
+        return class().msgSend(WindowUserTabbingPreference, "userTabbingPreference", .{});
+    }
+
+    /// `-[NSWindow tabbingMode]`
+    pub fn tabbingMode(self: Self) WindowTabbingMode {
+        return self.object.msgSend(WindowTabbingMode, "tabbingMode", .{});
+    }
+
+    /// `-[NSWindow setTabbingMode:]`
+    pub fn setTabbingMode(self: Self, tabbing_mode: WindowTabbingMode) void {
+        return self.object.msgSend(void, "setTabbingMode:", .{tabbing_mode});
+    }
+
+    /// `-[NSWindow tabbingIdentifier]`
+    pub fn tabbingIdentifier(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "tabbingIdentifier", .{});
+    }
+
+    /// `-[NSWindow setTabbingIdentifier:]`
+    pub fn setTabbingIdentifier(self: Self, tabbing_identifier: foundation.String) void {
+        return self.object.msgSend(void, "setTabbingIdentifier:", .{tabbing_identifier});
+    }
+
+    /// `-[NSWindow tabbedWindows]`
+    pub fn tabbedWindows(self: Self) ?foundation.Array(Window) {
+        return self.object.msgSend(?foundation.Array(Window), "tabbedWindows", .{});
+    }
+
+    /// `-[NSWindow tab]`
+    pub fn tab(self: Self) objc.Object {
+        return self.object.msgSend(objc.Object, "tab", .{});
+    }
+
+    /// `-[NSWindow tabGroup]`
+    pub fn tabGroup(self: Self) objc.Object {
+        return self.object.msgSend(objc.Object, "tabGroup", .{});
+    }
+
+    /// `-[NSWindow hasActiveWindowSharingSession]`
+    pub fn hasActiveWindowSharingSession(self: Self) bool {
+        return self.object.msgSend(bool, "hasActiveWindowSharingSession", .{});
+    }
+
+    /// `-[NSWindow windowTitlebarLayoutDirection]`
+    pub fn windowTitlebarLayoutDirection(self: Self) UserInterfaceLayoutDirection {
+        return self.object.msgSend(
+            UserInterfaceLayoutDirection,
+            "windowTitlebarLayoutDirection",
+            .{},
+        );
+    }
+
+    /// `-[NSWindow trackEventsMatchingMask:timeout:mode:handler:]`
+    pub fn trackEventsMatchingMaskTimeoutModeHandler(
+        self: Self,
+        mask: EventMask,
+        timeout: f64,
+        mode: foundation.String,
+        tracking_handler: objc.BlockRef(fn (?Event, ?*bool) void),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "trackEventsMatchingMask:timeout:mode:handler:",
+            .{ mask, timeout, mode, tracking_handler },
+        );
+    }
+
+    /// `-[NSWindow nextEventMatchingMask:]`
+    pub fn nextEventMatchingMask(self: Self, mask: EventMask) ?Event {
+        return self.object.msgSend(?Event, "nextEventMatchingMask:", .{mask});
+    }
+
+    /// `-[NSWindow nextEventMatchingMask:untilDate:inMode:dequeue:]`
+    pub fn nextEventMatchingMaskUntilDateInModeDequeue(
+        self: Self,
+        mask: EventMask,
+        expiration: ?objc.Object,
+        mode: foundation.String,
+        deq_flag: bool,
+    ) ?Event {
+        return self.object.msgSend(
+            ?Event,
+            "nextEventMatchingMask:untilDate:inMode:dequeue:",
+            .{ mask, expiration, mode, deq_flag },
+        );
+    }
+
+    /// `-[NSWindow discardEventsMatchingMask:beforeEvent:]`
+    pub fn discardEventsMatchingMaskBeforeEvent(
+        self: Self,
+        mask: EventMask,
+        last_event: ?Event,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "discardEventsMatchingMask:beforeEvent:",
+            .{ mask, last_event },
+        );
+    }
+
+    /// `-[NSWindow postEvent:atStart:]`
+    pub fn postEventAtStart(self: Self, event: Event, flag: bool) void {
+        return self.object.msgSend(void, "postEvent:atStart:", .{ event, flag });
+    }
+
+    /// `-[NSWindow sendEvent:]`
+    pub fn sendEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "sendEvent:", .{event});
+    }
+
+    /// `-[NSWindow currentEvent]`
+    pub fn currentEvent(self: Self) ?Event {
+        return self.object.msgSend(?Event, "currentEvent", .{});
+    }
+
+    /// `-[NSWindow acceptsMouseMovedEvents]`
+    pub fn acceptsMouseMovedEvents(self: Self) bool {
+        return self.object.msgSend(bool, "acceptsMouseMovedEvents", .{});
+    }
+
+    /// `-[NSWindow setAcceptsMouseMovedEvents:]`
+    pub fn setAcceptsMouseMovedEvents(self: Self, accepts_mouse_moved_events: bool) void {
+        return self.object.msgSend(
+            void,
+            "setAcceptsMouseMovedEvents:",
+            .{accepts_mouse_moved_events},
+        );
+    }
+
+    /// `-[NSWindow ignoresMouseEvents]`
+    pub fn ignoresMouseEvents(self: Self) bool {
+        return self.object.msgSend(bool, "ignoresMouseEvents", .{});
+    }
+
+    /// `-[NSWindow setIgnoresMouseEvents:]`
+    pub fn setIgnoresMouseEvents(self: Self, ignores_mouse_events: bool) void {
+        return self.object.msgSend(void, "setIgnoresMouseEvents:", .{ignores_mouse_events});
+    }
+
+    /// `-[NSWindow mouseLocationOutsideOfEventStream]`
+    pub fn mouseLocationOutsideOfEventStream(self: Self) cg.Point {
+        return self.object.msgSend(cg.Point, "mouseLocationOutsideOfEventStream", .{});
+    }
+
+    /// `-[NSWindow disableCursorRects]`
+    pub fn disableCursorRects(self: Self) void {
+        return self.object.msgSend(void, "disableCursorRects", .{});
+    }
+
+    /// `-[NSWindow enableCursorRects]`
+    pub fn enableCursorRects(self: Self) void {
+        return self.object.msgSend(void, "enableCursorRects", .{});
+    }
+
+    /// `-[NSWindow discardCursorRects]`
+    pub fn discardCursorRects(self: Self) void {
+        return self.object.msgSend(void, "discardCursorRects", .{});
+    }
+
+    /// `-[NSWindow invalidateCursorRectsForView:]`
+    pub fn invalidateCursorRectsForView(self: Self, view: View) void {
+        return self.object.msgSend(void, "invalidateCursorRectsForView:", .{view});
+    }
+
+    /// `-[NSWindow resetCursorRects]`
+    pub fn resetCursorRects(self: Self) void {
+        return self.object.msgSend(void, "resetCursorRects", .{});
+    }
+
+    /// `-[NSWindow areCursorRectsEnabled]`
+    pub fn areCursorRectsEnabled(self: Self) bool {
+        return self.object.msgSend(bool, "areCursorRectsEnabled", .{});
+    }
+
+    /// `-[NSWindow beginDraggingSessionWithItems:event:source:]`
+    pub fn beginDraggingSessionWithItemsEventSource(
+        self: Self,
+        items: foundation.Array(objc.Object),
+        event: Event,
+        source: objc.Object,
+    ) objc.Object {
+        return self.object.msgSend(
+            objc.Object,
+            "beginDraggingSessionWithItems:event:source:",
+            .{ items, event, source },
+        );
+    }
+
+    /// `-[NSWindow dragImage:at:offset:event:pasteboard:source:slideBack:]`
+    pub fn dragImageAtOffsetEventPasteboardSourceSlideBack(
+        self: Self,
+        image: Image,
+        base_location: cg.Point,
+        initial_offset: cg.Size,
+        event: Event,
+        pboard: Pasteboard,
+        source_obj: objc.Object,
+        slide_flag: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "dragImage:at:offset:event:pasteboard:source:slideBack:",
+            .{ image, base_location, initial_offset, event, pboard, source_obj, slide_flag },
+        );
+    }
+
+    /// `-[NSWindow registerForDraggedTypes:]`
+    pub fn registerForDraggedTypes(self: Self, new_types: foundation.Array(objc.Object)) void {
+        return self.object.msgSend(void, "registerForDraggedTypes:", .{new_types});
+    }
+
+    /// `-[NSWindow unregisterDraggedTypes]`
+    pub fn unregisterDraggedTypes(self: Self) void {
+        return self.object.msgSend(void, "unregisterDraggedTypes", .{});
+    }
+
+    /// `-[NSWindow displayLinkWithTarget:selector:]`
+    pub fn displayLinkWithTargetSelector(
+        self: Self,
+        target: objc.Object,
+        selector: objc.Sel,
+    ) objc.Object {
+        return self.object.msgSend(
+            objc.Object,
+            "displayLinkWithTarget:selector:",
+            .{ target, selector },
+        );
+    }
+
+    /// `-[NSWindow disablesDirectTouchSystemGestures]`
+    pub fn disablesDirectTouchSystemGestures(self: Self) bool {
+        return self.object.msgSend(bool, "disablesDirectTouchSystemGestures", .{});
+    }
+
+    /// `-[NSWindow setDisablesDirectTouchSystemGestures:]`
+    pub fn setDisablesDirectTouchSystemGestures(
+        self: Self,
+        disables_direct_touch_system_gestures: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setDisablesDirectTouchSystemGestures:",
+            .{disables_direct_touch_system_gestures},
+        );
+    }
+
+    /// `-[NSWindow cacheImageInRect:]`
+    pub fn cacheImageInRect(self: Self, rect: cg.Rect) void {
+        return self.object.msgSend(void, "cacheImageInRect:", .{rect});
+    }
+
+    /// `-[NSWindow restoreCachedImage]`
+    pub fn restoreCachedImage(self: Self) void {
+        return self.object.msgSend(void, "restoreCachedImage", .{});
+    }
+
+    /// `-[NSWindow discardCachedImage]`
+    pub fn discardCachedImage(self: Self) void {
+        return self.object.msgSend(void, "discardCachedImage", .{});
+    }
+
+    /// `+[NSWindow menuChanged:]`
+    pub fn menuChanged(menu_: Menu) void {
+        return class().msgSend(void, "menuChanged:", .{menu_});
+    }
+
+    /// `-[NSWindow gState]`
+    pub fn gState(self: Self) objc.Integer {
+        return self.object.msgSend(objc.Integer, "gState", .{});
+    }
+
+    /// `-[NSWindow convertBaseToScreen:]`
+    pub fn convertBaseToScreen(self: Self, point: cg.Point) cg.Point {
+        return self.object.msgSend(cg.Point, "convertBaseToScreen:", .{point});
+    }
+
+    /// `-[NSWindow convertScreenToBase:]`
+    pub fn convertScreenToBase(self: Self, point: cg.Point) cg.Point {
+        return self.object.msgSend(cg.Point, "convertScreenToBase:", .{point});
+    }
+
+    /// `-[NSWindow userSpaceScaleFactor]`
+    pub fn userSpaceScaleFactor(self: Self) cg.Float {
+        return self.object.msgSend(cg.Float, "userSpaceScaleFactor", .{});
+    }
+
+    /// `-[NSWindow useOptimizedDrawing:]`
+    pub fn useOptimizedDrawing(self: Self, flag: bool) void {
+        return self.object.msgSend(void, "useOptimizedDrawing:", .{flag});
+    }
+
+    /// `-[NSWindow canStoreColor]`
+    pub fn canStoreColor(self: Self) bool {
+        return self.object.msgSend(bool, "canStoreColor", .{});
+    }
+
+    /// `-[NSWindow disableFlushWindow]`
+    pub fn disableFlushWindow(self: Self) void {
+        return self.object.msgSend(void, "disableFlushWindow", .{});
+    }
+
+    /// `-[NSWindow enableFlushWindow]`
+    pub fn enableFlushWindow(self: Self) void {
+        return self.object.msgSend(void, "enableFlushWindow", .{});
+    }
+
+    /// `-[NSWindow flushWindow]`
+    pub fn flushWindow(self: Self) void {
+        return self.object.msgSend(void, "flushWindow", .{});
+    }
+
+    /// `-[NSWindow flushWindowIfNeeded]`
+    pub fn flushWindowIfNeeded(self: Self) void {
+        return self.object.msgSend(void, "flushWindowIfNeeded", .{});
+    }
+
+    /// `-[NSWindow initWithWindowRef:]`
+    pub fn initWithWindowRef(self: Self, window_ref: ?*anyopaque) ?Window {
+        return self.object.msgSend(?Window, "initWithWindowRef:", .{window_ref});
+    }
+
+    /// `-[NSWindow disableScreenUpdatesUntilFlush]`
+    pub fn disableScreenUpdatesUntilFlush(self: Self) void {
+        return self.object.msgSend(void, "disableScreenUpdatesUntilFlush", .{});
+    }
+
+    /// `-[NSWindow isFlushWindowDisabled]`
+    pub fn isFlushWindowDisabled(self: Self) bool {
+        return self.object.msgSend(bool, "isFlushWindowDisabled", .{});
+    }
+
+    /// `-[NSWindow isAutodisplay]`
+    pub fn isAutodisplay(self: Self) bool {
+        return self.object.msgSend(bool, "isAutodisplay", .{});
+    }
+
+    /// `-[NSWindow setAutodisplay:]`
+    pub fn setAutodisplay(self: Self, autodisplay: bool) void {
+        return self.object.msgSend(void, "setAutodisplay:", .{autodisplay});
+    }
+
+    /// `-[NSWindow graphicsContext]`
+    pub fn graphicsContext(self: Self) ?GraphicsContext {
+        return self.object.msgSend(?GraphicsContext, "graphicsContext", .{});
+    }
+
+    /// `-[NSWindow isOneShot]`
+    pub fn isOneShot(self: Self) bool {
+        return self.object.msgSend(bool, "isOneShot", .{});
+    }
+
+    /// `-[NSWindow setOneShot:]`
+    pub fn setOneShot(self: Self, one_shot: bool) void {
+        return self.object.msgSend(void, "setOneShot:", .{one_shot});
+    }
+
+    /// `-[NSWindow preferredBackingLocation]`
+    pub fn preferredBackingLocation(self: Self) WindowBackingLocation {
+        return self.object.msgSend(WindowBackingLocation, "preferredBackingLocation", .{});
+    }
+
+    /// `-[NSWindow setPreferredBackingLocation:]`
+    pub fn setPreferredBackingLocation(
+        self: Self,
+        preferred_backing_location: WindowBackingLocation,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setPreferredBackingLocation:",
+            .{preferred_backing_location},
+        );
+    }
+
+    /// `-[NSWindow backingLocation]`
+    pub fn backingLocation(self: Self) WindowBackingLocation {
+        return self.object.msgSend(WindowBackingLocation, "backingLocation", .{});
+    }
+
+    /// `-[NSWindow showsResizeIndicator]`
+    pub fn showsResizeIndicator(self: Self) bool {
+        return self.object.msgSend(bool, "showsResizeIndicator", .{});
+    }
+
+    /// `-[NSWindow setShowsResizeIndicator:]`
+    pub fn setShowsResizeIndicator(self: Self, shows_resize_indicator: bool) void {
+        return self.object.msgSend(void, "setShowsResizeIndicator:", .{shows_resize_indicator});
+    }
+
+    /// `-[NSWindow windowRef]`
+    pub fn windowRef(self: Self) ?*anyopaque {
+        return self.object.msgSend(?*anyopaque, "windowRef", .{});
+    }
+
+    /// `-[NSWindow updateConstraintsIfNeeded]`
+    pub fn updateConstraintsIfNeeded(self: Self) void {
+        return self.object.msgSend(void, "updateConstraintsIfNeeded", .{});
+    }
+
+    /// `-[NSWindow layoutIfNeeded]`
+    pub fn layoutIfNeeded(self: Self) void {
+        return self.object.msgSend(void, "layoutIfNeeded", .{});
+    }
+
+    /// `-[NSWindow anchorAttributeForOrientation:]`
+    pub fn anchorAttributeForOrientation(
+        self: Self,
+        orientation: LayoutConstraintOrientation,
+    ) LayoutAttribute {
+        return self.object.msgSend(
+            LayoutAttribute,
+            "anchorAttributeForOrientation:",
+            .{orientation},
+        );
+    }
+
+    /// `-[NSWindow setAnchorAttribute:forOrientation:]`
+    pub fn setAnchorAttributeForOrientation(
+        self: Self,
+        attr: LayoutAttribute,
+        orientation: LayoutConstraintOrientation,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAnchorAttribute:forOrientation:",
+            .{ attr, orientation },
+        );
+    }
+
+    /// `-[NSWindow visualizeConstraints:]`
+    pub fn visualizeConstraints(self: Self, constraints: ?foundation.Array(objc.Object)) void {
+        return self.object.msgSend(void, "visualizeConstraints:", .{constraints});
+    }
+
+    /// `-[NSWindow drawers]`
+    pub fn drawers(self: Self) ?foundation.Array(objc.Object) {
+        return self.object.msgSend(?foundation.Array(objc.Object), "drawers", .{});
+    }
+
+    /// `-[NSWindow setIsMiniaturized:]`
+    pub fn setIsMiniaturized(self: Self, flag: bool) void {
+        return self.object.msgSend(void, "setIsMiniaturized:", .{flag});
+    }
+
+    /// `-[NSWindow setIsVisible:]`
+    pub fn setIsVisible(self: Self, flag: bool) void {
+        return self.object.msgSend(void, "setIsVisible:", .{flag});
+    }
+
+    /// `-[NSWindow setIsZoomed:]`
+    pub fn setIsZoomed(self: Self, flag: bool) void {
+        return self.object.msgSend(void, "setIsZoomed:", .{flag});
+    }
+
+    /// `-[NSWindow handleCloseScriptCommand:]`
+    pub fn handleCloseScriptCommand(self: Self, command: objc.Object) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "handleCloseScriptCommand:", .{command});
+    }
+
+    /// `-[NSWindow handlePrintScriptCommand:]`
+    pub fn handlePrintScriptCommand(self: Self, command: objc.Object) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "handlePrintScriptCommand:", .{command});
+    }
+
+    /// `-[NSWindow handleSaveScriptCommand:]`
+    pub fn handleSaveScriptCommand(self: Self, command: objc.Object) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "handleSaveScriptCommand:", .{command});
+    }
+
+    /// `-[NSWindow hasCloseBox]`
+    pub fn hasCloseBox(self: Self) bool {
+        return self.object.msgSend(bool, "hasCloseBox", .{});
+    }
+
+    /// `-[NSWindow hasTitleBar]`
+    pub fn hasTitleBar(self: Self) bool {
+        return self.object.msgSend(bool, "hasTitleBar", .{});
+    }
+
+    /// `-[NSWindow isMiniaturizable]`
+    pub fn isMiniaturizable(self: Self) bool {
+        return self.object.msgSend(bool, "isMiniaturizable", .{});
+    }
+
+    /// `-[NSWindow isModalPanel]`
+    pub fn isModalPanel(self: Self) bool {
+        return self.object.msgSend(bool, "isModalPanel", .{});
+    }
+
+    /// `-[NSWindow isResizable]`
+    pub fn isResizable(self: Self) bool {
+        return self.object.msgSend(bool, "isResizable", .{});
+    }
+
+    /// `-[NSWindow isZoomable]`
+    pub fn isZoomable(self: Self) bool {
+        return self.object.msgSend(bool, "isZoomable", .{});
+    }
+
+    /// `-[NSWindow orderedIndex]`
+    pub fn orderedIndex(self: Self) objc.Integer {
+        return self.object.msgSend(objc.Integer, "orderedIndex", .{});
+    }
+
+    /// `-[NSWindow setOrderedIndex:]`
+    pub fn setOrderedIndex(self: Self, ordered_index: objc.Integer) void {
+        return self.object.msgSend(void, "setOrderedIndex:", .{ordered_index});
+    }
+
+    /// `-[NSWindow disableSnapshotRestoration]`
+    pub fn disableSnapshotRestoration(self: Self) void {
+        return self.object.msgSend(void, "disableSnapshotRestoration", .{});
+    }
+
+    /// `-[NSWindow enableSnapshotRestoration]`
+    pub fn enableSnapshotRestoration(self: Self) void {
+        return self.object.msgSend(void, "enableSnapshotRestoration", .{});
+    }
+
+    /// `-[NSWindow isRestorable]`
+    pub fn isRestorable(self: Self) bool {
+        return self.object.msgSend(bool, "isRestorable", .{});
+    }
+
+    /// `-[NSWindow setRestorable:]`
+    pub fn setRestorable(self: Self, restorable: bool) void {
+        return self.object.msgSend(void, "setRestorable:", .{restorable});
+    }
+
+    /// `-[NSWindow restorationClass]`
+    pub fn restorationClass(self: Self) ?objc.Class {
+        return self.object.msgSend(?objc.Class, "restorationClass", .{});
+    }
+
+    /// `-[NSWindow setRestorationClass:]`
+    pub fn setRestorationClass(self: Self, restoration_class: ?objc.Class) void {
+        return self.object.msgSend(void, "setRestorationClass:", .{restoration_class});
+    }
+
+    /// `-[NSWindow animator]`
+    pub fn animator(self: Self) OpenPanel {
+        return self.object.msgSend(OpenPanel, "animator", .{});
+    }
+
+    /// `-[NSWindow animationForKey:]`
+    pub fn animationForKey(self: Self, key: foundation.String) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "animationForKey:", .{key});
+    }
+
+    /// `+[NSWindow defaultAnimationForKey:]`
+    pub fn defaultAnimationForKey(key: foundation.String) ?objc.Object {
+        return class().msgSend(?objc.Object, "defaultAnimationForKey:", .{key});
+    }
+
+    /// `-[NSWindow animations]`
+    pub fn animations(self: Self) foundation.Dictionary(objc.Object, objc.Object) {
+        return self.object.msgSend(
+            foundation.Dictionary(objc.Object, objc.Object),
+            "animations",
+            .{},
+        );
+    }
+
+    /// `-[NSWindow setAnimations:]`
+    pub fn setAnimations(
+        self: Self,
+        animations_: foundation.Dictionary(objc.Object, objc.Object),
+    ) void {
+        return self.object.msgSend(void, "setAnimations:", .{animations_});
+    }
+
+    /// `-[NSWindow appearance]`
+    pub fn appearance(self: Self) ?Appearance {
+        return self.object.msgSend(?Appearance, "appearance", .{});
+    }
+
+    /// `-[NSWindow setAppearance:]`
+    pub fn setAppearance(self: Self, appearance_: ?Appearance) void {
+        return self.object.msgSend(void, "setAppearance:", .{appearance_});
+    }
+
+    /// `-[NSWindow effectiveAppearance]`
+    pub fn effectiveAppearance(self: Self) Appearance {
+        return self.object.msgSend(Appearance, "effectiveAppearance", .{});
+    }
+
+    /// `-[NSResponder init]`
+    pub fn init(self: Self) OpenPanel {
+        return self.object.msgSend(OpenPanel, "init", .{});
+    }
+
+    /// `-[NSResponder initWithCoder:]`
+    pub fn initWithCoder(self: Self, coder: objc.Object) ?OpenPanel {
+        return self.object.msgSend(?OpenPanel, "initWithCoder:", .{coder});
+    }
+
+    /// `-[NSResponder performKeyEquivalent:]`
+    pub fn performKeyEquivalent(self: Self, event: Event) bool {
+        return self.object.msgSend(bool, "performKeyEquivalent:", .{event});
+    }
+
+    /// `-[NSResponder mouseDown:]`
+    pub fn mouseDown(self: Self, event: Event) void {
+        return self.object.msgSend(void, "mouseDown:", .{event});
+    }
+
+    /// `-[NSResponder rightMouseDown:]`
+    pub fn rightMouseDown(self: Self, event: Event) void {
+        return self.object.msgSend(void, "rightMouseDown:", .{event});
+    }
+
+    /// `-[NSResponder otherMouseDown:]`
+    pub fn otherMouseDown(self: Self, event: Event) void {
+        return self.object.msgSend(void, "otherMouseDown:", .{event});
+    }
+
+    /// `-[NSResponder mouseUp:]`
+    pub fn mouseUp(self: Self, event: Event) void {
+        return self.object.msgSend(void, "mouseUp:", .{event});
+    }
+
+    /// `-[NSResponder rightMouseUp:]`
+    pub fn rightMouseUp(self: Self, event: Event) void {
+        return self.object.msgSend(void, "rightMouseUp:", .{event});
+    }
+
+    /// `-[NSResponder otherMouseUp:]`
+    pub fn otherMouseUp(self: Self, event: Event) void {
+        return self.object.msgSend(void, "otherMouseUp:", .{event});
+    }
+
+    /// `-[NSResponder mouseMoved:]`
+    pub fn mouseMoved(self: Self, event: Event) void {
+        return self.object.msgSend(void, "mouseMoved:", .{event});
+    }
+
+    /// `-[NSResponder mouseDragged:]`
+    pub fn mouseDragged(self: Self, event: Event) void {
+        return self.object.msgSend(void, "mouseDragged:", .{event});
+    }
+
+    /// `-[NSResponder mouseCancelled:]`
+    pub fn mouseCancelled(self: Self, event: Event) void {
+        return self.object.msgSend(void, "mouseCancelled:", .{event});
+    }
+
+    /// `-[NSResponder scrollWheel:]`
+    pub fn scrollWheel(self: Self, event: Event) void {
+        return self.object.msgSend(void, "scrollWheel:", .{event});
+    }
+
+    /// `-[NSResponder rightMouseDragged:]`
+    pub fn rightMouseDragged(self: Self, event: Event) void {
+        return self.object.msgSend(void, "rightMouseDragged:", .{event});
+    }
+
+    /// `-[NSResponder otherMouseDragged:]`
+    pub fn otherMouseDragged(self: Self, event: Event) void {
+        return self.object.msgSend(void, "otherMouseDragged:", .{event});
+    }
+
+    /// `-[NSResponder mouseEntered:]`
+    pub fn mouseEntered(self: Self, event: Event) void {
+        return self.object.msgSend(void, "mouseEntered:", .{event});
+    }
+
+    /// `-[NSResponder mouseExited:]`
+    pub fn mouseExited(self: Self, event: Event) void {
+        return self.object.msgSend(void, "mouseExited:", .{event});
+    }
+
+    /// `-[NSResponder keyDown:]`
+    pub fn keyDown(self: Self, event: Event) void {
+        return self.object.msgSend(void, "keyDown:", .{event});
+    }
+
+    /// `-[NSResponder keyUp:]`
+    pub fn keyUp(self: Self, event: Event) void {
+        return self.object.msgSend(void, "keyUp:", .{event});
+    }
+
+    /// `-[NSResponder flagsChanged:]`
+    pub fn flagsChanged(self: Self, event: Event) void {
+        return self.object.msgSend(void, "flagsChanged:", .{event});
+    }
+
+    /// `-[NSResponder tabletPoint:]`
+    pub fn tabletPoint(self: Self, event: Event) void {
+        return self.object.msgSend(void, "tabletPoint:", .{event});
+    }
+
+    /// `-[NSResponder tabletProximity:]`
+    pub fn tabletProximity(self: Self, event: Event) void {
+        return self.object.msgSend(void, "tabletProximity:", .{event});
+    }
+
+    /// `-[NSResponder cursorUpdate:]`
+    pub fn cursorUpdate(self: Self, event: Event) void {
+        return self.object.msgSend(void, "cursorUpdate:", .{event});
+    }
+
+    /// `-[NSResponder magnifyWithEvent:]`
+    pub fn magnifyWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "magnifyWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder rotateWithEvent:]`
+    pub fn rotateWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "rotateWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder swipeWithEvent:]`
+    pub fn swipeWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "swipeWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder beginGestureWithEvent:]`
+    pub fn beginGestureWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "beginGestureWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder endGestureWithEvent:]`
+    pub fn endGestureWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "endGestureWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder smartMagnifyWithEvent:]`
+    pub fn smartMagnifyWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "smartMagnifyWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder changeModeWithEvent:]`
+    pub fn changeModeWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "changeModeWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder touchesBeganWithEvent:]`
+    pub fn touchesBeganWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "touchesBeganWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder touchesMovedWithEvent:]`
+    pub fn touchesMovedWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "touchesMovedWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder touchesEndedWithEvent:]`
+    pub fn touchesEndedWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "touchesEndedWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder touchesCancelledWithEvent:]`
+    pub fn touchesCancelledWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "touchesCancelledWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder quickLookWithEvent:]`
+    pub fn quickLookWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "quickLookWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder pressureChangeWithEvent:]`
+    pub fn pressureChangeWithEvent(self: Self, event: Event) void {
+        return self.object.msgSend(void, "pressureChangeWithEvent:", .{event});
+    }
+
+    /// `-[NSResponder contextMenuKeyDown:]`
+    pub fn contextMenuKeyDown(self: Self, event: Event) void {
+        return self.object.msgSend(void, "contextMenuKeyDown:", .{event});
+    }
+
+    /// `-[NSResponder noResponderFor:]`
+    pub fn noResponderFor(self: Self, event_selector: objc.Sel) void {
+        return self.object.msgSend(void, "noResponderFor:", .{event_selector});
+    }
+
+    /// `-[NSResponder becomeFirstResponder]`
+    pub fn becomeFirstResponder(self: Self) bool {
+        return self.object.msgSend(bool, "becomeFirstResponder", .{});
+    }
+
+    /// `-[NSResponder resignFirstResponder]`
+    pub fn resignFirstResponder(self: Self) bool {
+        return self.object.msgSend(bool, "resignFirstResponder", .{});
+    }
+
+    /// `-[NSResponder interpretKeyEvents:]`
+    pub fn interpretKeyEvents(self: Self, event_array: foundation.Array(Event)) void {
+        return self.object.msgSend(void, "interpretKeyEvents:", .{event_array});
+    }
+
+    /// `-[NSResponder flushBufferedKeyEvents]`
+    pub fn flushBufferedKeyEvents(self: Self) void {
+        return self.object.msgSend(void, "flushBufferedKeyEvents", .{});
+    }
+
+    /// `-[NSResponder showContextHelp:]`
+    pub fn showContextHelp(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "showContextHelp:", .{sender});
+    }
+
+    /// `-[NSResponder helpRequested:]`
+    pub fn helpRequested(self: Self, event_ptr: Event) void {
+        return self.object.msgSend(void, "helpRequested:", .{event_ptr});
+    }
+
+    /// `-[NSResponder shouldBeTreatedAsInkEvent:]`
+    pub fn shouldBeTreatedAsInkEvent(self: Self, event: Event) bool {
+        return self.object.msgSend(bool, "shouldBeTreatedAsInkEvent:", .{event});
+    }
+
+    /// `-[NSResponder wantsScrollEventsForSwipeTrackingOnAxis:]`
+    pub fn wantsScrollEventsForSwipeTrackingOnAxis(self: Self, axis: EventGestureAxis) bool {
+        return self.object.msgSend(bool, "wantsScrollEventsForSwipeTrackingOnAxis:", .{axis});
+    }
+
+    /// `-[NSResponder wantsForwardedScrollEventsForAxis:]`
+    pub fn wantsForwardedScrollEventsForAxis(self: Self, axis: EventGestureAxis) bool {
+        return self.object.msgSend(bool, "wantsForwardedScrollEventsForAxis:", .{axis});
+    }
+
+    /// `-[NSResponder supplementalTargetForAction:sender:]`
+    pub fn supplementalTargetForActionSender(
+        self: Self,
+        action: objc.Sel,
+        sender: ?objc.Object,
+    ) ?objc.Object {
+        return self.object.msgSend(
+            ?objc.Object,
+            "supplementalTargetForAction:sender:",
+            .{ action, sender },
+        );
+    }
+
+    /// `-[NSResponder nextResponder]`
+    pub fn nextResponder(self: Self) ?Responder {
+        return self.object.msgSend(?Responder, "nextResponder", .{});
+    }
+
+    /// `-[NSResponder setNextResponder:]`
+    pub fn setNextResponder(self: Self, next_responder: ?Responder) void {
+        return self.object.msgSend(void, "setNextResponder:", .{next_responder});
+    }
+
+    /// `-[NSResponder acceptsFirstResponder]`
+    pub fn acceptsFirstResponder(self: Self) bool {
+        return self.object.msgSend(bool, "acceptsFirstResponder", .{});
+    }
+
+    /// `-[NSResponder menu]`
+    pub fn menu(self: Self) ?Menu {
+        return self.object.msgSend(?Menu, "menu", .{});
+    }
+
+    /// `-[NSResponder setMenu:]`
+    pub fn setMenu(self: Self, menu_: ?Menu) void {
+        return self.object.msgSend(void, "setMenu:", .{menu_});
+    }
+
+    /// `-[NSResponder undoManager]`
+    pub fn undoManager(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "undoManager", .{});
+    }
+
+    /// `-[NSResponder validateProposedFirstResponder:forEvent:]`
+    pub fn validateProposedFirstResponderForEvent(
+        self: Self,
+        responder: Responder,
+        event: ?Event,
+    ) bool {
+        return self.object.msgSend(
+            bool,
+            "validateProposedFirstResponder:forEvent:",
+            .{ responder, event },
+        );
+    }
+
+    /// `-[NSResponder presentError:modalForWindow:delegate:didPresentSelector:contextInfo:]`
+    pub fn presentErrorModalForWindowDelegateDidPresentSelectorContextInfo(
+        self: Self,
+        @"error": foundation.ErrorObject,
+        window: Window,
+        delegate_: ?objc.Object,
+        did_present_selector: ?objc.Sel,
+        context_info: ?*anyopaque,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "presentError:modalForWindow:delegate:didPresentSelector:contextInfo:",
+            .{ @"error", window, delegate_, did_present_selector, context_info },
+        );
+    }
+
+    /// `-[NSResponder presentError:]`
+    pub fn presentError(self: Self, @"error": foundation.ErrorObject) bool {
+        return self.object.msgSend(bool, "presentError:", .{@"error"});
+    }
+
+    /// `-[NSResponder willPresentError:]`
+    pub fn willPresentError(self: Self, @"error": foundation.ErrorObject) foundation.ErrorObject {
+        return self.object.msgSend(foundation.ErrorObject, "willPresentError:", .{@"error"});
+    }
+
+    /// `-[NSResponder performTextFinderAction:]`
+    pub fn performTextFinderAction(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "performTextFinderAction:", .{sender});
+    }
+
+    /// `-[NSResponder newWindowForTab:]`
+    pub fn newWindowForTab(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "newWindowForTab:", .{sender});
+    }
+
+    /// `-[NSResponder showWritingTools:]`
+    pub fn showWritingTools(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "showWritingTools:", .{sender});
+    }
+
+    /// `-[NSResponder performMnemonic:]`
+    pub fn performMnemonic(self: Self, string: foundation.String) bool {
+        return self.object.msgSend(bool, "performMnemonic:", .{string});
+    }
+
+    /// `-[NSResponder updateUserActivityState:]`
+    pub fn updateUserActivityState(self: Self, user_activity: objc.Object) void {
+        return self.object.msgSend(void, "updateUserActivityState:", .{user_activity});
+    }
+
+    /// `-[NSResponder userActivity]`
+    pub fn userActivity(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "userActivity", .{});
+    }
+
+    /// `-[NSResponder setUserActivity:]`
+    pub fn setUserActivity(self: Self, user_activity: ?objc.Object) void {
+        return self.object.msgSend(void, "setUserActivity:", .{user_activity});
+    }
+
+    /// `-[NSResponder makeTouchBar]`
+    pub fn makeTouchBar(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "makeTouchBar", .{});
+    }
+
+    /// `-[NSResponder touchBar]`
+    pub fn touchBar(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "touchBar", .{});
+    }
+
+    /// `-[NSResponder setTouchBar:]`
+    pub fn setTouchBar(self: Self, touch_bar: ?objc.Object) void {
+        return self.object.msgSend(void, "setTouchBar:", .{touch_bar});
+    }
+
+    /// `-[NSResponder interfaceStyle]`
+    pub fn interfaceStyle(self: Self) objc.UInteger {
+        return self.object.msgSend(objc.UInteger, "interfaceStyle", .{});
+    }
+
+    /// `-[NSResponder setInterfaceStyle:]`
+    pub fn setInterfaceStyle(self: Self, interface_style: objc.UInteger) void {
+        return self.object.msgSend(void, "setInterfaceStyle:", .{interface_style});
+    }
+
+    /// `-[NSResponder encodeRestorableStateWithCoder:]`
+    pub fn encodeRestorableStateWithCoder(self: Self, coder: objc.Object) void {
+        return self.object.msgSend(void, "encodeRestorableStateWithCoder:", .{coder});
+    }
+
+    /// `-[NSResponder encodeRestorableStateWithCoder:backgroundQueue:]`
+    pub fn encodeRestorableStateWithCoderBackgroundQueue(
+        self: Self,
+        coder: objc.Object,
+        queue: objc.Object,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "encodeRestorableStateWithCoder:backgroundQueue:",
+            .{ coder, queue },
+        );
+    }
+
+    /// `-[NSResponder restoreStateWithCoder:]`
+    pub fn restoreStateWithCoder(self: Self, coder: objc.Object) void {
+        return self.object.msgSend(void, "restoreStateWithCoder:", .{coder});
+    }
+
+    /// `-[NSResponder invalidateRestorableState]`
+    pub fn invalidateRestorableState(self: Self) void {
+        return self.object.msgSend(void, "invalidateRestorableState", .{});
+    }
+
+    /// `+[NSResponder allowedClassesForRestorableStateKeyPath:]`
+    pub fn allowedClassesForRestorableStateKeyPath(
+        key_path: foundation.String,
+    ) foundation.Array(objc.Object) {
+        return class().msgSend(
+            foundation.Array(objc.Object),
+            "allowedClassesForRestorableStateKeyPath:",
+            .{key_path},
+        );
+    }
+
+    /// `+[NSResponder restorableStateKeyPaths]`
+    pub fn restorableStateKeyPaths() foundation.Array(foundation.String) {
+        return class().msgSend(foundation.Array(foundation.String), "restorableStateKeyPaths", .{});
+    }
+
+    /// Each method's signature, for `objc.Subclass` to check overrides against.
+    pub const signatures = struct {
+        pub const @"+openPanel" = fn () OpenPanel;
+        pub const @"-URLs" = fn () foundation.Array(foundation.Url);
+        pub const @"-resolvesAliases" = fn () bool;
+        pub const @"-setResolvesAliases:" = fn (bool) void;
+        pub const @"-allowsMultipleSelection" = fn () bool;
+        pub const @"-setAllowsMultipleSelection:" = fn (bool) void;
+        pub const @"-canChooseFiles" = fn () bool;
+        pub const @"-setCanChooseFiles:" = fn (bool) void;
+        pub const @"-canChooseDirectories" = fn () bool;
+        pub const @"-setCanChooseDirectories:" = fn (bool) void;
+        pub const @"-canResolveUbiquitousConflicts" = fn () bool;
+        pub const @"-setCanResolveUbiquitousConflicts:" = fn (bool) void;
+        pub const @"-canDownloadUbiquitousContents" = fn () bool;
+        pub const @"-setCanDownloadUbiquitousContents:" = fn (bool) void;
+        pub const @"-isAccessoryViewDisclosed" = fn () bool;
+        pub const @"-setAccessoryViewDisclosed:" = fn (bool) void;
+        pub const @"-filenames" = fn () foundation.Array(objc.Object);
+        pub const @"-beginSheetForDirectory:file:types:modalForWindow:modalDelegate:didEndSelector:contextInfo:" =
+            fn (
+                ?foundation.String,
+                ?foundation.String,
+                ?foundation.Array(objc.Object),
+                ?Window,
+                ?objc.Object,
+                ?objc.Sel,
+                ?*anyopaque,
+            ) void;
+        pub const @"-beginForDirectory:file:types:modelessDelegate:didEndSelector:contextInfo:" =
+            fn (
+                ?foundation.String,
+                ?foundation.String,
+                ?foundation.Array(objc.Object),
+                ?objc.Object,
+                ?objc.Sel,
+                ?*anyopaque,
+            ) void;
+        pub const @"-runModalForDirectory:file:types:" = fn (
+            ?foundation.String,
+            ?foundation.String,
+            ?foundation.Array(objc.Object),
+        ) objc.Integer;
+        pub const @"-runModalForTypes:" = fn (?foundation.Array(objc.Object)) objc.Integer;
+    };
+};
+
+/// `NSPasteboardItem`, a subclass of `NSObject`.
+pub const PasteboardItem = extern struct {
+    object: objc.Object,
+
+    const Self = @This();
+    pub const Super = objc.Object;
+    pub const class_name = "NSPasteboardItem";
+
+    pub fn class() objc.Class {
+        return lookUp(class_name);
+    }
+
+    /// Whether the running macOS has this class. Without it, `class`
+    /// panics, and so does everything that makes an instance.
+    pub fn classExists() bool {
+        return objc.getClass(class_name) != null;
+    }
+
+    /// An uninitialised instance, for an `init...` method. Yours.
+    pub fn alloc() Self {
+        return class().msgSend(Self, "alloc", .{});
+    }
+
+    /// `[[NSPasteboardItem alloc] init]`. Yours.
+    pub fn new() Self {
+        return class().msgSend(Self, "new", .{});
+    }
+
+    /// An object that came from elsewhere, taken to be a
+    /// `NSPasteboardItem`.
+    pub fn from(object: objc.Object) Self {
+        return .{ .object = object };
+    }
+
+    /// This object as a superclass's wrapper, or `objc.Object`.
+    pub fn into(self: Self, comptime T: type) T {
+        if (!comptime inherits(Self, T)) {
+            @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        }
+        return objc.abi.wrap(T, self.object);
+    }
+
+    pub fn retain(self: Self) Self {
+        return .{ .object = self.object.retain() };
+    }
+
+    pub fn release(self: Self) void {
+        self.object.release();
+    }
+
+    pub fn autorelease(self: Self) Self {
+        return .{ .object = self.object.autorelease() };
+    }
+
+    /// `-[NSPasteboardItem availableTypeFromArray:]`
+    pub fn availableTypeFromArray(
+        self: Self,
+        types_: foundation.Array(objc.Object),
+    ) ?foundation.String {
+        return self.object.msgSend(?foundation.String, "availableTypeFromArray:", .{types_});
+    }
+
+    /// `-[NSPasteboardItem setDataProvider:forTypes:]`
+    pub fn setDataProviderForTypes(
+        self: Self,
+        data_provider: PasteboardItemDataProvider,
+        types_: foundation.Array(objc.Object),
+    ) bool {
+        return self.object.msgSend(bool, "setDataProvider:forTypes:", .{ data_provider, types_ });
+    }
+
+    /// `-[NSPasteboardItem setData:forType:]`
+    pub fn setDataForType(self: Self, data: foundation.Data, @"type": foundation.String) bool {
+        return self.object.msgSend(bool, "setData:forType:", .{ data, @"type" });
+    }
+
+    /// `-[NSPasteboardItem setString:forType:]`
+    pub fn setStringForType(
+        self: Self,
+        string: foundation.String,
+        @"type": foundation.String,
+    ) bool {
+        return self.object.msgSend(bool, "setString:forType:", .{ string, @"type" });
+    }
+
+    /// `-[NSPasteboardItem setPropertyList:forType:]`
+    pub fn setPropertyListForType(
+        self: Self,
+        property_list: objc.Object,
+        @"type": foundation.String,
+    ) bool {
+        return self.object.msgSend(bool, "setPropertyList:forType:", .{ property_list, @"type" });
+    }
+
+    /// `-[NSPasteboardItem dataForType:]`
+    pub fn dataForType(self: Self, @"type": foundation.String) ?foundation.Data {
+        return self.object.msgSend(?foundation.Data, "dataForType:", .{@"type"});
+    }
+
+    /// `-[NSPasteboardItem stringForType:]`
+    pub fn stringForType(self: Self, @"type": foundation.String) ?foundation.String {
+        return self.object.msgSend(?foundation.String, "stringForType:", .{@"type"});
+    }
+
+    /// `-[NSPasteboardItem propertyListForType:]`
+    pub fn propertyListForType(self: Self, @"type": foundation.String) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "propertyListForType:", .{@"type"});
+    }
+
+    /// `-[NSPasteboardItem detectPatternsForPatterns:completionHandler:]`
+    pub fn detectPatternsForPatternsCompletionHandler(
+        self: Self,
+        patterns: objc.Object,
+        completion_handler: objc.BlockRef(fn (?objc.Object, ?foundation.ErrorObject) void),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "detectPatternsForPatterns:completionHandler:",
+            .{ patterns, completion_handler },
+        );
+    }
+
+    /// `-[NSPasteboardItem detectValuesForPatterns:completionHandler:]`
+    pub fn detectValuesForPatternsCompletionHandler(
+        self: Self,
+        patterns: objc.Object,
+        completion_handler: objc.BlockRef(fn (
+            ?foundation.Dictionary(objc.Object, objc.Object),
+            ?foundation.ErrorObject,
+        ) void),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "detectValuesForPatterns:completionHandler:",
+            .{ patterns, completion_handler },
+        );
+    }
+
+    /// `-[NSPasteboardItem detectMetadataForTypes:completionHandler:]`
+    pub fn detectMetadataForTypesCompletionHandler(
+        self: Self,
+        types_: objc.Object,
+        completion_handler: objc.BlockRef(fn (
+            ?foundation.Dictionary(objc.Object, objc.Object),
+            ?foundation.ErrorObject,
+        ) void),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "detectMetadataForTypes:completionHandler:",
+            .{ types_, completion_handler },
+        );
+    }
+
+    /// `-[NSPasteboardItem types]`
+    pub fn types(self: Self) foundation.Array(objc.Object) {
+        return self.object.msgSend(foundation.Array(objc.Object), "types", .{});
+    }
+
+    /// Each method's signature, for `objc.Subclass` to check overrides against.
+    pub const signatures = struct {
+        pub const @"-availableTypeFromArray:" = fn (
+            foundation.Array(objc.Object),
+        ) ?foundation.String;
+        pub const @"-setDataProvider:forTypes:" = fn (
+            PasteboardItemDataProvider,
+            foundation.Array(objc.Object),
+        ) bool;
+        pub const @"-setData:forType:" = fn (foundation.Data, foundation.String) bool;
+        pub const @"-setString:forType:" = fn (foundation.String, foundation.String) bool;
+        pub const @"-setPropertyList:forType:" = fn (objc.Object, foundation.String) bool;
+        pub const @"-dataForType:" = fn (foundation.String) ?foundation.Data;
+        pub const @"-stringForType:" = fn (foundation.String) ?foundation.String;
+        pub const @"-propertyListForType:" = fn (foundation.String) ?objc.Object;
+        pub const @"-detectPatternsForPatterns:completionHandler:" = fn (
+            objc.Object,
+            objc.BlockRef(fn (?objc.Object, ?foundation.ErrorObject) void),
+        ) void;
+        pub const @"-detectValuesForPatterns:completionHandler:" = fn (
+            objc.Object,
+            objc.BlockRef(fn (
+                ?foundation.Dictionary(objc.Object, objc.Object),
+                ?foundation.ErrorObject,
+            ) void),
+        ) void;
+        pub const @"-detectMetadataForTypes:completionHandler:" = fn (
+            objc.Object,
+            objc.BlockRef(fn (
+                ?foundation.Dictionary(objc.Object, objc.Object),
+                ?foundation.ErrorObject,
+            ) void),
+        ) void;
+        pub const @"-types" = fn () foundation.Array(objc.Object);
     };
 };
 
@@ -22938,6 +39074,288 @@ pub const DraggingDestination = extern struct {
         pub const @"-draggingEnded:" = fn (DraggingInfo) void;
         pub const @"-wantsPeriodicDraggingUpdates" = fn () bool;
         pub const @"-updateDraggingItemsForDrag:" = fn (?DraggingInfo) void;
+    };
+};
+
+/// An object conforming to `NSAlertDelegate`.
+/// As an `objc.Subclass` protocol, each method the class implements is
+/// checked against it.
+pub const AlertDelegate = extern struct {
+    object: objc.Object,
+
+    const Self = @This();
+    pub const Super = objc.Object;
+    pub const protocol_name = "NSAlertDelegate";
+
+    /// An object that came from elsewhere, taken to conform to `NSAlertDelegate`.
+    pub fn from(object: objc.Object) Self {
+        return .{ .object = object };
+    }
+
+    /// This object as a parent protocol's wrapper, or `objc.Object`.
+    pub fn into(self: Self, comptime T: type) T {
+        if (!comptime inherits(Self, T)) {
+            @compileError(protocol_name ++ " does not inherit from " ++ @typeName(T));
+        }
+        return objc.abi.wrap(T, self.object);
+    }
+
+    pub fn retain(self: Self) Self {
+        return .{ .object = self.object.retain() };
+    }
+
+    pub fn release(self: Self) void {
+        self.object.release();
+    }
+
+    pub fn autorelease(self: Self) Self {
+        return .{ .object = self.object.autorelease() };
+    }
+
+    /// `-[NSAlertDelegate alertShowHelp:]`
+    pub fn alertShowHelp(self: Self, alert: Alert) bool {
+        return self.object.msgSend(bool, "alertShowHelp:", .{alert});
+    }
+
+    /// Each method's signature, for `objc.Subclass` to check overrides against.
+    pub const signatures = struct {
+        pub const @"-alertShowHelp:" = fn (Alert) bool;
+    };
+};
+
+/// An object conforming to `NSOpenSavePanelDelegate`.
+/// As an `objc.Subclass` protocol, each method the class implements is
+/// checked against it.
+pub const OpenSavePanelDelegate = extern struct {
+    object: objc.Object,
+
+    const Self = @This();
+    pub const Super = objc.Object;
+    pub const protocol_name = "NSOpenSavePanelDelegate";
+
+    /// An object that came from elsewhere, taken to conform to `NSOpenSavePanelDelegate`.
+    pub fn from(object: objc.Object) Self {
+        return .{ .object = object };
+    }
+
+    /// This object as a parent protocol's wrapper, or `objc.Object`.
+    pub fn into(self: Self, comptime T: type) T {
+        if (!comptime inherits(Self, T)) {
+            @compileError(protocol_name ++ " does not inherit from " ++ @typeName(T));
+        }
+        return objc.abi.wrap(T, self.object);
+    }
+
+    pub fn retain(self: Self) Self {
+        return .{ .object = self.object.retain() };
+    }
+
+    pub fn release(self: Self) void {
+        self.object.release();
+    }
+
+    pub fn autorelease(self: Self) Self {
+        return .{ .object = self.object.autorelease() };
+    }
+
+    /// `-[NSOpenSavePanelDelegate panel:shouldEnableURL:]`
+    pub fn panelShouldEnableURL(self: Self, sender: objc.Object, url: foundation.Url) bool {
+        return self.object.msgSend(bool, "panel:shouldEnableURL:", .{ sender, url });
+    }
+
+    /// `-[NSOpenSavePanelDelegate panel:validateURL:error:]`
+    pub fn panelValidateURLError(
+        self: Self,
+        sender: objc.Object,
+        url: foundation.Url,
+        out_error: ?*objc.abi.Id,
+    ) bool {
+        return self.object.msgSend(bool, "panel:validateURL:error:", .{ sender, url, out_error });
+    }
+
+    /// `-[NSOpenSavePanelDelegate panel:didChangeToDirectoryURL:]`
+    pub fn panelDidChangeToDirectoryURL(
+        self: Self,
+        sender: objc.Object,
+        url: ?foundation.Url,
+    ) void {
+        return self.object.msgSend(void, "panel:didChangeToDirectoryURL:", .{ sender, url });
+    }
+
+    /// `-[NSOpenSavePanelDelegate panel:userEnteredFilename:confirmed:]`
+    pub fn panelUserEnteredFilenameConfirmed(
+        self: Self,
+        sender: objc.Object,
+        filename: foundation.String,
+        ok_flag: bool,
+    ) ?foundation.String {
+        return self.object.msgSend(
+            ?foundation.String,
+            "panel:userEnteredFilename:confirmed:",
+            .{ sender, filename, ok_flag },
+        );
+    }
+
+    /// `-[NSOpenSavePanelDelegate panel:willExpand:]`
+    pub fn panelWillExpand(self: Self, sender: objc.Object, expanding: bool) void {
+        return self.object.msgSend(void, "panel:willExpand:", .{ sender, expanding });
+    }
+
+    /// `-[NSOpenSavePanelDelegate panelSelectionDidChange:]`
+    pub fn panelSelectionDidChange(self: Self, sender: ?objc.Object) void {
+        return self.object.msgSend(void, "panelSelectionDidChange:", .{sender});
+    }
+
+    /// `-[NSOpenSavePanelDelegate panel:displayNameForType:]`
+    pub fn panelDisplayNameForType(
+        self: Self,
+        sender: objc.Object,
+        @"type": uniform_types.Type,
+    ) ?foundation.String {
+        return self.object.msgSend(
+            ?foundation.String,
+            "panel:displayNameForType:",
+            .{ sender, @"type" },
+        );
+    }
+
+    /// `-[NSOpenSavePanelDelegate panel:didSelectType:]`
+    pub fn panelDidSelectType(self: Self, sender: objc.Object, @"type": ?uniform_types.Type) void {
+        return self.object.msgSend(void, "panel:didSelectType:", .{ sender, @"type" });
+    }
+
+    /// Each method's signature, for `objc.Subclass` to check overrides against.
+    pub const signatures = struct {
+        pub const @"-panel:shouldEnableURL:" = fn (objc.Object, foundation.Url) bool;
+        pub const @"-panel:validateURL:error:" = fn (
+            objc.Object,
+            foundation.Url,
+            ?*objc.abi.Id,
+        ) bool;
+        pub const @"-panel:didChangeToDirectoryURL:" = fn (objc.Object, ?foundation.Url) void;
+        pub const @"-panel:userEnteredFilename:confirmed:" = fn (
+            objc.Object,
+            foundation.String,
+            bool,
+        ) ?foundation.String;
+        pub const @"-panel:willExpand:" = fn (objc.Object, bool) void;
+        pub const @"-panelSelectionDidChange:" = fn (?objc.Object) void;
+        pub const @"-panel:displayNameForType:" = fn (
+            objc.Object,
+            uniform_types.Type,
+        ) ?foundation.String;
+        pub const @"-panel:didSelectType:" = fn (objc.Object, ?uniform_types.Type) void;
+    };
+};
+
+/// An object conforming to `NSMenuItemValidation`.
+/// As an `objc.Subclass` protocol, each method the class implements is
+/// checked against it.
+pub const MenuItemValidation = extern struct {
+    object: objc.Object,
+
+    const Self = @This();
+    pub const Super = objc.Object;
+    pub const protocol_name = "NSMenuItemValidation";
+
+    /// An object that came from elsewhere, taken to conform to `NSMenuItemValidation`.
+    pub fn from(object: objc.Object) Self {
+        return .{ .object = object };
+    }
+
+    /// This object as a parent protocol's wrapper, or `objc.Object`.
+    pub fn into(self: Self, comptime T: type) T {
+        if (!comptime inherits(Self, T)) {
+            @compileError(protocol_name ++ " does not inherit from " ++ @typeName(T));
+        }
+        return objc.abi.wrap(T, self.object);
+    }
+
+    pub fn retain(self: Self) Self {
+        return .{ .object = self.object.retain() };
+    }
+
+    pub fn release(self: Self) void {
+        self.object.release();
+    }
+
+    pub fn autorelease(self: Self) Self {
+        return .{ .object = self.object.autorelease() };
+    }
+
+    /// `-[NSMenuItemValidation validateMenuItem:]`
+    pub fn validateMenuItem(self: Self, menu_item: MenuItem) bool {
+        return self.object.msgSend(bool, "validateMenuItem:", .{menu_item});
+    }
+
+    /// Each method's signature, for `objc.Subclass` to check overrides against.
+    pub const signatures = struct {
+        pub const @"-validateMenuItem:" = fn (MenuItem) bool;
+    };
+};
+
+/// An object conforming to `NSPasteboardItemDataProvider`.
+/// As an `objc.Subclass` protocol, each method the class implements is
+/// checked against it.
+pub const PasteboardItemDataProvider = extern struct {
+    object: objc.Object,
+
+    const Self = @This();
+    pub const Super = objc.Object;
+    pub const protocol_name = "NSPasteboardItemDataProvider";
+
+    /// An object that came from elsewhere, taken to conform to `NSPasteboardItemDataProvider`.
+    pub fn from(object: objc.Object) Self {
+        return .{ .object = object };
+    }
+
+    /// This object as a parent protocol's wrapper, or `objc.Object`.
+    pub fn into(self: Self, comptime T: type) T {
+        if (!comptime inherits(Self, T)) {
+            @compileError(protocol_name ++ " does not inherit from " ++ @typeName(T));
+        }
+        return objc.abi.wrap(T, self.object);
+    }
+
+    pub fn retain(self: Self) Self {
+        return .{ .object = self.object.retain() };
+    }
+
+    pub fn release(self: Self) void {
+        self.object.release();
+    }
+
+    pub fn autorelease(self: Self) Self {
+        return .{ .object = self.object.autorelease() };
+    }
+
+    /// `-[NSPasteboardItemDataProvider pasteboard:item:provideDataForType:]`
+    pub fn pasteboardItemProvideDataForType(
+        self: Self,
+        pasteboard: ?Pasteboard,
+        item: PasteboardItem,
+        @"type": foundation.String,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "pasteboard:item:provideDataForType:",
+            .{ pasteboard, item, @"type" },
+        );
+    }
+
+    /// `-[NSPasteboardItemDataProvider pasteboardFinishedWithDataProvider:]`
+    pub fn pasteboardFinishedWithDataProvider(self: Self, pasteboard: Pasteboard) void {
+        return self.object.msgSend(void, "pasteboardFinishedWithDataProvider:", .{pasteboard});
+    }
+
+    /// Each method's signature, for `objc.Subclass` to check overrides against.
+    pub const signatures = struct {
+        pub const @"-pasteboard:item:provideDataForType:" = fn (
+            ?Pasteboard,
+            PasteboardItem,
+            foundation.String,
+        ) void;
+        pub const @"-pasteboardFinishedWithDataProvider:" = fn (Pasteboard) void;
     };
 };
 

@@ -113,6 +113,13 @@ pub const GlassEffectView = generated.GlassEffectView;
 pub const GlassEffectContainerView = generated.GlassEffectContainerView;
 pub const Pasteboard = generated.Pasteboard;
 pub const TextInputContext = generated.TextInputContext;
+pub const Control = generated.Control;
+pub const Button = generated.Button;
+pub const Alert = generated.Alert;
+pub const Panel = generated.Panel;
+pub const SavePanel = generated.SavePanel;
+pub const OpenPanel = generated.OpenPanel;
+pub const PasteboardItem = generated.PasteboardItem;
 
 pub const EdgeInsets = generated.EdgeInsets;
 
@@ -124,6 +131,10 @@ pub const MenuDelegate = generated.MenuDelegate;
 pub const TextInputClient = generated.TextInputClient;
 pub const DraggingInfo = generated.DraggingInfo;
 pub const DraggingDestination = generated.DraggingDestination;
+pub const AlertDelegate = generated.AlertDelegate;
+pub const OpenSavePanelDelegate = generated.OpenSavePanelDelegate;
+pub const MenuItemValidation = generated.MenuItemValidation;
+pub const PasteboardItemDataProvider = generated.PasteboardItemDataProvider;
 
 /// Everything generated: every class, protocol, enum and struct by its name
 /// without `NS`, and every constant and C function in lower camel case --
@@ -141,9 +152,16 @@ pub const EventMask = generated.EventMask;
 pub const EventModifierFlags = generated.EventModifierFlags;
 pub const TrackingAreaOptions = generated.TrackingAreaOptions;
 pub const GlassEffectViewStyle = generated.GlassEffectViewStyle;
+pub const AlertStyle = generated.AlertStyle;
+/// How a prompt ended. A panel answers `.ok` or `.cancel`; an alert the
+/// button by its place, `.alert_first_button_return` and so on, where a
+/// fourth button is one more than the third.
+pub const ModalResponse = generated.ModalResponse;
+pub const ControlStateValue = generated.ControlStateValue;
 
 test {
     _ = @import("tests.zig");
+    _ = @import("prompt_tests.zig");
     _ = app;
     _ = event;
 }

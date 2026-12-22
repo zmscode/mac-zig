@@ -80,4 +80,8 @@ test "every hand-written wrapper compiles, whether or not a test calls it" {
     if (mac.features.metal) try expectFunctions(mac.metal);
     if (mac.features.appkit) try expectFunctions(mac.appkit.app);
     if (mac.features.screencapturekit) try expectFunctions(mac.screencapturekit);
+    if (mac.features.uniformtypeidentifiers) {
+        try expectFunctions(mac.uniformtypeidentifiers);
+        try expectFunctions(mac.uniformtypeidentifiers.all);
+    }
 }
