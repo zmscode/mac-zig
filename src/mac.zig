@@ -146,6 +146,15 @@ else
         pub const enabled = false;
     };
 
+/// FSEvents: what changed in a directory and in everything in it, told on a
+/// dispatch queue. Under `-Dfsevents` (on by default).
+pub const fsevents = if (build_options.fsevents)
+    @import("fsevents/fsevents.zig")
+else
+    struct {
+        pub const enabled = false;
+    };
+
 /// Grand Central Dispatch: queues, semaphores, and the main thread.
 /// Part of libSystem, so always here.
 pub const dispatch = @import("dispatch/dispatch.zig");
@@ -166,6 +175,7 @@ pub const features: Features = .{
     .screencapturekit = build_options.screencapturekit,
     .uniformtypeidentifiers = build_options.uniformtypeidentifiers,
     .quicklookui = build_options.quicklookui,
+    .fsevents = build_options.fsevents,
 };
 
 pub const Features = struct {
@@ -192,6 +202,8 @@ pub const Features = struct {
     uniformtypeidentifiers: bool,
     /// `mac.quicklookui`: Quick Look's preview panel.
     quicklookui: bool,
+    /// `mac.fsevents`: changes to files.
+    fsevents: bool,
 };
 
 test {
@@ -215,4 +227,5 @@ test {
     _ = screencapturekit;
     _ = uniformtypeidentifiers;
     _ = quicklookui;
+    _ = fsevents;
 }

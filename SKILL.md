@@ -19,6 +19,7 @@ One package, a namespace per framework:
 | `mac.metal`                  | Metal and QuartzCore's Metal layer, generated, under `-Dmetal`       |
 | `mac.uniformtypeidentifiers` | kinds of files and data (`UTType`), under `-Duniformtypeidentifiers` |
 | `mac.quicklookui`            | Quick Look's preview panel, under `-Dquicklookui`                    |
+| `mac.fsevents`               | FSEvents: changes to files, under `-Dfsevents`                       |
 | `mac.iosurface`              | IOSurface, shared pixel buffers, under `-Diosurface`                 |
 | `mac.dispatch`               | Grand Central Dispatch                                               |
 | `mac.cf`                     | CoreFoundation                                                       |
@@ -629,6 +630,10 @@ appkit.app.run(.{}, &app, App);                      // menu bar, delegate, even
   quicklookui.PreviewPanelDataSource }` accepts `PreviewPanel.sharedPreviewPanel()`, and sets itself
   as its data source in `beginPreviewPanelControl:`. An item is
   `quicklookui.PreviewItem.from(url.object)`.
+- Changes to files: `mac.fsevents.Stream.init(paths, .{ .queue = serial, .flags = .{ .file_events =
+  true } }, context, callback)`. The callback runs on the queue, and its paths are gone when it
+  returns. After `deinit`, `queue.sync` before the context goes. Compare paths with links followed
+  (`/tmp` is `/private/tmp`), and look at the file: flags of close changes are put together.
 - Override `acceptsFirstResponder` for keys, `acceptsFirstMouse:` to get the activating click.
 - Quit programmatically with `appkit.app.requestQuit()` (asks `shouldQuit`) or `stop()`.
 - Off the main thread: `dispatch.Queue.global(.utility).async(ptr, f)`, back with
@@ -656,6 +661,7 @@ appkit.app.run(.{}, &app, App);                      // menu bar, delegate, even
 | `-Dscreencapturekit=false`       | on      | Drops `mac.screencapturekit`; needs `-Dobjc`, `-Dcorevideo` |
 | `-Duniformtypeidentifiers=false` | on      | Drops `mac.uniformtypeidentifiers`; needs `-Dobjc`          |
 | `-Dquicklookui=false`            | on      | Drops `mac.quicklookui`; needs `-Dappkit`                   |
+| `-Dfsevents=false`               | on      | Drops `mac.fsevents` and CoreServices                       |
 
 Every namespace exists either way, holding `enabled = false` when off. Check
 `mac.features.imageio` / `mac.features.coretext` / `mac.features.objc` rather than assuming.
@@ -673,6 +679,7 @@ zig build test -Dappkit=false
 zig build test -Dmetal=false
 zig build test -Duniformtypeidentifiers=false
 zig build test -Dquicklookui=false
+zig build test -Dfsevents=false
 zig build test -Dtarget=x86_64-macos   # BOOL, _stret and _fpret differ on Intel; runs under Rosetta
 zig build                           # every example still builds
 zig build bindings                  # inspect the translated C API

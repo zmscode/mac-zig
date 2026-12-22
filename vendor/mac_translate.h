@@ -454,3 +454,20 @@ typedef struct CGImageMetadataTag *CGImageMetadataTagRef;
    CoreAudio and, through it, CoreServices. */
 #include <CoreMedia/CMSampleBuffer.h>
 #endif
+
+/* ------------------------------------------------------------------ */
+/* FSEvents, under -Dfsevents: what changed in a directory, and in all  */
+/* that is in it. The framework is inside CoreServices, whose own        */
+/* umbrella header is far larger; build.zig says where to look for it.   */
+/*                                                                      */
+/* It includes dispatch.h, whose block-taking calls are left out by      */
+/* putting __BLOCKS__ away, as for CoreVideo. mac.dispatch declares the  */
+/* calls that it needs itself, so none of those is missed.               */
+/* ------------------------------------------------------------------ */
+
+#ifdef MAC_ZIG_FSEVENTS
+#pragma push_macro("__BLOCKS__")
+#undef __BLOCKS__
+#include <FSEvents/FSEvents.h>
+#pragma pop_macro("__BLOCKS__")
+#endif

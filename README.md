@@ -21,6 +21,7 @@ Today that is:
 | `mac.screencapturekit`       | ScreenCaptureKit       | capturing displays, windows and apps as a stream of frames or a screenshot — generated from the SDK, under `-Dscreencapturekit`   |
 | `mac.uniformtypeidentifiers` | UniformTypeIdentifiers | kinds of files and data, by extension, identifier or MIME type — generated from the SDK, under `-Duniformtypeidentifiers`         |
 | `mac.quicklookui`            | QuickLookUI            | the panel that previews files without opening them — generated from the SDK, under `-Dquicklookui`                                |
+| `mac.fsevents`               | FSEvents               | what changed in a directory and everything in it, told on a dispatch queue, under `-Dfsevents`                                    |
 | `mac.dispatch`               | libdispatch            | Grand Central Dispatch: the main queue, global and private queues, semaphores                                                     |
 | `mac.cf`                     | CoreFoundation         | just enough to work the frameworks above it                                                                                       |
 
@@ -762,6 +763,22 @@ belongs to whatever in the responder chain accepts it, so a view adopts
 `quicklookui.PreviewPanelController`, and sets the data source when the panel begins and clears it
 when it ends. A file's URL is a `PreviewItem` as it is.
 
+### Changes to files
+
+```zig
+const queue = mac.dispatch.Queue.initSerial("com.example.files");
+const stream = try mac.fsevents.Stream.init(
+    &.{"/Users/me/project"},
+    .{ .queue = queue, .flags = .{ .file_events = true }, .exclude = &.{"/Users/me/project/.git"} },
+    watcher,
+    Watcher.filesChanged,   // fn (*Watcher, fsevents.Changes) void, called on the queue
+);
+defer stream.deinit();
+```
+
+A `Change` has a path, typed flags and an `Id`; keep the last one, and a later stream given it as
+`since` is told what happened in between. Paths come back with symbolic links followed.
+
 ### The generator
 
 `zig build generate` runs `tools/objc_gen` once per manifest — `tools/objc_gen/appkit.zig`,
@@ -1080,6 +1097,7 @@ zig build run-capture     # ScreenCaptureKit: stream the screen into Metal textu
 | `-Dscreencapturekit=false`       | on      | Drops `mac.screencapturekit` and its link; needs `-Dobjc` and `-Dcorevideo`               |
 | `-Duniformtypeidentifiers=false` | on      | Drops `mac.uniformtypeidentifiers` and its link; needs `-Dobjc`                           |
 | `-Dquicklookui=false`            | on      | Drops `mac.quicklookui` and its link; needs `-Dappkit`                                    |
+| `-Dfsevents=false`               | on      | Drops `mac.fsevents` and the CoreServices link                                            |
 
 Every namespace still exists when switched off, holding only `enabled = false`, so a
 dependent can check `mac.features.imageio` rather than failing to compile.
@@ -1153,6 +1171,7 @@ dependent can check `mac.features.imageio` rather than failing to compile.
 | `src/screencapturekit/`                     | Content, screenshots and `Stream`; `generated.zig` — do not edit      |
 | `src/uniformtypeidentifiers/`               | `UTType` and its constants; `generated.zig` — do not edit             |
 | `src/quicklookui/`                          | The preview panel and its protocols; `generated.zig` — do not edit    |
+| `src/fsevents/`                             | `Stream`, and the changes it tells of                                 |
 | `tools/objc_gen/screencapturekit.zig`       | What the generator wraps from ScreenCaptureKit                        |
 | `tools/objc_gen/uniformtypeidentifiers.zig` | What the generator wraps from UniformTypeIdentifiers                  |
 | `tools/objc_gen/quicklookui.zig`            | What the generator wraps from QuickLookUI                             |
@@ -1165,8 +1184,8 @@ dependent can check `mac.features.imageio` rather than failing to compile.
 They are already on the machine. The package links `CoreGraphics`, `CoreFoundation`, and
 optionally `ImageIO`, `CoreText`, `IOKit`, `IOSurface`, `CoreVideo`, `CoreMedia`, `libobjc`,
 `Foundation`, `AppKit`, `Metal`, `QuartzCore`, `ScreenCaptureKit`, `UniformTypeIdentifiers` and
-`QuickLookUI`, from the macOS SDK that `xcode-select` points at. One small Objective-C file is
-compiled, for `@try`.
+`QuickLookUI`, and `CoreServices` for FSEvents, from the macOS SDK that `xcode-select` points at.
+One small Objective-C file is compiled, for `@try`.
 
 The one piece worth knowing about is `vendor/mac_translate.h`. Several of Apple's spellings do
 not survive Zig 0.17's C translator, and all are handled there rather than in

@@ -100,6 +100,11 @@ fn readFeatures(b: *std.Build) Features {
         "quicklookui",
         "Expose the generated QuickLookUI wrappers and link it (needs -Dappkit)",
     ) orelse appkit;
+    const fsevents = b.option(
+        bool,
+        "fsevents",
+        "Expose the FSEvents binding and link CoreServices",
+    ) orelse true;
     return .{
         .imageio = imageio,
         .coretext = coretext,
@@ -112,6 +117,7 @@ fn readFeatures(b: *std.Build) Features {
         .screencapturekit = screencapturekit,
         .uniformtypeidentifiers = uniformtypeidentifiers,
         .quicklookui = quicklookui,
+        .fsevents = fsevents,
     };
 }
 
@@ -188,6 +194,7 @@ fn addOptions(b: *std.Build, features: Features) *std.Build.Step.Options {
     options.addOption(bool, "screencapturekit", features.screencapturekit);
     options.addOption(bool, "uniformtypeidentifiers", features.uniformtypeidentifiers);
     options.addOption(bool, "quicklookui", features.quicklookui);
+    options.addOption(bool, "fsevents", features.fsevents);
     return options;
 }
 
@@ -216,6 +223,15 @@ fn translateHeaders(package: Package, optimize: std.lang.Optimize) *std.Build.St
     if (features.iosurface) translate_c.defineCMacro("MAC_ZIG_IOSURFACE", "1");
     if (features.corevideo) translate_c.defineCMacro("MAC_ZIG_COREVIDEO", "1");
     if (features.objc) translate_c.defineCMacro("MAC_ZIG_OBJC", "1");
+    if (features.fsevents) {
+        translate_c.defineCMacro("MAC_ZIG_FSEVENTS", "1");
+        translate_c.addSystemFrameworkPath(.{
+            .cwd_relative = b.pathJoin(&.{
+                package.sdk,
+                "System/Library/Frameworks/CoreServices.framework/Frameworks",
+            }),
+        });
+    }
     return translate_c;
 }
 
@@ -563,6 +579,7 @@ const Features = struct {
     screencapturekit: bool,
     uniformtypeidentifiers: bool,
     quicklookui: bool,
+    fsevents: bool,
 };
 
 /// Everything a module needs to use the frameworks that are switched on:
@@ -601,6 +618,7 @@ fn linkFrameworks(b: *std.Build, module: *std.Build.Module, sdk: []const u8, fea
     if (features.screencapturekit) module.linkFramework("ScreenCaptureKit", .{});
     if (features.uniformtypeidentifiers) module.linkFramework("UniformTypeIdentifiers", .{});
     if (features.quicklookui) module.linkFramework("QuickLookUI", .{});
+    if (features.fsevents) module.linkFramework("CoreServices", .{});
 }
 
 fn addExample(
