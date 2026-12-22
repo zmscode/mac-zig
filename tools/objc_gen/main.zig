@@ -73,7 +73,8 @@ pub fn main(init: std.process.Init) !void {
     var filters: std.ArrayList([]const u8) = .empty;
     try filters.appendSlice(arena, &manifest.prefixes);
     const lists = [_][]const []const u8{
-        &manifest.classes, &manifest.protocols, &manifest.enums, &manifest.structs,
+        &manifest.classes, &manifest.protocols, &manifest.adopted, &manifest.enums,
+        &manifest.structs,
     };
     for (lists) |list| {
         for (list) |name| {
@@ -89,6 +90,7 @@ pub fn main(init: std.process.Init) !void {
 
     var model: Model = .{ .arena = arena };
     for (dumps) |dump| try model.load(dump);
+    try model.adopt();
 
     var out: std.Io.Writer.Allocating = .init(arena);
     try model.emit(&out.writer);
@@ -294,6 +296,8 @@ const Class = struct {
     name: []const u8,
     superclass: ?[]const u8 = null,
     is_protocol: bool = false,
+    /// The protocols it adopts that the manifest lists as `adopted`.
+    adopts: std.ArrayList([]const u8) = .empty,
     methods: std.ArrayList(Method) = .empty,
     seen: std.StringHashMapUnmanaged(void) = .empty,
 
@@ -335,6 +339,8 @@ const Model = struct {
     arena: Allocator,
     classes: std.StringArrayHashMapUnmanaged(Class) = .empty,
     protocols: std.StringArrayHashMapUnmanaged(Class) = .empty,
+    /// The manifest's `adopted` protocols, for `adopt` to share out.
+    adopted: std.StringArrayHashMapUnmanaged(Class) = .empty,
     enums: std.StringArrayHashMapUnmanaged(Enum) = .empty,
     structs: std.StringArrayHashMapUnmanaged(Record) = .empty,
     /// The fields of the last nameless struct seen: `typedef struct {...}
@@ -367,6 +373,11 @@ const Model = struct {
 
     fn wantsProtocol(name: []const u8) bool {
         for (manifest.protocols) |p| if (std.mem.eql(u8, p, name)) return true;
+        return false;
+    }
+
+    fn wantsAdopted(name: []const u8) bool {
+        for (manifest.adopted) |p| if (std.mem.eql(u8, p, name)) return true;
         return false;
     }
 
@@ -527,7 +538,9 @@ const Model = struct {
         }
         const name = skimmed.name orelse return std.mem.eql(u8, kind, "RecordDecl");
         if (std.mem.eql(u8, kind, "ObjCInterfaceDecl")) return wantsClass(name);
-        if (std.mem.eql(u8, kind, "ObjCProtocolDecl")) return wantsProtocol(name);
+        if (std.mem.eql(u8, kind, "ObjCProtocolDecl")) {
+            return wantsProtocol(name) or wantsAdopted(name);
+        }
         if (std.mem.eql(u8, kind, "EnumDecl")) return wantsEnum(name);
         if (std.mem.eql(u8, kind, "RecordDecl") or std.mem.eql(u8, kind, "TypedefDecl")) {
             return wantsStruct(name);
@@ -537,7 +550,7 @@ const Model = struct {
 
     fn declaration(self: *Model, value: Value) !void {
         const inner = try optionalList(value, "inner");
-        if (try isKind(value, "ObjCCategoryDecl")) return self.category(value, inner orelse return);
+        if (try isKind(value, "ObjCCategoryDecl")) return self.category(value, inner orelse &.{});
         const name = try optionalString(value, "name") orelse {
             if (!try isKind(value, "RecordDecl")) return;
             self.anonymous_fields = if (inner) |list| try self.fields(list) else null;
@@ -563,9 +576,15 @@ const Model = struct {
             if (try member(value, "super")) |super| {
                 class.superclass = try requiredString(super, "name");
             }
+            try self.noteAdopted(class, value);
             try self.methods(class, list);
-        } else if (try isKind(value, "ObjCProtocolDecl") and wantsProtocol(name)) {
-            try self.addProtocol(value, name, list);
+        } else if (try isKind(value, "ObjCProtocolDecl")) {
+            if (wantsProtocol(name)) try self.addProtocol(value, name, list);
+            if (wantsAdopted(name)) {
+                const entry = try self.adopted.getOrPut(self.arena, name);
+                if (!entry.found_existing) entry.value_ptr.* = .{ .name = name };
+                try self.methods(entry.value_ptr, list);
+            }
         } else if (try isKind(value, "RecordDecl") and wantsStruct(name) and
             !self.structs.contains(name))
         {
@@ -586,7 +605,35 @@ const Model = struct {
             try member(value, "interface") orelse return error.UnexpectedDump,
             "name",
         );
-        if (wantsClass(interface)) try self.methods(try self.classNamed(interface), inner);
+        if (!wantsClass(interface)) return;
+        const class = try self.classNamed(interface);
+        try self.noteAdopted(class, value);
+        try self.methods(class, inner);
+    }
+
+    /// Remembers which `adopted` protocols `value`, a class or a category of it, takes on.
+    fn noteAdopted(self: *Model, class: *Class, value: Value) !void {
+        for (try optionalList(value, "protocols") orelse &.{}) |protocol| {
+            const name = try requiredString(protocol, "name");
+            if (!wantsAdopted(name) or contains(class.adopts.items, name)) continue;
+            try class.adopts.append(self.arena, name);
+        }
+    }
+
+    /// Gives each class the methods of the protocols it adopts, after its own, which come first
+    /// where both declare one. Called once everything is loaded, since a class can come before
+    /// its protocol.
+    fn adopt(self: *Model) !void {
+        for (self.classes.values()) |*class| {
+            for (class.adopts.items) |name| {
+                const protocol = self.adopted.get(name) orelse return error.UnexpectedDump;
+                for (protocol.methods.items) |method| {
+                    const key = try Class.key(self.arena, method);
+                    if ((try class.seen.getOrPut(self.arena, key)).found_existing) continue;
+                    try class.methods.append(self.arena, method);
+                }
+            }
+        }
     }
 
     fn addProtocol(self: *Model, value: Value, name: []const u8, inner: []const Value) !void {
@@ -2371,4 +2418,38 @@ test "a category's methods go to its class, whether or not it has a name" {
     try std.testing.expectEqual(2, found.len);
     try std.testing.expectEqualStrings("first", found[0].selector);
     try std.testing.expectEqualStrings("second", found[1].selector);
+}
+
+test "a class gets the listed protocols it adopts, once each, after its own methods" {
+    var arena_state: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var model: Model = .{ .arena = arena };
+
+    // The class comes first, as it can in a dump, and declares one of the methods itself. The
+    // category takes the protocol on again, and another that the manifest does not list.
+    try model.load(
+        \\{"kind": "ObjCInterfaceDecl", "name": "NSView", "protocols": [
+        \\ {"kind": "ObjCProtocolDecl", "name": "NSAppearanceCustomization"}],
+        \\ "inner": [{"kind": "ObjCMethodDecl", "name": "appearance", "instance": true,
+        \\ "returnType": {"qualType": "NSInteger"}}]}
+        \\{"kind": "ObjCCategoryDecl", "name": "More", "interface": {"name": "NSView"},
+        \\ "protocols": [{"name": "NSAppearanceCustomization"}, {"name": "NSCoding"}]}
+        \\{"kind": "ObjCProtocolDecl", "name": "NSAppearanceCustomization", "inner": [
+        \\ {"kind": "ObjCMethodDecl", "name": "appearance", "instance": true,
+        \\ "returnType": {"qualType": "BOOL"}},
+        \\ {"kind": "ObjCMethodDecl", "name": "effectiveAppearance", "instance": true,
+        \\ "returnType": {"qualType": "BOOL"}}]}
+    );
+    const class = model.classes.getPtr("NSView").?; // It was just loaded.
+    try std.testing.expectEqual(1, class.methods.items.len);
+    try model.adopt();
+    try std.testing.expectEqual(1, class.adopts.items.len);
+    try std.testing.expectEqual(2, class.methods.items.len);
+    try std.testing.expectEqualStrings("NSInteger", class.methods.items[0].returns.qual);
+    try std.testing.expectEqualStrings("effectiveAppearance", class.methods.items[1].selector);
+
+    // Listed, adopted, and in no header: the manifest is wrong.
+    model.adopted.clearRetainingCapacity();
+    try std.testing.expectError(error.UnexpectedDump, model.adopt());
 }

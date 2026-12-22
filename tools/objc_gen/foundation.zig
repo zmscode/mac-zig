@@ -76,6 +76,11 @@ pub const protocols = [_][]const u8{
     "NSURLSessionDataDelegate",
 };
 
+/// Protocols whose methods go to every listed class that adopts them. Listed, not taken whole,
+/// because some are of no use here (`NSCoding`) and some are huge (`NSAccessibility`). List only
+/// ones whose methods are required: an optional one may not be there to call.
+pub const adopted = [_][]const u8{};
+
 pub const enums = [_][]const u8{
     "NSComparisonResult",
     "NSSearchPathDirectory",

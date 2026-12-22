@@ -1859,18 +1859,18 @@ pub const Application = extern struct {
     }
 
     /// `-[NSApplication appearance]`
-    pub fn appearance(self: Self) ?objc.Object {
-        return self.object.msgSend(?objc.Object, "appearance", .{});
+    pub fn appearance(self: Self) ?Appearance {
+        return self.object.msgSend(?Appearance, "appearance", .{});
     }
 
     /// `-[NSApplication setAppearance:]`
-    pub fn setAppearance(self: Self, appearance_: ?objc.Object) void {
+    pub fn setAppearance(self: Self, appearance_: ?Appearance) void {
         return self.object.msgSend(void, "setAppearance:", .{appearance_});
     }
 
     /// `-[NSApplication effectiveAppearance]`
-    pub fn effectiveAppearance(self: Self) objc.Object {
-        return self.object.msgSend(objc.Object, "effectiveAppearance", .{});
+    pub fn effectiveAppearance(self: Self) Appearance {
+        return self.object.msgSend(Appearance, "effectiveAppearance", .{});
     }
 
     /// `-[NSApplication sendEvent:]`
@@ -2782,9 +2782,9 @@ pub const Application = extern struct {
         pub const @"-currentSystemPresentationOptions" = fn () ApplicationPresentationOptions;
         pub const @"-occlusionState" = fn () ApplicationOcclusionState;
         pub const @"-isProtectedDataAvailable" = fn () bool;
-        pub const @"-appearance" = fn () ?objc.Object;
-        pub const @"-setAppearance:" = fn (?objc.Object) void;
-        pub const @"-effectiveAppearance" = fn () objc.Object;
+        pub const @"-appearance" = fn () ?Appearance;
+        pub const @"-setAppearance:" = fn (?Appearance) void;
+        pub const @"-effectiveAppearance" = fn () Appearance;
         pub const @"-sendEvent:" = fn (Event) void;
         pub const @"-postEvent:atStart:" = fn (Event, bool) void;
         pub const @"-nextEventMatchingMask:untilDate:inMode:dequeue:" = fn (
@@ -5214,6 +5214,63 @@ pub const Window = extern struct {
         return self.object.msgSend(void, "setRestorationClass:", .{restoration_class});
     }
 
+    /// `-[NSWindow animator]`
+    pub fn animator(self: Self) Window {
+        return self.object.msgSend(Window, "animator", .{});
+    }
+
+    /// `-[NSWindow animationForKey:]`
+    pub fn animationForKey(self: Self, key: foundation.String) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "animationForKey:", .{key});
+    }
+
+    /// `+[NSWindow defaultAnimationForKey:]`
+    pub fn defaultAnimationForKey(key: foundation.String) ?objc.Object {
+        return class().msgSend(?objc.Object, "defaultAnimationForKey:", .{key});
+    }
+
+    /// `-[NSWindow animations]`
+    pub fn animations(self: Self) foundation.Dictionary(objc.Object, objc.Object) {
+        return self.object.msgSend(
+            foundation.Dictionary(objc.Object, objc.Object),
+            "animations",
+            .{},
+        );
+    }
+
+    /// `-[NSWindow setAnimations:]`
+    pub fn setAnimations(
+        self: Self,
+        animations_: foundation.Dictionary(objc.Object, objc.Object),
+    ) void {
+        return self.object.msgSend(void, "setAnimations:", .{animations_});
+    }
+
+    /// `-[NSWindow identifier]`
+    pub fn identifier(self: Self) ?foundation.String {
+        return self.object.msgSend(?foundation.String, "identifier", .{});
+    }
+
+    /// `-[NSWindow setIdentifier:]`
+    pub fn setIdentifier(self: Self, identifier_: ?foundation.String) void {
+        return self.object.msgSend(void, "setIdentifier:", .{identifier_});
+    }
+
+    /// `-[NSWindow appearance]`
+    pub fn appearance(self: Self) ?Appearance {
+        return self.object.msgSend(?Appearance, "appearance", .{});
+    }
+
+    /// `-[NSWindow setAppearance:]`
+    pub fn setAppearance(self: Self, appearance_: ?Appearance) void {
+        return self.object.msgSend(void, "setAppearance:", .{appearance_});
+    }
+
+    /// `-[NSWindow effectiveAppearance]`
+    pub fn effectiveAppearance(self: Self) Appearance {
+        return self.object.msgSend(Appearance, "effectiveAppearance", .{});
+    }
+
     /// `-[NSResponder init]`
     pub fn init(self: Self) Window {
         return self.object.msgSend(Window, "init", .{});
@@ -6055,6 +6112,16 @@ pub const Window = extern struct {
         pub const @"-setRestorable:" = fn (bool) void;
         pub const @"-restorationClass" = fn () ?objc.Class;
         pub const @"-setRestorationClass:" = fn (?objc.Class) void;
+        pub const @"-animator" = fn () Window;
+        pub const @"-animationForKey:" = fn (foundation.String) ?objc.Object;
+        pub const @"+defaultAnimationForKey:" = fn (foundation.String) ?objc.Object;
+        pub const @"-animations" = fn () foundation.Dictionary(objc.Object, objc.Object);
+        pub const @"-setAnimations:" = fn (foundation.Dictionary(objc.Object, objc.Object)) void;
+        pub const @"-identifier" = fn () ?foundation.String;
+        pub const @"-setIdentifier:" = fn (?foundation.String) void;
+        pub const @"-appearance" = fn () ?Appearance;
+        pub const @"-setAppearance:" = fn (?Appearance) void;
+        pub const @"-effectiveAppearance" = fn () Appearance;
     };
 };
 
@@ -8181,6 +8248,63 @@ pub const View = extern struct {
         return self.object.msgSend(void, "setPressureConfiguration:", .{pressure_configuration});
     }
 
+    /// `-[NSView animator]`
+    pub fn animator(self: Self) View {
+        return self.object.msgSend(View, "animator", .{});
+    }
+
+    /// `-[NSView animationForKey:]`
+    pub fn animationForKey(self: Self, key: foundation.String) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "animationForKey:", .{key});
+    }
+
+    /// `+[NSView defaultAnimationForKey:]`
+    pub fn defaultAnimationForKey(key: foundation.String) ?objc.Object {
+        return class().msgSend(?objc.Object, "defaultAnimationForKey:", .{key});
+    }
+
+    /// `-[NSView animations]`
+    pub fn animations(self: Self) foundation.Dictionary(objc.Object, objc.Object) {
+        return self.object.msgSend(
+            foundation.Dictionary(objc.Object, objc.Object),
+            "animations",
+            .{},
+        );
+    }
+
+    /// `-[NSView setAnimations:]`
+    pub fn setAnimations(
+        self: Self,
+        animations_: foundation.Dictionary(objc.Object, objc.Object),
+    ) void {
+        return self.object.msgSend(void, "setAnimations:", .{animations_});
+    }
+
+    /// `-[NSView identifier]`
+    pub fn identifier(self: Self) ?foundation.String {
+        return self.object.msgSend(?foundation.String, "identifier", .{});
+    }
+
+    /// `-[NSView setIdentifier:]`
+    pub fn setIdentifier(self: Self, identifier_: ?foundation.String) void {
+        return self.object.msgSend(void, "setIdentifier:", .{identifier_});
+    }
+
+    /// `-[NSView appearance]`
+    pub fn appearance(self: Self) ?Appearance {
+        return self.object.msgSend(?Appearance, "appearance", .{});
+    }
+
+    /// `-[NSView setAppearance:]`
+    pub fn setAppearance(self: Self, appearance_: ?Appearance) void {
+        return self.object.msgSend(void, "setAppearance:", .{appearance_});
+    }
+
+    /// `-[NSView effectiveAppearance]`
+    pub fn effectiveAppearance(self: Self) Appearance {
+        return self.object.msgSend(Appearance, "effectiveAppearance", .{});
+    }
+
     /// `-[NSResponder init]`
     pub fn init(self: Self) View {
         return self.object.msgSend(View, "init", .{});
@@ -9029,6 +9153,16 @@ pub const View = extern struct {
         pub const @"-setWantsExtendedDynamicRangeOpenGLSurface:" = fn (bool) void;
         pub const @"-pressureConfiguration" = fn () ?objc.Object;
         pub const @"-setPressureConfiguration:" = fn (?objc.Object) void;
+        pub const @"-animator" = fn () View;
+        pub const @"-animationForKey:" = fn (foundation.String) ?objc.Object;
+        pub const @"+defaultAnimationForKey:" = fn (foundation.String) ?objc.Object;
+        pub const @"-animations" = fn () foundation.Dictionary(objc.Object, objc.Object);
+        pub const @"-setAnimations:" = fn (foundation.Dictionary(objc.Object, objc.Object)) void;
+        pub const @"-identifier" = fn () ?foundation.String;
+        pub const @"-setIdentifier:" = fn (?foundation.String) void;
+        pub const @"-appearance" = fn () ?Appearance;
+        pub const @"-setAppearance:" = fn (?Appearance) void;
+        pub const @"-effectiveAppearance" = fn () Appearance;
     };
 };
 
@@ -9468,7 +9602,7 @@ pub const Color = extern struct {
     /// `+[NSColor colorWithName:dynamicProvider:]`
     pub fn colorWithNameDynamicProvider(
         color_name: ?foundation.String,
-        dynamic_provider: objc.BlockRef(fn (objc.Object) Color),
+        dynamic_provider: objc.BlockRef(fn (Appearance) Color),
     ) Color {
         return class().msgSend(
             Color,
@@ -10356,7 +10490,7 @@ pub const Color = extern struct {
         pub const @"+colorNamed:" = fn (foundation.String) ?Color;
         pub const @"+colorWithName:dynamicProvider:" = fn (
             ?foundation.String,
-            objc.BlockRef(fn (objc.Object) Color),
+            objc.BlockRef(fn (Appearance) Color),
         ) Color;
         pub const @"+colorWithDeviceWhite:alpha:" = fn (cg.Float, cg.Float) Color;
         pub const @"+colorWithDeviceRed:green:blue:alpha:" = fn (
@@ -11815,6 +11949,31 @@ pub const Menu = extern struct {
         return self.object.msgSend(bool, "isTornOff", .{});
     }
 
+    /// `-[NSMenu identifier]`
+    pub fn identifier(self: Self) ?foundation.String {
+        return self.object.msgSend(?foundation.String, "identifier", .{});
+    }
+
+    /// `-[NSMenu setIdentifier:]`
+    pub fn setIdentifier(self: Self, identifier_: ?foundation.String) void {
+        return self.object.msgSend(void, "setIdentifier:", .{identifier_});
+    }
+
+    /// `-[NSMenu appearance]`
+    pub fn appearance(self: Self) ?Appearance {
+        return self.object.msgSend(?Appearance, "appearance", .{});
+    }
+
+    /// `-[NSMenu setAppearance:]`
+    pub fn setAppearance(self: Self, appearance_: ?Appearance) void {
+        return self.object.msgSend(void, "setAppearance:", .{appearance_});
+    }
+
+    /// `-[NSMenu effectiveAppearance]`
+    pub fn effectiveAppearance(self: Self) Appearance {
+        return self.object.msgSend(Appearance, "effectiveAppearance", .{});
+    }
+
     /// Each method's signature, for `objc.Subclass` to check overrides against.
     pub const signatures = struct {
         pub const @"-initWithTitle:" = fn (foundation.String) Menu;
@@ -11926,6 +12085,11 @@ pub const Menu = extern struct {
         pub const @"-menuChangedMessagesEnabled" = fn () bool;
         pub const @"-setMenuChangedMessagesEnabled:" = fn (bool) void;
         pub const @"-isTornOff" = fn () bool;
+        pub const @"-identifier" = fn () ?foundation.String;
+        pub const @"-setIdentifier:" = fn (?foundation.String) void;
+        pub const @"-appearance" = fn () ?Appearance;
+        pub const @"-setAppearance:" = fn (?Appearance) void;
+        pub const @"-effectiveAppearance" = fn () Appearance;
     };
 };
 
@@ -12381,6 +12545,16 @@ pub const MenuItem = extern struct {
         return self.object.msgSend(void, "setTitleWithMnemonic:", .{string_with_ampersand});
     }
 
+    /// `-[NSMenuItem identifier]`
+    pub fn identifier(self: Self) ?foundation.String {
+        return self.object.msgSend(?foundation.String, "identifier", .{});
+    }
+
+    /// `-[NSMenuItem setIdentifier:]`
+    pub fn setIdentifier(self: Self, identifier_: ?foundation.String) void {
+        return self.object.msgSend(void, "setIdentifier:", .{identifier_});
+    }
+
     /// Each method's signature, for `objc.Subclass` to check overrides against.
     pub const signatures = struct {
         pub const @"+separatorItem" = fn () MenuItem;
@@ -12459,6 +12633,8 @@ pub const MenuItem = extern struct {
         pub const @"-mnemonicLocation" = fn () objc.UInteger;
         pub const @"-mnemonic" = fn () ?foundation.String;
         pub const @"-setTitleWithMnemonic:" = fn (foundation.String) void;
+        pub const @"-identifier" = fn () ?foundation.String;
+        pub const @"-setIdentifier:" = fn (?foundation.String) void;
     };
 };
 
@@ -14825,6 +15001,139 @@ pub const BitmapImageRep = extern struct {
         ) ?foundation.Data;
         pub const @"-setProperty:withValue:" = fn (foundation.String, ?objc.Object) void;
         pub const @"-valueForProperty:" = fn (foundation.String) ?objc.Object;
+    };
+};
+
+/// `NSAppearance`, a subclass of `NSObject`.
+pub const Appearance = extern struct {
+    object: objc.Object,
+
+    const Self = @This();
+    pub const Super = objc.Object;
+    pub const class_name = "NSAppearance";
+
+    pub fn class() objc.Class {
+        return lookUp(class_name);
+    }
+
+    /// An uninitialised instance, for an `init...` method. Yours.
+    pub fn alloc() Self {
+        return class().msgSend(Self, "alloc", .{});
+    }
+
+    /// `[[NSAppearance alloc] init]`. Yours.
+    pub fn new() Self {
+        return class().msgSend(Self, "new", .{});
+    }
+
+    /// An object that came from elsewhere, taken to be a
+    /// `NSAppearance`.
+    pub fn from(object: objc.Object) Self {
+        return .{ .object = object };
+    }
+
+    /// This object as a superclass's wrapper, or `objc.Object`.
+    pub fn into(self: Self, comptime T: type) T {
+        if (!comptime inherits(Self, T)) {
+            @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        }
+        return objc.abi.wrap(T, self.object);
+    }
+
+    pub fn retain(self: Self) Self {
+        return .{ .object = self.object.retain() };
+    }
+
+    pub fn release(self: Self) void {
+        self.object.release();
+    }
+
+    pub fn autorelease(self: Self) Self {
+        return .{ .object = self.object.autorelease() };
+    }
+
+    /// `-[NSAppearance performAsCurrentDrawingAppearance:]`
+    pub fn performAsCurrentDrawingAppearance(self: Self, block: objc.BlockRef(fn () void)) void {
+        return self.object.msgSend(void, "performAsCurrentDrawingAppearance:", .{block});
+    }
+
+    /// `+[NSAppearance appearanceNamed:]`
+    pub fn appearanceNamed(name_: foundation.String) ?Appearance {
+        return class().msgSend(?Appearance, "appearanceNamed:", .{name_});
+    }
+
+    /// `-[NSAppearance initWithAppearanceNamed:bundle:]`
+    pub fn initWithAppearanceNamedBundle(
+        self: Self,
+        name_: foundation.String,
+        bundle: ?objc.Object,
+    ) ?Appearance {
+        return self.object.msgSend(
+            ?Appearance,
+            "initWithAppearanceNamed:bundle:",
+            .{ name_, bundle },
+        );
+    }
+
+    /// `-[NSAppearance initWithCoder:]`
+    pub fn initWithCoder(self: Self, coder: objc.Object) ?Appearance {
+        return self.object.msgSend(?Appearance, "initWithCoder:", .{coder});
+    }
+
+    /// `-[NSAppearance bestMatchFromAppearancesWithNames:]`
+    pub fn bestMatchFromAppearancesWithNames(
+        self: Self,
+        appearances: foundation.Array(objc.Object),
+    ) ?foundation.String {
+        return self.object.msgSend(
+            ?foundation.String,
+            "bestMatchFromAppearancesWithNames:",
+            .{appearances},
+        );
+    }
+
+    /// `-[NSAppearance name]`
+    pub fn name(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "name", .{});
+    }
+
+    /// `+[NSAppearance currentAppearance]`
+    pub fn currentAppearance() Appearance {
+        return class().msgSend(Appearance, "currentAppearance", .{});
+    }
+
+    /// `+[NSAppearance setCurrentAppearance:]`
+    pub fn setCurrentAppearance(current_appearance: ?Appearance) void {
+        return class().msgSend(void, "setCurrentAppearance:", .{current_appearance});
+    }
+
+    /// `+[NSAppearance currentDrawingAppearance]`
+    pub fn currentDrawingAppearance() Appearance {
+        return class().msgSend(Appearance, "currentDrawingAppearance", .{});
+    }
+
+    /// `-[NSAppearance allowsVibrancy]`
+    pub fn allowsVibrancy(self: Self) bool {
+        return self.object.msgSend(bool, "allowsVibrancy", .{});
+    }
+
+    /// Each method's signature, for `objc.Subclass` to check overrides against.
+    pub const signatures = struct {
+        pub const @"-performAsCurrentDrawingAppearance:" = fn (objc.BlockRef(fn () void)) void;
+        pub const @"+appearanceNamed:" = fn (foundation.String) ?Appearance;
+        pub const @"-initWithAppearanceNamed:bundle:" = fn (
+            foundation.String,
+            ?objc.Object,
+        ) ?Appearance;
+        pub const @"-initWithCoder:" = fn (objc.Object) ?Appearance;
+        pub const @"-bestMatchFromAppearancesWithNames:" = fn (
+            foundation.Array(objc.Object),
+        ) ?foundation.String;
+        pub const @"-name" = fn () foundation.String;
+        pub const @"+currentAppearance" = fn () Appearance;
+        pub const @"+setCurrentAppearance:" = fn (?Appearance) void;
+        pub const @"+currentDrawingAppearance" = fn () Appearance;
+        pub const @"-allowsVibrancy" = fn () bool;
     };
 };
 

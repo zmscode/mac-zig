@@ -5885,6 +5885,86 @@ pub const Layer = extern struct {
         return self.object.msgSend(cg.Rect, "visibleRect", .{});
     }
 
+    /// `-[CALayer beginTime]`
+    pub fn beginTime(self: Self) f64 {
+        return self.object.msgSend(f64, "beginTime", .{});
+    }
+
+    /// `-[CALayer setBeginTime:]`
+    pub fn setBeginTime(self: Self, begin_time: f64) void {
+        return self.object.msgSend(void, "setBeginTime:", .{begin_time});
+    }
+
+    /// `-[CALayer duration]`
+    pub fn duration(self: Self) f64 {
+        return self.object.msgSend(f64, "duration", .{});
+    }
+
+    /// `-[CALayer setDuration:]`
+    pub fn setDuration(self: Self, duration_: f64) void {
+        return self.object.msgSend(void, "setDuration:", .{duration_});
+    }
+
+    /// `-[CALayer speed]`
+    pub fn speed(self: Self) f32 {
+        return self.object.msgSend(f32, "speed", .{});
+    }
+
+    /// `-[CALayer setSpeed:]`
+    pub fn setSpeed(self: Self, speed_: f32) void {
+        return self.object.msgSend(void, "setSpeed:", .{speed_});
+    }
+
+    /// `-[CALayer timeOffset]`
+    pub fn timeOffset(self: Self) f64 {
+        return self.object.msgSend(f64, "timeOffset", .{});
+    }
+
+    /// `-[CALayer setTimeOffset:]`
+    pub fn setTimeOffset(self: Self, time_offset: f64) void {
+        return self.object.msgSend(void, "setTimeOffset:", .{time_offset});
+    }
+
+    /// `-[CALayer repeatCount]`
+    pub fn repeatCount(self: Self) f32 {
+        return self.object.msgSend(f32, "repeatCount", .{});
+    }
+
+    /// `-[CALayer setRepeatCount:]`
+    pub fn setRepeatCount(self: Self, repeat_count: f32) void {
+        return self.object.msgSend(void, "setRepeatCount:", .{repeat_count});
+    }
+
+    /// `-[CALayer repeatDuration]`
+    pub fn repeatDuration(self: Self) f64 {
+        return self.object.msgSend(f64, "repeatDuration", .{});
+    }
+
+    /// `-[CALayer setRepeatDuration:]`
+    pub fn setRepeatDuration(self: Self, repeat_duration: f64) void {
+        return self.object.msgSend(void, "setRepeatDuration:", .{repeat_duration});
+    }
+
+    /// `-[CALayer autoreverses]`
+    pub fn autoreverses(self: Self) bool {
+        return self.object.msgSend(bool, "autoreverses", .{});
+    }
+
+    /// `-[CALayer setAutoreverses:]`
+    pub fn setAutoreverses(self: Self, autoreverses_: bool) void {
+        return self.object.msgSend(void, "setAutoreverses:", .{autoreverses_});
+    }
+
+    /// `-[CALayer fillMode]`
+    pub fn fillMode(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "fillMode", .{});
+    }
+
+    /// `-[CALayer setFillMode:]`
+    pub fn setFillMode(self: Self, fill_mode: foundation.String) void {
+        return self.object.msgSend(void, "setFillMode:", .{fill_mode});
+    }
+
     /// Each method's signature, for `objc.Subclass` to check overrides against.
     pub const signatures = struct {
         pub const @"+layer" = fn () Layer;
@@ -6058,6 +6138,22 @@ pub const Layer = extern struct {
         pub const @"-scrollPoint:" = fn (cg.Point) void;
         pub const @"-scrollRectToVisible:" = fn (cg.Rect) void;
         pub const @"-visibleRect" = fn () cg.Rect;
+        pub const @"-beginTime" = fn () f64;
+        pub const @"-setBeginTime:" = fn (f64) void;
+        pub const @"-duration" = fn () f64;
+        pub const @"-setDuration:" = fn (f64) void;
+        pub const @"-speed" = fn () f32;
+        pub const @"-setSpeed:" = fn (f32) void;
+        pub const @"-timeOffset" = fn () f64;
+        pub const @"-setTimeOffset:" = fn (f64) void;
+        pub const @"-repeatCount" = fn () f32;
+        pub const @"-setRepeatCount:" = fn (f32) void;
+        pub const @"-repeatDuration" = fn () f64;
+        pub const @"-setRepeatDuration:" = fn (f64) void;
+        pub const @"-autoreverses" = fn () bool;
+        pub const @"-setAutoreverses:" = fn (bool) void;
+        pub const @"-fillMode" = fn () foundation.String;
+        pub const @"-setFillMode:" = fn (foundation.String) void;
     };
 };
 
@@ -7129,6 +7225,86 @@ pub const MetalLayer = extern struct {
     /// `-[CALayer visibleRect]`
     pub fn visibleRect(self: Self) cg.Rect {
         return self.object.msgSend(cg.Rect, "visibleRect", .{});
+    }
+
+    /// `-[CALayer beginTime]`
+    pub fn beginTime(self: Self) f64 {
+        return self.object.msgSend(f64, "beginTime", .{});
+    }
+
+    /// `-[CALayer setBeginTime:]`
+    pub fn setBeginTime(self: Self, begin_time: f64) void {
+        return self.object.msgSend(void, "setBeginTime:", .{begin_time});
+    }
+
+    /// `-[CALayer duration]`
+    pub fn duration(self: Self) f64 {
+        return self.object.msgSend(f64, "duration", .{});
+    }
+
+    /// `-[CALayer setDuration:]`
+    pub fn setDuration(self: Self, duration_: f64) void {
+        return self.object.msgSend(void, "setDuration:", .{duration_});
+    }
+
+    /// `-[CALayer speed]`
+    pub fn speed(self: Self) f32 {
+        return self.object.msgSend(f32, "speed", .{});
+    }
+
+    /// `-[CALayer setSpeed:]`
+    pub fn setSpeed(self: Self, speed_: f32) void {
+        return self.object.msgSend(void, "setSpeed:", .{speed_});
+    }
+
+    /// `-[CALayer timeOffset]`
+    pub fn timeOffset(self: Self) f64 {
+        return self.object.msgSend(f64, "timeOffset", .{});
+    }
+
+    /// `-[CALayer setTimeOffset:]`
+    pub fn setTimeOffset(self: Self, time_offset: f64) void {
+        return self.object.msgSend(void, "setTimeOffset:", .{time_offset});
+    }
+
+    /// `-[CALayer repeatCount]`
+    pub fn repeatCount(self: Self) f32 {
+        return self.object.msgSend(f32, "repeatCount", .{});
+    }
+
+    /// `-[CALayer setRepeatCount:]`
+    pub fn setRepeatCount(self: Self, repeat_count: f32) void {
+        return self.object.msgSend(void, "setRepeatCount:", .{repeat_count});
+    }
+
+    /// `-[CALayer repeatDuration]`
+    pub fn repeatDuration(self: Self) f64 {
+        return self.object.msgSend(f64, "repeatDuration", .{});
+    }
+
+    /// `-[CALayer setRepeatDuration:]`
+    pub fn setRepeatDuration(self: Self, repeat_duration: f64) void {
+        return self.object.msgSend(void, "setRepeatDuration:", .{repeat_duration});
+    }
+
+    /// `-[CALayer autoreverses]`
+    pub fn autoreverses(self: Self) bool {
+        return self.object.msgSend(bool, "autoreverses", .{});
+    }
+
+    /// `-[CALayer setAutoreverses:]`
+    pub fn setAutoreverses(self: Self, autoreverses_: bool) void {
+        return self.object.msgSend(void, "setAutoreverses:", .{autoreverses_});
+    }
+
+    /// `-[CALayer fillMode]`
+    pub fn fillMode(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "fillMode", .{});
+    }
+
+    /// `-[CALayer setFillMode:]`
+    pub fn setFillMode(self: Self, fill_mode: foundation.String) void {
+        return self.object.msgSend(void, "setFillMode:", .{fill_mode});
     }
 
     /// Each method's signature, for `objc.Subclass` to check overrides against.

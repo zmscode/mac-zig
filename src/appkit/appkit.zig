@@ -94,6 +94,7 @@ pub const Cursor = generated.Cursor;
 pub const GraphicsContext = generated.GraphicsContext;
 pub const ImageRep = generated.ImageRep;
 pub const BitmapImageRep = generated.BitmapImageRep;
+pub const Appearance = generated.Appearance;
 
 pub const EdgeInsets = generated.EdgeInsets;
 

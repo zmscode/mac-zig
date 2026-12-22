@@ -488,3 +488,33 @@ test "a screen says how fast it refreshes, and how bright it gets" {
     // 0 on a screen that cannot render to a reference.
     try std.testing.expect(screen.maximumReferenceExtendedDynamicRangeColorComponentValue() >= 0);
 }
+
+test "a window and its view take an appearance, and say which they use" {
+    const pool = objc.AutoreleasePool.init();
+    defer pool.deinit();
+    const app = appkit.Application.sharedApplication();
+    const dark_name = appkit.all.appearanceNameDarkAqua();
+    const dark = appkit.Appearance.appearanceNamed(dark_name).?; // The system has it.
+    try std.testing.expect(dark.name().eql(dark_name));
+
+    const window = appkit.Window.alloc().initWithContentRectStyleMaskBackingDefer(
+        .init(0, 0, 32, 32),
+        .borderless,
+        .buffered,
+        true,
+    );
+    window.setReleasedWhenClosed(false);
+    defer window.release();
+    const view = window.contentView().?; // A window makes itself one.
+    try std.testing.expectEqual(null, window.appearance());
+
+    window.setAppearance(dark);
+    try std.testing.expect(window.appearance().?.name().eql(dark_name));
+    try std.testing.expect(window.effectiveAppearance().name().eql(dark_name));
+    try std.testing.expect(view.effectiveAppearance().name().eql(dark_name)); // From its window.
+
+    const light_name = appkit.all.appearanceNameAqua();
+    view.setAppearance(appkit.Appearance.appearanceNamed(light_name));
+    try std.testing.expect(view.effectiveAppearance().name().eql(light_name));
+    try std.testing.expect(app.effectiveAppearance().name().length() > 0);
+}
