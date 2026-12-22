@@ -54,6 +54,11 @@ pub const Url = extern struct {
         self.object.release();
     }
 
+    /// Given to the pool, as a method that answers a URL has to.
+    pub fn autorelease(self: Url) Url {
+        return .{ .object = self.object.autorelease() };
+    }
+
     pub fn retain(self: Url) Url {
         return .{ .object = self.object.retain() };
     }

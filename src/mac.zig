@@ -136,6 +136,16 @@ else
         pub const enabled = false;
     };
 
+/// Quick Look's panel, from wrappers generated out of the SDK: a file shown
+/// without opening it. Under `-Dquicklookui` (on by default with
+/// `-Dappkit`).
+pub const quicklookui = if (build_options.quicklookui)
+    @import("quicklookui/quicklookui.zig")
+else
+    struct {
+        pub const enabled = false;
+    };
+
 /// Grand Central Dispatch: queues, semaphores, and the main thread.
 /// Part of libSystem, so always here.
 pub const dispatch = @import("dispatch/dispatch.zig");
@@ -155,6 +165,7 @@ pub const features: Features = .{
     .metal = build_options.metal,
     .screencapturekit = build_options.screencapturekit,
     .uniformtypeidentifiers = build_options.uniformtypeidentifiers,
+    .quicklookui = build_options.quicklookui,
 };
 
 pub const Features = struct {
@@ -179,6 +190,8 @@ pub const Features = struct {
     screencapturekit: bool,
     /// `mac.uniformtypeidentifiers`: kinds of files and data.
     uniformtypeidentifiers: bool,
+    /// `mac.quicklookui`: Quick Look's preview panel.
+    quicklookui: bool,
 };
 
 test {
@@ -201,4 +214,5 @@ test {
     _ = coremedia;
     _ = screencapturekit;
     _ = uniformtypeidentifiers;
+    _ = quicklookui;
 }

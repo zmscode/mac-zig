@@ -879,7 +879,7 @@ const Model = struct {
         const declared = [_][]const u8{
             "objc",          "foundation", "cg",     "io_surface", "core_video",
             "core_media",    "inherits",   "lookUp", "framework",  "missing",
-            "uniform_types",
+            "uniform_types", "app_kit",
         };
         for (declared) |n| {
             try self.file_scope.put(self.arena, n, {});

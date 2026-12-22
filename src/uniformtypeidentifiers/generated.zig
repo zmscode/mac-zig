@@ -29,6 +29,7 @@ const core_video = @import("../corevideo/corevideo.zig");
 const core_media = @import("../coremedia/coremedia.zig");
 // The generated file, not the namespace, which the build can leave out.
 const uniform_types = @import("../uniformtypeidentifiers/generated.zig");
+const app_kit = @import("../appkit/generated.zig");
 
 /// Whether `Descendant` is `Ancestor`, or inherits from it.
 fn inherits(comptime Descendant: type, comptime Ancestor: type) bool {

@@ -84,4 +84,8 @@ test "every hand-written wrapper compiles, whether or not a test calls it" {
         try expectFunctions(mac.uniformtypeidentifiers);
         try expectFunctions(mac.uniformtypeidentifiers.all);
     }
+    if (mac.features.quicklookui) {
+        try expectFunctions(mac.quicklookui);
+        try expectFunctions(mac.quicklookui.all);
+    }
 }

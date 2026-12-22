@@ -18,6 +18,7 @@ One package, a namespace per framework:
 | `mac.appkit`                 | AppKit, generated from the SDK, under `-Dappkit`                     |
 | `mac.metal`                  | Metal and QuartzCore's Metal layer, generated, under `-Dmetal`       |
 | `mac.uniformtypeidentifiers` | kinds of files and data (`UTType`), under `-Duniformtypeidentifiers` |
+| `mac.quicklookui`            | Quick Look's preview panel, under `-Dquicklookui`                    |
 | `mac.iosurface`              | IOSurface, shared pixel buffers, under `-Diosurface`                 |
 | `mac.dispatch`               | Grand Central Dispatch                                               |
 | `mac.cf`                     | CoreFoundation                                                       |
@@ -624,6 +625,10 @@ appkit.app.run(.{}, &app, App);                      // menu bar, delegate, even
   `workspace.notificationCenter()`, never on the default centre.
 - `appkit.Sound`, `appkit.HapticFeedbackManager.defaultPerformer()`, `appkit.VisualEffectView`, and
   `appkit.ColorSampler`, whose handler gets null when the user picks nothing.
+- Quick Look: a view with `.protocols = .{ quicklookui.PreviewPanelController,
+  quicklookui.PreviewPanelDataSource }` accepts `PreviewPanel.sharedPreviewPanel()`, and sets itself
+  as its data source in `beginPreviewPanelControl:`. An item is
+  `quicklookui.PreviewItem.from(url.object)`.
 - Override `acceptsFirstResponder` for keys, `acceptsFirstMouse:` to get the activating click.
 - Quit programmatically with `appkit.app.requestQuit()` (asks `shouldQuit`) or `stop()`.
 - Off the main thread: `dispatch.Queue.global(.utility).async(ptr, f)`, back with
@@ -650,6 +655,7 @@ appkit.app.run(.{}, &app, App);                      // menu bar, delegate, even
 | `-Dcorevideo=false`              | on      | Drops `mac.corevideo`, `mac.coremedia`                      |
 | `-Dscreencapturekit=false`       | on      | Drops `mac.screencapturekit`; needs `-Dobjc`, `-Dcorevideo` |
 | `-Duniformtypeidentifiers=false` | on      | Drops `mac.uniformtypeidentifiers`; needs `-Dobjc`          |
+| `-Dquicklookui=false`            | on      | Drops `mac.quicklookui`; needs `-Dappkit`                   |
 
 Every namespace exists either way, holding `enabled = false` when off. Check
 `mac.features.imageio` / `mac.features.coretext` / `mac.features.objc` rather than assuming.
@@ -666,6 +672,7 @@ zig build test -Dobjc=false
 zig build test -Dappkit=false
 zig build test -Dmetal=false
 zig build test -Duniformtypeidentifiers=false
+zig build test -Dquicklookui=false
 zig build test -Dtarget=x86_64-macos   # BOOL, _stret and _fpret differ on Intel; runs under Rosetta
 zig build                           # every example still builds
 zig build bindings                  # inspect the translated C API

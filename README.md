@@ -20,6 +20,7 @@ Today that is:
 | `mac.coremedia`              | CoreMedia              | the sample buffers video frames arrive in, and their timing, under `-Dcorevideo`                                                  |
 | `mac.screencapturekit`       | ScreenCaptureKit       | capturing displays, windows and apps as a stream of frames or a screenshot — generated from the SDK, under `-Dscreencapturekit`   |
 | `mac.uniformtypeidentifiers` | UniformTypeIdentifiers | kinds of files and data, by extension, identifier or MIME type — generated from the SDK, under `-Duniformtypeidentifiers`         |
+| `mac.quicklookui`            | QuickLookUI            | the panel that previews files without opening them — generated from the SDK, under `-Dquicklookui`                                |
 | `mac.dispatch`               | libdispatch            | Grand Central Dispatch: the main queue, global and private queues, semaphores                                                     |
 | `mac.cf`                     | CoreFoundation         | just enough to work the frameworks above it                                                                                       |
 
@@ -754,6 +755,13 @@ const token = workspace.notificationCenter().addObserverForNameObjectQueueUsingB
 
 `appkit.Sound`, `HapticFeedbackManager`, `VisualEffectView` and `ColorSampler` are wrapped too.
 
+### Quick Look
+
+`mac.quicklookui.PreviewPanel` is the panel that shows a file when the space bar is pressed. It
+belongs to whatever in the responder chain accepts it, so a view adopts
+`quicklookui.PreviewPanelController`, and sets the data source when the panel begins and clears it
+when it ends. A file's URL is a `PreviewItem` as it is.
+
 ### The generator
 
 `zig build generate` runs `tools/objc_gen` once per manifest — `tools/objc_gen/appkit.zig`,
@@ -1071,6 +1079,7 @@ zig build run-capture     # ScreenCaptureKit: stream the screen into Metal textu
 | `-Dcorevideo=false`              | on      | Drops `mac.corevideo` and `mac.coremedia`, and their links; needs `-Diosurface`           |
 | `-Dscreencapturekit=false`       | on      | Drops `mac.screencapturekit` and its link; needs `-Dobjc` and `-Dcorevideo`               |
 | `-Duniformtypeidentifiers=false` | on      | Drops `mac.uniformtypeidentifiers` and its link; needs `-Dobjc`                           |
+| `-Dquicklookui=false`            | on      | Drops `mac.quicklookui` and its link; needs `-Dappkit`                                    |
 
 Every namespace still exists when switched off, holding only `enabled = false`, so a
 dependent can check `mac.features.imageio` rather than failing to compile.
@@ -1143,8 +1152,10 @@ dependent can check `mac.features.imageio` rather than failing to compile.
 | `src/coremedia/coremedia.zig`               | `SampleBuffer` and `Time`                                             |
 | `src/screencapturekit/`                     | Content, screenshots and `Stream`; `generated.zig` — do not edit      |
 | `src/uniformtypeidentifiers/`               | `UTType` and its constants; `generated.zig` — do not edit             |
+| `src/quicklookui/`                          | The preview panel and its protocols; `generated.zig` — do not edit    |
 | `tools/objc_gen/screencapturekit.zig`       | What the generator wraps from ScreenCaptureKit                        |
 | `tools/objc_gen/uniformtypeidentifiers.zig` | What the generator wraps from UniformTypeIdentifiers                  |
+| `tools/objc_gen/quicklookui.zig`            | What the generator wraps from QuickLookUI                             |
 | `vendor/mac_objc_exception.m`               | The `@try` that `tryMsgSend` runs under                               |
 | `vendor/mac_translate.h`                    | The umbrella header, and the header workarounds                       |
 | `docs/exceptions.md`                        | Where the code breaks guardian's rules, and why                       |
@@ -1153,8 +1164,9 @@ dependent can check `mac.features.imageio` rather than failing to compile.
 
 They are already on the machine. The package links `CoreGraphics`, `CoreFoundation`, and
 optionally `ImageIO`, `CoreText`, `IOKit`, `IOSurface`, `CoreVideo`, `CoreMedia`, `libobjc`,
-`Foundation`, `AppKit`, `Metal`, `QuartzCore`, `ScreenCaptureKit` and `UniformTypeIdentifiers`,
-from the macOS SDK that `xcode-select` points at. One small Objective-C file is compiled, for `@try`.
+`Foundation`, `AppKit`, `Metal`, `QuartzCore`, `ScreenCaptureKit`, `UniformTypeIdentifiers` and
+`QuickLookUI`, from the macOS SDK that `xcode-select` points at. One small Objective-C file is
+compiled, for `@try`.
 
 The one piece worth knowing about is `vendor/mac_translate.h`. Several of Apple's spellings do
 not survive Zig 0.17's C translator, and all are handled there rather than in

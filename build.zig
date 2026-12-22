@@ -95,6 +95,11 @@ fn readFeatures(b: *std.Build) Features {
         "uniformtypeidentifiers",
         "Expose the generated UniformTypeIdentifiers wrappers and link it (needs -Dobjc)",
     ) orelse objc;
+    const quicklookui = b.option(
+        bool,
+        "quicklookui",
+        "Expose the generated QuickLookUI wrappers and link it (needs -Dappkit)",
+    ) orelse appkit;
     return .{
         .imageio = imageio,
         .coretext = coretext,
@@ -106,6 +111,7 @@ fn readFeatures(b: *std.Build) Features {
         .metal = metal,
         .screencapturekit = screencapturekit,
         .uniformtypeidentifiers = uniformtypeidentifiers,
+        .quicklookui = quicklookui,
     };
 }
 
@@ -121,6 +127,10 @@ fn checkFeatures(features: Features) void {
     }
     if (features.uniformtypeidentifiers and !features.objc) {
         std.debug.print("-Duniformtypeidentifiers needs -Dobjc: it is reached through the Objective-C runtime.\n", .{});
+        std.process.exit(1);
+    }
+    if (features.quicklookui and !features.appkit) {
+        std.debug.print("-Dquicklookui needs -Dappkit: the preview panel is an AppKit panel.\n", .{});
         std.process.exit(1);
     }
     if (features.metal and !features.iosurface) {
@@ -177,6 +187,7 @@ fn addOptions(b: *std.Build, features: Features) *std.Build.Step.Options {
     options.addOption(bool, "metal", features.metal);
     options.addOption(bool, "screencapturekit", features.screencapturekit);
     options.addOption(bool, "uniformtypeidentifiers", features.uniformtypeidentifiers);
+    options.addOption(bool, "quicklookui", features.quicklookui);
     return options;
 }
 
@@ -309,7 +320,7 @@ fn addGenerate(package: Package) void {
     // Each manifest, whose wrappers go in the directory of `src` that has
     // its name. The generator is built once per manifest, since the
     // manifest is compiled into it.
-    for ([_][]const u8{ "appkit", "metal", "foundation", "screencapturekit", "uniformtypeidentifiers" }) |name| {
+    for ([_][]const u8{ "appkit", "metal", "foundation", "screencapturekit", "uniformtypeidentifiers", "quicklookui" }) |name| {
         const directory = b.fmt("src/{s}", .{name});
         const generator = b.addExecutable(.{
             .name = b.fmt("objc_gen_{s}", .{name}),
@@ -551,6 +562,7 @@ const Features = struct {
     metal: bool,
     screencapturekit: bool,
     uniformtypeidentifiers: bool,
+    quicklookui: bool,
 };
 
 /// Everything a module needs to use the frameworks that are switched on:
@@ -588,6 +600,7 @@ fn linkFrameworks(b: *std.Build, module: *std.Build.Module, sdk: []const u8, fea
     }
     if (features.screencapturekit) module.linkFramework("ScreenCaptureKit", .{});
     if (features.uniformtypeidentifiers) module.linkFramework("UniformTypeIdentifiers", .{});
+    if (features.quicklookui) module.linkFramework("QuickLookUI", .{});
 }
 
 fn addExample(
