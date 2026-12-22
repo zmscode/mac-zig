@@ -525,6 +525,24 @@ test "a frame's status comes from its attachments" {
     try std.testing.expect(frame.scaleFactor() == null);
 }
 
+/// Waits until no other process of this same program is capturing, and keeps the others out until
+/// this one exits.
+///
+/// The system's capture service knows a client by its program's file. When one process of a program
+/// exits, the service drops what the others have asked for, and they wait for ever. So the lock is
+/// on that file, and is never let go: giving it up any earlier than the exit is too early. It goes
+/// with the process, however that ends. Call it once, since a second call would wait for the first.
+fn takeTurn(io: Io) !void {
+    const own = try std.process.openExecutable(io, .{ .lock = .exclusive });
+    const own_size = (try own.stat(io)).size;
+    std.debug.assert(own_size > 0);
+    // A lock belongs to the open file, so opening it again is as good as another process.
+    try std.testing.expectError(
+        error.WouldBlock,
+        std.process.openExecutable(io, .{ .lock = .exclusive, .lock_nonblocking = true }),
+    );
+}
+
 test "listing content and capturing a frame, given permission" {
     // R10 exception: this MAY skip without Screen Recording permission, because asking would
     // prompt. It runs once the terminal that runs the tests has been granted it.
@@ -537,6 +555,7 @@ test "listing content and capturing a frame, given permission" {
     // allocates.
     const gpa = std.heap.smp_allocator;
     const io = std.testing.io;
+    try takeTurn(io);
 
     const content = try shareableContent(gpa, io, .{}, null);
     defer content.release();

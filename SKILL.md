@@ -92,6 +92,8 @@ try cg.imageio.writeContext(ctx, "out.png", .png, .{});
    titles are `null` and captures come back null or blank without Screen Recording. Neither
    reports an error — call `cg.window.hasScreenCaptureAccess()` or
    `cg.event.hasListenAccess()` instead of inferring it from a failure.
+   ScreenCaptureKit can also never answer: when one of two processes run from the same program
+   file exits, the other's request is dropped. Run one at a time, or bound the wait.
 9. **Size capture buffers from `Display.pixelSize()`, never `bounds()`.** On a Retina display
    `bounds()` is points and a buffer sized from it holds a quarter of the pixels.
 
