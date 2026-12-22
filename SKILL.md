@@ -589,6 +589,9 @@ appkit.app.run(.{}, &app, App);                      // menu bar, delegate, even
   `invalidateCharacterCoordinates`.
 - Clipboard: `appkit.Pasteboard.generalPasteboard()` with `clearContents()`, then
   `setStringForType(text, appkit.all.pasteboardTypeString())`; `stringForType`, `changeCount`.
+- Drops: add `.protocols = .{appkit.DraggingDestination}`, call `view.registerForDraggedTypes(types)`,
+  and answer `draggingEntered:` with an `appkit.all.DragOperation`. Its argument is an
+  `appkit.DraggingInfo`, with `draggingLocation`, `draggingPasteboard` and `draggingSource`.
 - Override `acceptsFirstResponder` for keys, `acceptsFirstMouse:` to get the activating click.
 - Quit programmatically with `appkit.app.requestQuit()` (asks `shouldQuit`) or `stop()`.
 - Off the main thread: `dispatch.Queue.global(.utility).async(ptr, f)`, back with

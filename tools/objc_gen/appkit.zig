@@ -123,6 +123,9 @@ pub const enums = [_][]const u8{
     "NSPasteboardContentsOptions",
     "NSPasteboardAccessBehavior",
     "NSTextCursorAccessoryPlacement",
+    "NSDragOperation",
+    "NSDraggingFormation",
+    "NSSpringLoadingHighlight",
     "NSViewExclusiveGestureBehavior",
     "NSTouchTypeMask",
     "NSRemoteNotificationType",
@@ -143,4 +146,6 @@ pub const protocols = [_][]const u8{
     "NSWindowDelegate",
     "NSMenuDelegate",
     "NSTextInputClient",
+    "NSDraggingInfo",
+    "NSDraggingDestination",
 };

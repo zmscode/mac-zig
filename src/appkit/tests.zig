@@ -819,3 +819,106 @@ test "a view takes typed text, marked text and commands" {
     context.invalidateCharacterCoordinates();
     context.discardMarkedText();
 }
+
+// -- dragging -------------------------------------------------------------
+
+/// Stands in for what AppKit tells a view of a drag, which only a real one makes.
+const Drag = objc.Subclass(.{
+    .name = "MacZigTestDrag",
+    .protocols = .{appkit.DraggingInfo},
+}, struct {
+    pasteboard: ?appkit.Pasteboard = null,
+
+    const State = @This();
+
+    pub fn draggingLocation(_: *State) cg.Point {
+        return .init(3, 4);
+    }
+
+    pub fn draggingPasteboard(self: *State) appkit.Pasteboard {
+        return self.pasteboard.?; // The test sets it first.
+    }
+
+    pub fn draggingSourceOperationMask(_: *State) appkit.all.DragOperation {
+        return .{ .copy = true, .move = true };
+    }
+
+    pub fn draggingSource(_: *State) ?objc.Object {
+        return null;
+    }
+});
+
+/// Takes strings that are dropped on it.
+const Target = objc.Subclass(.{
+    .name = "MacZigTestTarget",
+    .superclass = appkit.View,
+    .protocols = .{appkit.DraggingDestination},
+}, struct {
+    at: cg.Point = .init(0, 0),
+    dropped: [16]u8 = undefined,
+    dropped_length: usize = 0,
+    is_over: bool = false,
+
+    const State = @This();
+
+    pub fn @"draggingEntered:"(
+        self: *State,
+        drag: appkit.DraggingInfo,
+    ) appkit.all.DragOperation {
+        self.is_over = true;
+        self.at = drag.draggingLocation();
+        return if (drag.draggingSourceOperationMask().copy) .{ .copy = true } else .none;
+    }
+
+    pub fn @"draggingExited:"(self: *State, _: ?appkit.DraggingInfo) void {
+        self.is_over = false;
+    }
+
+    pub fn @"performDragOperation:"(self: *State, drag: appkit.DraggingInfo) bool {
+        const text = drag.draggingPasteboard().stringForType(
+            appkit.all.pasteboardTypeString(),
+        ) orelse return false;
+        const bytes = text.utf8();
+        @memcpy(self.dropped[0..bytes.len], bytes);
+        self.dropped_length = bytes.len;
+        return true;
+    }
+});
+
+// Sends a drag to a view as AppKit does, through the protocols' own wrappers, with a pasteboard of
+// its own so that the user's stays as it is.
+test "a view hears of a drag and what is dropped" {
+    const pool = objc.AutoreleasePool.init();
+    defer pool.deinit();
+    const pasteboard = appkit.Pasteboard.pasteboardWithUniqueName();
+    defer pasteboard.releaseGlobally();
+    _ = pasteboard.clearContents();
+    const text = try foundation.String.init("dragged");
+    defer text.deinit();
+    try std.testing.expect(
+        pasteboard.setStringForType(text, appkit.all.pasteboardTypeString()),
+    );
+
+    const drag = Drag.new();
+    defer drag.release();
+    drag.state().pasteboard = pasteboard;
+    const view = Target.initWith("initWithFrame:", .{cg.Rect.init(0, 0, 10, 10)});
+    defer view.release();
+    const info: appkit.DraggingInfo = .from(drag.object);
+    const target: appkit.DraggingDestination = .from(view.object);
+
+    try std.testing.expectEqual(
+        appkit.all.DragOperation{ .copy = true },
+        target.draggingEntered(info),
+    );
+    try std.testing.expectEqual(cg.Point.init(3, 4), view.state().at);
+    try std.testing.expect(view.state().is_over);
+    try std.testing.expect(target.performDragOperation(info));
+    try std.testing.expectEqualStrings(
+        "dragged",
+        view.state().dropped[0..view.state().dropped_length],
+    );
+    try std.testing.expectEqual(null, info.draggingSource());
+    target.draggingExited(null);
+    try std.testing.expect(!view.state().is_over);
+}

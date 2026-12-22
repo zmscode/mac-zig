@@ -912,6 +912,39 @@ pub const TextCursorAccessoryPlacement = enum(objc.Integer) {
     _,
 };
 
+/// `NSDragOperation`.
+pub const DragOperation = packed struct(u64) {
+    copy: bool = false,
+    link: bool = false,
+    generic: bool = false,
+    private: bool = false,
+    move: bool = false,
+    delete: bool = false,
+    _6: u58 = 0,
+    pub const none: DragOperation = @fromBackingInt(0x0);
+    pub const every: DragOperation = @fromBackingInt(0xffffffffffffffff);
+    pub const all_obsolete: DragOperation = @fromBackingInt(0xf);
+    pub const all: DragOperation = @fromBackingInt(0xf);
+};
+
+/// `NSDraggingFormation`.
+pub const DraggingFormation = enum(objc.Integer) {
+    default = 0,
+    none = 1,
+    pile = 2,
+    list = 3,
+    stack = 4,
+    _,
+};
+
+/// `NSSpringLoadingHighlight`.
+pub const SpringLoadingHighlight = enum(objc.Integer) {
+    none = 0,
+    standard = 1,
+    emphasized = 2,
+    _,
+};
+
 /// `NSViewExclusiveGestureBehavior`.
 pub const ViewExclusiveGestureBehavior = enum(objc.Integer) {
     inherit = 0,
@@ -22644,6 +22677,267 @@ pub const TextInputClient = extern struct {
         pub const @"-unionRectInVisibleSelectedRange" = fn () cg.Rect;
         pub const @"-documentVisibleRect" = fn () cg.Rect;
         pub const @"-supportsAdaptiveImageGlyph" = fn () bool;
+    };
+};
+
+/// An object conforming to `NSDraggingInfo`.
+/// As an `objc.Subclass` protocol, each method the class implements is
+/// checked against it.
+pub const DraggingInfo = extern struct {
+    object: objc.Object,
+
+    const Self = @This();
+    pub const Super = objc.Object;
+    pub const protocol_name = "NSDraggingInfo";
+
+    /// An object that came from elsewhere, taken to conform to `NSDraggingInfo`.
+    pub fn from(object: objc.Object) Self {
+        return .{ .object = object };
+    }
+
+    /// This object as a parent protocol's wrapper, or `objc.Object`.
+    pub fn into(self: Self, comptime T: type) T {
+        if (!comptime inherits(Self, T)) {
+            @compileError(protocol_name ++ " does not inherit from " ++ @typeName(T));
+        }
+        return objc.abi.wrap(T, self.object);
+    }
+
+    pub fn retain(self: Self) Self {
+        return .{ .object = self.object.retain() };
+    }
+
+    pub fn release(self: Self) void {
+        self.object.release();
+    }
+
+    pub fn autorelease(self: Self) Self {
+        return .{ .object = self.object.autorelease() };
+    }
+
+    /// `-[NSDraggingInfo slideDraggedImageTo:]`
+    pub fn slideDraggedImageTo(self: Self, screen_point: cg.Point) void {
+        return self.object.msgSend(void, "slideDraggedImageTo:", .{screen_point});
+    }
+
+    /// `-[NSDraggingInfo namesOfPromisedFilesDroppedAtDestination:]`
+    pub fn namesOfPromisedFilesDroppedAtDestination(
+        self: Self,
+        drop_destination: foundation.Url,
+    ) ?foundation.Array(foundation.String) {
+        return self.object.msgSend(
+            ?foundation.Array(foundation.String),
+            "namesOfPromisedFilesDroppedAtDestination:",
+            .{drop_destination},
+        );
+    }
+
+    /// `-[NSDraggingInfo resetSpringLoading]`
+    pub fn resetSpringLoading(self: Self) void {
+        return self.object.msgSend(void, "resetSpringLoading", .{});
+    }
+
+    /// `-[NSDraggingInfo draggingDestinationWindow]`
+    pub fn draggingDestinationWindow(self: Self) ?Window {
+        return self.object.msgSend(?Window, "draggingDestinationWindow", .{});
+    }
+
+    /// `-[NSDraggingInfo draggingSourceOperationMask]`
+    pub fn draggingSourceOperationMask(self: Self) DragOperation {
+        return self.object.msgSend(DragOperation, "draggingSourceOperationMask", .{});
+    }
+
+    /// `-[NSDraggingInfo draggingLocation]`
+    pub fn draggingLocation(self: Self) cg.Point {
+        return self.object.msgSend(cg.Point, "draggingLocation", .{});
+    }
+
+    /// `-[NSDraggingInfo draggedImageLocation]`
+    pub fn draggedImageLocation(self: Self) cg.Point {
+        return self.object.msgSend(cg.Point, "draggedImageLocation", .{});
+    }
+
+    /// `-[NSDraggingInfo draggedImage]`
+    pub fn draggedImage(self: Self) ?Image {
+        return self.object.msgSend(?Image, "draggedImage", .{});
+    }
+
+    /// `-[NSDraggingInfo draggingPasteboard]`
+    pub fn draggingPasteboard(self: Self) Pasteboard {
+        return self.object.msgSend(Pasteboard, "draggingPasteboard", .{});
+    }
+
+    /// `-[NSDraggingInfo draggingSource]`
+    pub fn draggingSource(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "draggingSource", .{});
+    }
+
+    /// `-[NSDraggingInfo draggingSequenceNumber]`
+    pub fn draggingSequenceNumber(self: Self) objc.Integer {
+        return self.object.msgSend(objc.Integer, "draggingSequenceNumber", .{});
+    }
+
+    /// `-[NSDraggingInfo draggingFormation]`
+    pub fn draggingFormation(self: Self) DraggingFormation {
+        return self.object.msgSend(DraggingFormation, "draggingFormation", .{});
+    }
+
+    /// `-[NSDraggingInfo setDraggingFormation:]`
+    pub fn setDraggingFormation(self: Self, dragging_formation: DraggingFormation) void {
+        return self.object.msgSend(void, "setDraggingFormation:", .{dragging_formation});
+    }
+
+    /// `-[NSDraggingInfo animatesToDestination]`
+    pub fn animatesToDestination(self: Self) bool {
+        return self.object.msgSend(bool, "animatesToDestination", .{});
+    }
+
+    /// `-[NSDraggingInfo setAnimatesToDestination:]`
+    pub fn setAnimatesToDestination(self: Self, animates_to_destination: bool) void {
+        return self.object.msgSend(void, "setAnimatesToDestination:", .{animates_to_destination});
+    }
+
+    /// `-[NSDraggingInfo numberOfValidItemsForDrop]`
+    pub fn numberOfValidItemsForDrop(self: Self) objc.Integer {
+        return self.object.msgSend(objc.Integer, "numberOfValidItemsForDrop", .{});
+    }
+
+    /// `-[NSDraggingInfo setNumberOfValidItemsForDrop:]`
+    pub fn setNumberOfValidItemsForDrop(
+        self: Self,
+        number_of_valid_items_for_drop: objc.Integer,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setNumberOfValidItemsForDrop:",
+            .{number_of_valid_items_for_drop},
+        );
+    }
+
+    /// `-[NSDraggingInfo springLoadingHighlight]`
+    pub fn springLoadingHighlight(self: Self) SpringLoadingHighlight {
+        return self.object.msgSend(SpringLoadingHighlight, "springLoadingHighlight", .{});
+    }
+
+    /// Each method's signature, for `objc.Subclass` to check overrides against.
+    pub const signatures = struct {
+        pub const @"-slideDraggedImageTo:" = fn (cg.Point) void;
+        pub const @"-namesOfPromisedFilesDroppedAtDestination:" = fn (
+            foundation.Url,
+        ) ?foundation.Array(foundation.String);
+        pub const @"-resetSpringLoading" = fn () void;
+        pub const @"-draggingDestinationWindow" = fn () ?Window;
+        pub const @"-draggingSourceOperationMask" = fn () DragOperation;
+        pub const @"-draggingLocation" = fn () cg.Point;
+        pub const @"-draggedImageLocation" = fn () cg.Point;
+        pub const @"-draggedImage" = fn () ?Image;
+        pub const @"-draggingPasteboard" = fn () Pasteboard;
+        pub const @"-draggingSource" = fn () ?objc.Object;
+        pub const @"-draggingSequenceNumber" = fn () objc.Integer;
+        pub const @"-draggingFormation" = fn () DraggingFormation;
+        pub const @"-setDraggingFormation:" = fn (DraggingFormation) void;
+        pub const @"-animatesToDestination" = fn () bool;
+        pub const @"-setAnimatesToDestination:" = fn (bool) void;
+        pub const @"-numberOfValidItemsForDrop" = fn () objc.Integer;
+        pub const @"-setNumberOfValidItemsForDrop:" = fn (objc.Integer) void;
+        pub const @"-springLoadingHighlight" = fn () SpringLoadingHighlight;
+    };
+
+    // Not generated:
+    //   -[NSDraggingInfo enumerateDraggingItemsWithOptions:forView:classes:searchOptions:usingBlock:]: NSDraggingItemEnumerationOptions
+};
+
+/// An object conforming to `NSDraggingDestination`.
+/// As an `objc.Subclass` protocol, each method the class implements is
+/// checked against it.
+pub const DraggingDestination = extern struct {
+    object: objc.Object,
+
+    const Self = @This();
+    pub const Super = objc.Object;
+    pub const protocol_name = "NSDraggingDestination";
+
+    /// An object that came from elsewhere, taken to conform to `NSDraggingDestination`.
+    pub fn from(object: objc.Object) Self {
+        return .{ .object = object };
+    }
+
+    /// This object as a parent protocol's wrapper, or `objc.Object`.
+    pub fn into(self: Self, comptime T: type) T {
+        if (!comptime inherits(Self, T)) {
+            @compileError(protocol_name ++ " does not inherit from " ++ @typeName(T));
+        }
+        return objc.abi.wrap(T, self.object);
+    }
+
+    pub fn retain(self: Self) Self {
+        return .{ .object = self.object.retain() };
+    }
+
+    pub fn release(self: Self) void {
+        self.object.release();
+    }
+
+    pub fn autorelease(self: Self) Self {
+        return .{ .object = self.object.autorelease() };
+    }
+
+    /// `-[NSDraggingDestination draggingEntered:]`
+    pub fn draggingEntered(self: Self, sender: DraggingInfo) DragOperation {
+        return self.object.msgSend(DragOperation, "draggingEntered:", .{sender});
+    }
+
+    /// `-[NSDraggingDestination draggingUpdated:]`
+    pub fn draggingUpdated(self: Self, sender: DraggingInfo) DragOperation {
+        return self.object.msgSend(DragOperation, "draggingUpdated:", .{sender});
+    }
+
+    /// `-[NSDraggingDestination draggingExited:]`
+    pub fn draggingExited(self: Self, sender: ?DraggingInfo) void {
+        return self.object.msgSend(void, "draggingExited:", .{sender});
+    }
+
+    /// `-[NSDraggingDestination prepareForDragOperation:]`
+    pub fn prepareForDragOperation(self: Self, sender: DraggingInfo) bool {
+        return self.object.msgSend(bool, "prepareForDragOperation:", .{sender});
+    }
+
+    /// `-[NSDraggingDestination performDragOperation:]`
+    pub fn performDragOperation(self: Self, sender: DraggingInfo) bool {
+        return self.object.msgSend(bool, "performDragOperation:", .{sender});
+    }
+
+    /// `-[NSDraggingDestination concludeDragOperation:]`
+    pub fn concludeDragOperation(self: Self, sender: ?DraggingInfo) void {
+        return self.object.msgSend(void, "concludeDragOperation:", .{sender});
+    }
+
+    /// `-[NSDraggingDestination draggingEnded:]`
+    pub fn draggingEnded(self: Self, sender: DraggingInfo) void {
+        return self.object.msgSend(void, "draggingEnded:", .{sender});
+    }
+
+    /// `-[NSDraggingDestination wantsPeriodicDraggingUpdates]`
+    pub fn wantsPeriodicDraggingUpdates(self: Self) bool {
+        return self.object.msgSend(bool, "wantsPeriodicDraggingUpdates", .{});
+    }
+
+    /// `-[NSDraggingDestination updateDraggingItemsForDrag:]`
+    pub fn updateDraggingItemsForDrag(self: Self, sender: ?DraggingInfo) void {
+        return self.object.msgSend(void, "updateDraggingItemsForDrag:", .{sender});
+    }
+
+    /// Each method's signature, for `objc.Subclass` to check overrides against.
+    pub const signatures = struct {
+        pub const @"-draggingEntered:" = fn (DraggingInfo) DragOperation;
+        pub const @"-draggingUpdated:" = fn (DraggingInfo) DragOperation;
+        pub const @"-draggingExited:" = fn (?DraggingInfo) void;
+        pub const @"-prepareForDragOperation:" = fn (DraggingInfo) bool;
+        pub const @"-performDragOperation:" = fn (DraggingInfo) bool;
+        pub const @"-concludeDragOperation:" = fn (?DraggingInfo) void;
+        pub const @"-draggingEnded:" = fn (DraggingInfo) void;
+        pub const @"-wantsPeriodicDraggingUpdates" = fn () bool;
+        pub const @"-updateDraggingItemsForDrag:" = fn (?DraggingInfo) void;
     };
 };
 
