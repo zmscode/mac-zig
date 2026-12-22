@@ -37,6 +37,7 @@
 const std = @import("std");
 const objc = @import("../objc/objc.zig");
 const foundation = @import("../foundation/foundation.zig");
+const cast = @import("../cast.zig");
 const errors = @import("../errors.zig");
 const error_object = @import("../foundation/error_object.zig");
 const generated = @import("generated.zig");
@@ -162,6 +163,26 @@ pub fn newComputePipelineState(
 /// A function from `library` by name, or null. Yours to `release`.
 pub fn function(library: Library, comptime name: [:0]const u8) ?Function {
     return library.newFunctionWithName(.literal(name));
+}
+
+/// The first `count` items of `buffer`, to read and write in place. Null
+/// when the buffer is too short for them, when it is not aligned for `T`, or
+/// when its storage is private, which the CPU cannot reach.
+///
+/// The memory is the buffer's: it is gone when the buffer is, and what the
+/// GPU does to it meanwhile is not synchronised. `T` should be laid out as the
+/// shader has it, so an `extern struct`, a vector or a number.
+pub fn bufferSlice(comptime T: type, buffer: Buffer, count: usize) ?[]T {
+    comptime std.debug.assert(@sizeOf(T) > 0);
+    const size = std.math.mul(usize, count, @sizeOf(T)) catch return null;
+    if (size > buffer.length()) return null;
+    // Asked for here, because `contents` can answer an address for private storage too.
+    switch (buffer.storageMode()) {
+        .private, .memoryless => return null,
+        else => {},
+    }
+    const base = buffer.contents() orelse return null;
+    return cast.itemsAt(T, base, count);
 }
 
 pub fn clearColor(red: f64, green: f64, blue: f64, alpha: f64) ClearColor {

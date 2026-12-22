@@ -6,6 +6,7 @@
 //! - `retain`: `CFRetain`, which forgets the type, with the type kept.
 //! - `cArray`: a slice of this package's structs as the C array they match.
 //! - `bytes`: memory a framework describes as a base address and a length.
+//! - `itemsAt`: the same, as a slice of anything.
 //! - `hasHandler` and `requireHandler`: which handlers a caller's struct declares.
 //!
 //! R8 exception: these functions MAY take `anytype` and reflect on it, because a
@@ -116,6 +117,21 @@ pub fn bytes(base: *anyopaque, len: usize) []u8 {
     return first[0..len];
 }
 
+/// The `count` items at `base`, or null when `base` is not aligned for one.
+// R9 exception: `base` MAY be untyped, because a framework describes mapped memory as an address
+// and a length.
+pub fn itemsAt(comptime T: type, base: *anyopaque, count: usize) ?[]T {
+    comptime std.debug.assert(@sizeOf(T) > 0);
+    // No mapping is larger than the address space's signed half.
+    std.debug.assert(count <= std.math.maxInt(isize) / @sizeOf(T));
+    // R9 exception: this MAY read the address, to check it is aligned for `T`.
+    if (!std.mem.isAligned(@intFromPtr(base), @alignOf(T))) return null;
+    // R9 exception: this MAY use a many-item pointer, because a framework gives an address and a
+    // length apart. That many items MUST fit in what the framework says is mapped at `base`.
+    const first: [*]T = @ptrCast(@alignCast(base));
+    return first[0..count];
+}
+
 test "a context comes back as itself, const or not" {
     var value: u64 = 7;
     try std.testing.expectEqual(&value, restore(*u64, erase(&value)));
@@ -146,4 +162,15 @@ test "bytes covers exactly the length given" {
     try std.testing.expectEqual(@as(usize, 4), view.len);
     view[0] = 0xFF;
     try std.testing.expect(word != 0);
+}
+
+test "items are refused where one would not be aligned" {
+    var words = [_]u32{ 1, 2, 3 };
+    const view = itemsAt(u32, &words, 2).?; // An array of them is aligned.
+    try std.testing.expectEqualSlices(u32, &.{ 1, 2 }, view);
+    view[1] = 7;
+    try std.testing.expectEqual(7, words[1]);
+    const inside = &std.mem.asBytes(&words)[1];
+    try std.testing.expectEqual(null, itemsAt(u32, inside, 1));
+    try std.testing.expectEqual(3, itemsAt(u8, inside, 3).?.len); // A byte always is.
 }

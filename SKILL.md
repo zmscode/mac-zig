@@ -486,6 +486,8 @@ const pipeline = try metal.newRenderPipelineState(device, desc, null);        //
   converts.
 - `new...`/`create...`/`copy...` → yours to `release`; command buffers and encoders are
   autoreleased — a pool per frame.
+- CPU access to a buffer: `metal.bufferSlice(T, buffer, count) orelse ...` is a `[]T`; null if too
+  short, misaligned or private.
 - Readback: render into a `.managed` texture, `blit.synchronizeResource(tex.into(metal.Resource))`,
   `commit()`, `waitUntilCompleted()`, then `getBytesBytesPerRowFromRegionMipmapLevel`.
 - On screen: `appkit.MetalView.init(.{ .frame = rect }, &renderer, Renderer)` with

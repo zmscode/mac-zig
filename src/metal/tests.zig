@@ -388,3 +388,32 @@ test "a render pass takes a typed stencil attachment" {
     attachment.setStoreAction(.dont_care);
     try std.testing.expectEqual(@as(u32, 7), pass.stencilAttachment().clearStencil());
 }
+
+test "a buffer's contents as a slice, when they fit" {
+    const pool = objc.AutoreleasePool.init();
+    defer pool.deinit();
+
+    // R10 exception: this MAY skip without a Metal device, because there is nothing to run it on.
+    // It runs on any Mac with a GPU; only a virtual machine without one skips it.
+    const device = metal.createSystemDefaultDevice() orelse return error.SkipZigTest;
+    defer device.release();
+    const buffer = device.newBufferWithLengthOptions(64, .storage_mode_shared).?; // Small.
+    defer buffer.release();
+
+    const Vertex = extern struct { x: f32, y: f32, colour: u32, spare: u32 = 0 };
+    const vertices = metal.bufferSlice(Vertex, buffer, 4).?; // Exactly as many as fit.
+    @memset(vertices, .{ .x = 1, .y = 2, .colour = 0x01020304 });
+    const bytes = metal.bufferSlice(u8, buffer, 64).?;
+    try std.testing.expectEqualSlices(u8, std.mem.sliceAsBytes(vertices), bytes);
+    try std.testing.expectEqual(0, metal.bufferSlice(Vertex, buffer, 0).?.len);
+
+    try std.testing.expectEqual(null, metal.bufferSlice(Vertex, buffer, 5));
+    try std.testing.expectEqual(null, metal.bufferSlice(u8, buffer, 65));
+    // Too many for their size in bytes to be a number at all.
+    try std.testing.expectEqual(null, metal.bufferSlice(Vertex, buffer, std.math.maxInt(usize)));
+
+    const gpu_only: metal.ResourceOptions = .{ .storage_mode_private = true };
+    const private = device.newBufferWithLengthOptions(64, gpu_only).?; // Small.
+    defer private.release();
+    try std.testing.expectEqual(null, metal.bufferSlice(u8, private, 64));
+}
