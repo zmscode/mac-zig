@@ -600,6 +600,13 @@ appkit.app.run(.{}, &app, App);                      // menu bar, delegate, even
 - Drops: add `.protocols = .{appkit.DraggingDestination}`, call `view.registerForDraggedTypes(types)`,
   and answer `draggingEntered:` with an `appkit.all.DragOperation`. Its argument is an
   `appkit.DraggingInfo`, with `draggingLocation`, `draggingPasteboard` and `draggingSource`.
+- Drags out: `view.beginDraggingSessionWithItemsEventSource(items, event, source)` with
+  `appkit.DraggingItem`s, each made with an `appkit.PasteboardWriting` (`.from(string.object)`, a
+  `PasteboardItem`, a URL, an image, or a class of yours) and given its picture by
+  `setDraggingFrameContents`. The source is a class with `.protocols = .{appkit.DraggingSource}`. For
+  a file that does not exist yet, the writer is an `appkit.FilePromiseProvider`, whose
+  `FilePromiseProviderDelegate` writes it when it is dropped. A `FilePromiseReceiver` can fetch only
+  in `performDragOperation:` and its neighbours: elsewhere AppKit raises.
 - Prompts: `appkit.Alert`, `OpenPanel.openPanel()`, `SavePanel.savePanel()`. Show one as a sheet with
   `beginSheetModalForWindowCompletionHandler(window, block.ref())`, or `beginWithCompletionHandler`
   for a panel with no window. The answer is an `appkit.ModalResponse`: `.ok` or `.cancel` for a panel,

@@ -722,6 +722,19 @@ An open or save panel answers `.ok` or `.cancel`, and takes the types it allows 
 `mac.uniformtypeidentifiers.Type`. `appkit.OpenSavePanelDelegate` and `appkit.MenuItemValidation`
 are protocols for an `objc.Subclass`, checked like any other.
 
+### Dragging out of a window
+
+```zig
+const item = appkit.DraggingItem.alloc().initWithPasteboardWriter(.from(url.object));
+defer item.release();
+item.setDraggingFrameContents(frame, image.object);
+const session = view.beginDraggingSessionWithItemsEventSource(.init(&.{item}), event, source);
+```
+
+What is dragged is an `appkit.PasteboardWriting`: a string, a URL, an image, a `PasteboardItem`, or a
+class of your own. `source` is an `objc.Subclass` that adopts `appkit.DraggingSource`, and hears how
+the drag ended. `appkit.FilePromiseProvider` drags a file that is written only when it is dropped.
+
 ### The system's services
 
 `appkit.Workspace` opens URLs, shows files in Finder, has the icon of a file or a type, and knows the

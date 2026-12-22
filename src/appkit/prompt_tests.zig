@@ -274,7 +274,10 @@ test "a pasteboard's items keep several types each, and can provide one when ask
     ));
 
     _ = pasteboard.clearContents();
-    const written = foundation.Array(objc.Object).init(&.{ plain.object, late.object });
+    const written = foundation.Array(appkit.PasteboardWriting).init(&.{
+        .from(plain.object),
+        .from(late.object),
+    });
     defer written.deinit();
     try std.testing.expect(pasteboard.writeObjects(written));
     const items = pasteboard.pasteboardItems().?; // It has some.

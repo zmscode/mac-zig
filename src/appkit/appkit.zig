@@ -126,6 +126,10 @@ pub const Sound = generated.Sound;
 pub const HapticFeedbackManager = generated.HapticFeedbackManager;
 pub const VisualEffectView = generated.VisualEffectView;
 pub const ColorSampler = generated.ColorSampler;
+pub const DraggingSession = generated.DraggingSession;
+pub const DraggingItem = generated.DraggingItem;
+pub const FilePromiseProvider = generated.FilePromiseProvider;
+pub const FilePromiseReceiver = generated.FilePromiseReceiver;
 
 pub const EdgeInsets = generated.EdgeInsets;
 
@@ -137,6 +141,9 @@ pub const MenuDelegate = generated.MenuDelegate;
 pub const TextInputClient = generated.TextInputClient;
 pub const DraggingInfo = generated.DraggingInfo;
 pub const DraggingDestination = generated.DraggingDestination;
+pub const DraggingSource = generated.DraggingSource;
+pub const PasteboardWriting = generated.PasteboardWriting;
+pub const FilePromiseProviderDelegate = generated.FilePromiseProviderDelegate;
 pub const AlertDelegate = generated.AlertDelegate;
 pub const OpenSavePanelDelegate = generated.OpenSavePanelDelegate;
 pub const MenuItemValidation = generated.MenuItemValidation;
@@ -173,6 +180,7 @@ test {
     _ = @import("tests.zig");
     _ = @import("prompt_tests.zig");
     _ = @import("service_tests.zig");
+    _ = @import("dragging_tests.zig");
     _ = app;
     _ = event;
 }

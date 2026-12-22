@@ -939,6 +939,28 @@ pub const DraggingFormation = enum(objc.Integer) {
     _,
 };
 
+/// `NSDraggingContext`.
+pub const DraggingContext = enum(objc.Integer) {
+    outside_application = 0,
+    within_application = 1,
+    _,
+};
+
+/// `NSDraggingItemEnumerationOptions`.
+pub const DraggingItemEnumerationOptions = packed struct(u64) {
+    concurrent: bool = false,
+    _1: u15 = 0,
+    clear_nonenumerated_images: bool = false,
+    _17: u47 = 0,
+};
+
+/// `NSPasteboardWritingOptions`.
+pub const PasteboardWritingOptions = packed struct(u64) {
+    _0: u9 = 0,
+    promised: bool = false,
+    _10: u54 = 0,
+};
+
 /// `NSSpringLoadingHighlight`.
 pub const SpringLoadingHighlight = enum(objc.Integer) {
     none = 0,
@@ -1710,7 +1732,7 @@ pub const Responder = extern struct {
     pub fn encodeRestorableStateWithCoderBackgroundQueue(
         self: Self,
         coder: objc.Object,
-        queue: objc.Object,
+        queue: foundation.all.OperationQueue,
     ) void {
         return self.object.msgSend(
             void,
@@ -1834,7 +1856,7 @@ pub const Responder = extern struct {
         pub const @"-encodeRestorableStateWithCoder:" = fn (objc.Object) void;
         pub const @"-encodeRestorableStateWithCoder:backgroundQueue:" = fn (
             objc.Object,
-            objc.Object,
+            foundation.all.OperationQueue,
         ) void;
         pub const @"-restoreStateWithCoder:" = fn (objc.Object) void;
         pub const @"-invalidateRestorableState" = fn () void;
@@ -3043,7 +3065,7 @@ pub const Application = extern struct {
     pub fn encodeRestorableStateWithCoderBackgroundQueue(
         self: Self,
         coder: objc.Object,
-        queue: objc.Object,
+        queue: foundation.all.OperationQueue,
     ) void {
         return self.object.msgSend(
             void,
@@ -5218,12 +5240,12 @@ pub const Window = extern struct {
     /// `-[NSWindow beginDraggingSessionWithItems:event:source:]`
     pub fn beginDraggingSessionWithItemsEventSource(
         self: Self,
-        items: foundation.Array(objc.Object),
+        items: foundation.Array(DraggingItem),
         event: Event,
-        source: objc.Object,
-    ) objc.Object {
+        source: DraggingSource,
+    ) DraggingSession {
         return self.object.msgSend(
-            objc.Object,
+            DraggingSession,
             "beginDraggingSessionWithItems:event:source:",
             .{ items, event, source },
         );
@@ -6027,7 +6049,7 @@ pub const Window = extern struct {
     pub fn encodeRestorableStateWithCoderBackgroundQueue(
         self: Self,
         coder: objc.Object,
-        queue: objc.Object,
+        queue: foundation.all.OperationQueue,
     ) void {
         return self.object.msgSend(
             void,
@@ -6404,10 +6426,10 @@ pub const Window = extern struct {
         pub const @"-resetCursorRects" = fn () void;
         pub const @"-areCursorRectsEnabled" = fn () bool;
         pub const @"-beginDraggingSessionWithItems:event:source:" = fn (
-            foundation.Array(objc.Object),
+            foundation.Array(DraggingItem),
             Event,
-            objc.Object,
-        ) objc.Object;
+            DraggingSource,
+        ) DraggingSession;
         pub const @"-dragImage:at:offset:event:pasteboard:source:slideBack:" = fn (
             Image,
             cg.Point,
@@ -7772,12 +7794,12 @@ pub const View = extern struct {
     /// `-[NSView beginDraggingSessionWithItems:gesture:source:]`
     pub fn beginDraggingSessionWithItemsGestureSource(
         self: Self,
-        items: foundation.Array(objc.Object),
+        items: foundation.Array(DraggingItem),
         gesture: objc.Object,
-        source: objc.Object,
-    ) ?objc.Object {
+        source: DraggingSource,
+    ) ?DraggingSession {
         return self.object.msgSend(
-            ?objc.Object,
+            ?DraggingSession,
             "beginDraggingSessionWithItems:gesture:source:",
             .{ items, gesture, source },
         );
@@ -7786,12 +7808,12 @@ pub const View = extern struct {
     /// `-[NSView beginDraggingSessionWithItems:event:source:]`
     pub fn beginDraggingSessionWithItemsEventSource(
         self: Self,
-        items: foundation.Array(objc.Object),
+        items: foundation.Array(DraggingItem),
         event: Event,
-        source: objc.Object,
-    ) objc.Object {
+        source: DraggingSource,
+    ) DraggingSession {
         return self.object.msgSend(
-            objc.Object,
+            DraggingSession,
             "beginDraggingSessionWithItems:event:source:",
             .{ items, event, source },
         );
@@ -9070,7 +9092,7 @@ pub const View = extern struct {
     pub fn encodeRestorableStateWithCoderBackgroundQueue(
         self: Self,
         coder: objc.Object,
-        queue: objc.Object,
+        queue: foundation.all.OperationQueue,
     ) void {
         return self.object.msgSend(
             void,
@@ -9341,15 +9363,15 @@ pub const View = extern struct {
         pub const @"-pageFooter" = fn () foundation.all.AttributedString;
         pub const @"-printJobTitle" = fn () foundation.String;
         pub const @"-beginDraggingSessionWithItems:gesture:source:" = fn (
-            foundation.Array(objc.Object),
+            foundation.Array(DraggingItem),
             objc.Object,
-            objc.Object,
-        ) ?objc.Object;
+            DraggingSource,
+        ) ?DraggingSession;
         pub const @"-beginDraggingSessionWithItems:event:source:" = fn (
-            foundation.Array(objc.Object),
+            foundation.Array(DraggingItem),
             Event,
-            objc.Object,
-        ) objc.Object;
+            DraggingSource,
+        ) DraggingSession;
         pub const @"-registerForDraggedTypes:" = fn (foundation.Array(objc.Object)) void;
         pub const @"-unregisterDraggedTypes" = fn () void;
         pub const @"-registeredDraggedTypes" = fn () foundation.Array(objc.Object);
@@ -17017,12 +17039,12 @@ pub const GlassEffectView = extern struct {
     /// `-[NSView beginDraggingSessionWithItems:gesture:source:]`
     pub fn beginDraggingSessionWithItemsGestureSource(
         self: Self,
-        items: foundation.Array(objc.Object),
+        items: foundation.Array(DraggingItem),
         gesture: objc.Object,
-        source: objc.Object,
-    ) ?objc.Object {
+        source: DraggingSource,
+    ) ?DraggingSession {
         return self.object.msgSend(
-            ?objc.Object,
+            ?DraggingSession,
             "beginDraggingSessionWithItems:gesture:source:",
             .{ items, gesture, source },
         );
@@ -17031,12 +17053,12 @@ pub const GlassEffectView = extern struct {
     /// `-[NSView beginDraggingSessionWithItems:event:source:]`
     pub fn beginDraggingSessionWithItemsEventSource(
         self: Self,
-        items: foundation.Array(objc.Object),
+        items: foundation.Array(DraggingItem),
         event: Event,
-        source: objc.Object,
-    ) objc.Object {
+        source: DraggingSource,
+    ) DraggingSession {
         return self.object.msgSend(
-            objc.Object,
+            DraggingSession,
             "beginDraggingSessionWithItems:event:source:",
             .{ items, event, source },
         );
@@ -18315,7 +18337,7 @@ pub const GlassEffectView = extern struct {
     pub fn encodeRestorableStateWithCoderBackgroundQueue(
         self: Self,
         coder: objc.Object,
-        queue: objc.Object,
+        queue: foundation.all.OperationQueue,
     ) void {
         return self.object.msgSend(
             void,
@@ -19662,12 +19684,12 @@ pub const GlassEffectContainerView = extern struct {
     /// `-[NSView beginDraggingSessionWithItems:gesture:source:]`
     pub fn beginDraggingSessionWithItemsGestureSource(
         self: Self,
-        items: foundation.Array(objc.Object),
+        items: foundation.Array(DraggingItem),
         gesture: objc.Object,
-        source: objc.Object,
-    ) ?objc.Object {
+        source: DraggingSource,
+    ) ?DraggingSession {
         return self.object.msgSend(
-            ?objc.Object,
+            ?DraggingSession,
             "beginDraggingSessionWithItems:gesture:source:",
             .{ items, gesture, source },
         );
@@ -19676,12 +19698,12 @@ pub const GlassEffectContainerView = extern struct {
     /// `-[NSView beginDraggingSessionWithItems:event:source:]`
     pub fn beginDraggingSessionWithItemsEventSource(
         self: Self,
-        items: foundation.Array(objc.Object),
+        items: foundation.Array(DraggingItem),
         event: Event,
-        source: objc.Object,
-    ) objc.Object {
+        source: DraggingSource,
+    ) DraggingSession {
         return self.object.msgSend(
-            objc.Object,
+            DraggingSession,
             "beginDraggingSessionWithItems:event:source:",
             .{ items, event, source },
         );
@@ -20960,7 +20982,7 @@ pub const GlassEffectContainerView = extern struct {
     pub fn encodeRestorableStateWithCoderBackgroundQueue(
         self: Self,
         coder: objc.Object,
-        queue: objc.Object,
+        queue: foundation.all.OperationQueue,
     ) void {
         return self.object.msgSend(
             void,
@@ -21087,7 +21109,7 @@ pub const Pasteboard = extern struct {
     }
 
     /// `-[NSPasteboard writeObjects:]`
-    pub fn writeObjects(self: Self, objects: foundation.Array(objc.Object)) bool {
+    pub fn writeObjects(self: Self, objects: foundation.Array(PasteboardWriting)) bool {
         return self.object.msgSend(bool, "writeObjects:", .{objects});
     }
 
@@ -21306,7 +21328,7 @@ pub const Pasteboard = extern struct {
             PasteboardContentsOptions,
         ) objc.Integer;
         pub const @"-clearContents" = fn () objc.Integer;
-        pub const @"-writeObjects:" = fn (foundation.Array(objc.Object)) bool;
+        pub const @"-writeObjects:" = fn (foundation.Array(PasteboardWriting)) bool;
         pub const @"-readObjectsForClasses:options:" = fn (
             foundation.Array(objc.Object),
             ?foundation.Dictionary(objc.Object, objc.Object),
@@ -23316,12 +23338,12 @@ pub const Control = extern struct {
     /// `-[NSView beginDraggingSessionWithItems:gesture:source:]`
     pub fn beginDraggingSessionWithItemsGestureSource(
         self: Self,
-        items: foundation.Array(objc.Object),
+        items: foundation.Array(DraggingItem),
         gesture: objc.Object,
-        source: objc.Object,
-    ) ?objc.Object {
+        source: DraggingSource,
+    ) ?DraggingSession {
         return self.object.msgSend(
-            ?objc.Object,
+            ?DraggingSession,
             "beginDraggingSessionWithItems:gesture:source:",
             .{ items, gesture, source },
         );
@@ -23330,12 +23352,12 @@ pub const Control = extern struct {
     /// `-[NSView beginDraggingSessionWithItems:event:source:]`
     pub fn beginDraggingSessionWithItemsEventSource(
         self: Self,
-        items: foundation.Array(objc.Object),
+        items: foundation.Array(DraggingItem),
         event: Event,
-        source: objc.Object,
-    ) objc.Object {
+        source: DraggingSource,
+    ) DraggingSession {
         return self.object.msgSend(
-            objc.Object,
+            DraggingSession,
             "beginDraggingSessionWithItems:event:source:",
             .{ items, event, source },
         );
@@ -24614,7 +24636,7 @@ pub const Control = extern struct {
     pub fn encodeRestorableStateWithCoderBackgroundQueue(
         self: Self,
         coder: objc.Object,
-        queue: objc.Object,
+        queue: foundation.all.OperationQueue,
     ) void {
         return self.object.msgSend(
             void,
@@ -26912,12 +26934,12 @@ pub const Button = extern struct {
     /// `-[NSView beginDraggingSessionWithItems:gesture:source:]`
     pub fn beginDraggingSessionWithItemsGestureSource(
         self: Self,
-        items: foundation.Array(objc.Object),
+        items: foundation.Array(DraggingItem),
         gesture: objc.Object,
-        source: objc.Object,
-    ) ?objc.Object {
+        source: DraggingSource,
+    ) ?DraggingSession {
         return self.object.msgSend(
-            ?objc.Object,
+            ?DraggingSession,
             "beginDraggingSessionWithItems:gesture:source:",
             .{ items, gesture, source },
         );
@@ -26926,12 +26948,12 @@ pub const Button = extern struct {
     /// `-[NSView beginDraggingSessionWithItems:event:source:]`
     pub fn beginDraggingSessionWithItemsEventSource(
         self: Self,
-        items: foundation.Array(objc.Object),
+        items: foundation.Array(DraggingItem),
         event: Event,
-        source: objc.Object,
-    ) objc.Object {
+        source: DraggingSource,
+    ) DraggingSession {
         return self.object.msgSend(
-            objc.Object,
+            DraggingSession,
             "beginDraggingSessionWithItems:event:source:",
             .{ items, event, source },
         );
@@ -28210,7 +28232,7 @@ pub const Button = extern struct {
     pub fn encodeRestorableStateWithCoderBackgroundQueue(
         self: Self,
         coder: objc.Object,
-        queue: objc.Object,
+        queue: foundation.all.OperationQueue,
     ) void {
         return self.object.msgSend(
             void,
@@ -30365,12 +30387,12 @@ pub const Panel = extern struct {
     /// `-[NSWindow beginDraggingSessionWithItems:event:source:]`
     pub fn beginDraggingSessionWithItemsEventSource(
         self: Self,
-        items: foundation.Array(objc.Object),
+        items: foundation.Array(DraggingItem),
         event: Event,
-        source: objc.Object,
-    ) objc.Object {
+        source: DraggingSource,
+    ) DraggingSession {
         return self.object.msgSend(
-            objc.Object,
+            DraggingSession,
             "beginDraggingSessionWithItems:event:source:",
             .{ items, event, source },
         );
@@ -31169,7 +31191,7 @@ pub const Panel = extern struct {
     pub fn encodeRestorableStateWithCoderBackgroundQueue(
         self: Self,
         coder: objc.Object,
-        queue: objc.Object,
+        queue: foundation.all.OperationQueue,
     ) void {
         return self.object.msgSend(
             void,
@@ -33312,12 +33334,12 @@ pub const SavePanel = extern struct {
     /// `-[NSWindow beginDraggingSessionWithItems:event:source:]`
     pub fn beginDraggingSessionWithItemsEventSource(
         self: Self,
-        items: foundation.Array(objc.Object),
+        items: foundation.Array(DraggingItem),
         event: Event,
-        source: objc.Object,
-    ) objc.Object {
+        source: DraggingSource,
+    ) DraggingSession {
         return self.object.msgSend(
-            objc.Object,
+            DraggingSession,
             "beginDraggingSessionWithItems:event:source:",
             .{ items, event, source },
         );
@@ -34106,7 +34128,7 @@ pub const SavePanel = extern struct {
     pub fn encodeRestorableStateWithCoderBackgroundQueue(
         self: Self,
         coder: objc.Object,
-        queue: objc.Object,
+        queue: foundation.all.OperationQueue,
     ) void {
         return self.object.msgSend(
             void,
@@ -36480,12 +36502,12 @@ pub const OpenPanel = extern struct {
     /// `-[NSWindow beginDraggingSessionWithItems:event:source:]`
     pub fn beginDraggingSessionWithItemsEventSource(
         self: Self,
-        items: foundation.Array(objc.Object),
+        items: foundation.Array(DraggingItem),
         event: Event,
-        source: objc.Object,
-    ) objc.Object {
+        source: DraggingSource,
+    ) DraggingSession {
         return self.object.msgSend(
-            objc.Object,
+            DraggingSession,
             "beginDraggingSessionWithItems:event:source:",
             .{ items, event, source },
         );
@@ -37274,7 +37296,7 @@ pub const OpenPanel = extern struct {
     pub fn encodeRestorableStateWithCoderBackgroundQueue(
         self: Self,
         coder: objc.Object,
-        queue: objc.Object,
+        queue: foundation.all.OperationQueue,
     ) void {
         return self.object.msgSend(
             void,
@@ -40540,12 +40562,12 @@ pub const VisualEffectView = extern struct {
     /// `-[NSView beginDraggingSessionWithItems:gesture:source:]`
     pub fn beginDraggingSessionWithItemsGestureSource(
         self: Self,
-        items: foundation.Array(objc.Object),
+        items: foundation.Array(DraggingItem),
         gesture: objc.Object,
-        source: objc.Object,
-    ) ?objc.Object {
+        source: DraggingSource,
+    ) ?DraggingSession {
         return self.object.msgSend(
-            ?objc.Object,
+            ?DraggingSession,
             "beginDraggingSessionWithItems:gesture:source:",
             .{ items, gesture, source },
         );
@@ -40554,12 +40576,12 @@ pub const VisualEffectView = extern struct {
     /// `-[NSView beginDraggingSessionWithItems:event:source:]`
     pub fn beginDraggingSessionWithItemsEventSource(
         self: Self,
-        items: foundation.Array(objc.Object),
+        items: foundation.Array(DraggingItem),
         event: Event,
-        source: objc.Object,
-    ) objc.Object {
+        source: DraggingSource,
+    ) DraggingSession {
         return self.object.msgSend(
-            objc.Object,
+            DraggingSession,
             "beginDraggingSessionWithItems:event:source:",
             .{ items, event, source },
         );
@@ -41838,7 +41860,7 @@ pub const VisualEffectView = extern struct {
     pub fn encodeRestorableStateWithCoderBackgroundQueue(
         self: Self,
         coder: objc.Object,
-        queue: objc.Object,
+        queue: foundation.all.OperationQueue,
     ) void {
         return self.object.msgSend(
             void,
@@ -41960,6 +41982,607 @@ pub const ColorSampler = extern struct {
     /// Each method's signature, for `objc.Subclass` to check overrides against.
     pub const signatures = struct {
         pub const @"-showSamplerWithSelectionHandler:" = fn (objc.BlockRef(fn (?Color) void)) void;
+    };
+};
+
+/// `NSDraggingSession`, a subclass of `NSObject`.
+pub const DraggingSession = extern struct {
+    object: objc.Object,
+
+    const Self = @This();
+    pub const Super = objc.Object;
+    pub const class_name = "NSDraggingSession";
+
+    pub fn class() objc.Class {
+        return lookUp(class_name);
+    }
+
+    /// Whether the running macOS has this class. Without it, `class`
+    /// panics, and so does everything that makes an instance.
+    pub fn classExists() bool {
+        return objc.getClass(class_name) != null;
+    }
+
+    /// An uninitialised instance, for an `init...` method. Yours.
+    pub fn alloc() Self {
+        return class().msgSend(Self, "alloc", .{});
+    }
+
+    /// `[[NSDraggingSession alloc] init]`. Yours.
+    pub fn new() Self {
+        return class().msgSend(Self, "new", .{});
+    }
+
+    /// An object that came from elsewhere, taken to be a
+    /// `NSDraggingSession`.
+    pub fn from(object: objc.Object) Self {
+        return .{ .object = object };
+    }
+
+    /// This object as a superclass's wrapper, or `objc.Object`.
+    pub fn into(self: Self, comptime T: type) T {
+        if (!comptime inherits(Self, T)) {
+            @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        }
+        return objc.abi.wrap(T, self.object);
+    }
+
+    pub fn retain(self: Self) Self {
+        return .{ .object = self.object.retain() };
+    }
+
+    pub fn release(self: Self) void {
+        self.object.release();
+    }
+
+    pub fn autorelease(self: Self) Self {
+        return .{ .object = self.object.autorelease() };
+    }
+
+    /// -[NSDraggingSession enumerateDraggingItemsWithOptions:forView:classes:searchOptions:
+    /// usingBlock:]
+    pub fn enumerateDraggingItemsWithOptionsForViewClassesSearchOptionsUsingBlock(
+        self: Self,
+        enum_opts: DraggingItemEnumerationOptions,
+        view: ?View,
+        class_array: foundation.Array(objc.Object),
+        search_options: foundation.Dictionary(objc.Object, objc.Object),
+        block: objc.BlockRef(fn (DraggingItem, objc.Integer, ?*bool) void),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "enumerateDraggingItemsWithOptions:forView:classes:searchOptions:usingBlock:",
+            .{ enum_opts, view, class_array, search_options, block },
+        );
+    }
+
+    /// `-[NSDraggingSession draggingFormation]`
+    pub fn draggingFormation(self: Self) DraggingFormation {
+        return self.object.msgSend(DraggingFormation, "draggingFormation", .{});
+    }
+
+    /// `-[NSDraggingSession setDraggingFormation:]`
+    pub fn setDraggingFormation(self: Self, dragging_formation: DraggingFormation) void {
+        return self.object.msgSend(void, "setDraggingFormation:", .{dragging_formation});
+    }
+
+    /// `-[NSDraggingSession animatesToStartingPositionsOnCancelOrFail]`
+    pub fn animatesToStartingPositionsOnCancelOrFail(self: Self) bool {
+        return self.object.msgSend(bool, "animatesToStartingPositionsOnCancelOrFail", .{});
+    }
+
+    /// `-[NSDraggingSession setAnimatesToStartingPositionsOnCancelOrFail:]`
+    pub fn setAnimatesToStartingPositionsOnCancelOrFail(
+        self: Self,
+        animates_to_starting_positions_on_cancel_or_fail: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAnimatesToStartingPositionsOnCancelOrFail:",
+            .{animates_to_starting_positions_on_cancel_or_fail},
+        );
+    }
+
+    /// `-[NSDraggingSession draggingLeaderIndex]`
+    pub fn draggingLeaderIndex(self: Self) objc.Integer {
+        return self.object.msgSend(objc.Integer, "draggingLeaderIndex", .{});
+    }
+
+    /// `-[NSDraggingSession setDraggingLeaderIndex:]`
+    pub fn setDraggingLeaderIndex(self: Self, dragging_leader_index: objc.Integer) void {
+        return self.object.msgSend(void, "setDraggingLeaderIndex:", .{dragging_leader_index});
+    }
+
+    /// `-[NSDraggingSession draggingPasteboard]`
+    pub fn draggingPasteboard(self: Self) Pasteboard {
+        return self.object.msgSend(Pasteboard, "draggingPasteboard", .{});
+    }
+
+    /// `-[NSDraggingSession draggingSequenceNumber]`
+    pub fn draggingSequenceNumber(self: Self) objc.Integer {
+        return self.object.msgSend(objc.Integer, "draggingSequenceNumber", .{});
+    }
+
+    /// `-[NSDraggingSession draggingLocation]`
+    pub fn draggingLocation(self: Self) cg.Point {
+        return self.object.msgSend(cg.Point, "draggingLocation", .{});
+    }
+
+    /// Each method's signature, for `objc.Subclass` to check overrides against.
+    pub const signatures = struct {
+        pub const @"-enumerateDraggingItemsWithOptions:forView:classes:searchOptions:usingBlock:" =
+            fn (
+                DraggingItemEnumerationOptions,
+                ?View,
+                foundation.Array(objc.Object),
+                foundation.Dictionary(objc.Object, objc.Object),
+                objc.BlockRef(fn (DraggingItem, objc.Integer, ?*bool) void),
+            ) void;
+        pub const @"-draggingFormation" = fn () DraggingFormation;
+        pub const @"-setDraggingFormation:" = fn (DraggingFormation) void;
+        pub const @"-animatesToStartingPositionsOnCancelOrFail" = fn () bool;
+        pub const @"-setAnimatesToStartingPositionsOnCancelOrFail:" = fn (bool) void;
+        pub const @"-draggingLeaderIndex" = fn () objc.Integer;
+        pub const @"-setDraggingLeaderIndex:" = fn (objc.Integer) void;
+        pub const @"-draggingPasteboard" = fn () Pasteboard;
+        pub const @"-draggingSequenceNumber" = fn () objc.Integer;
+        pub const @"-draggingLocation" = fn () cg.Point;
+    };
+};
+
+/// `NSDraggingItem`, a subclass of `NSObject`.
+pub const DraggingItem = extern struct {
+    object: objc.Object,
+
+    const Self = @This();
+    pub const Super = objc.Object;
+    pub const class_name = "NSDraggingItem";
+
+    pub fn class() objc.Class {
+        return lookUp(class_name);
+    }
+
+    /// Whether the running macOS has this class. Without it, `class`
+    /// panics, and so does everything that makes an instance.
+    pub fn classExists() bool {
+        return objc.getClass(class_name) != null;
+    }
+
+    /// An uninitialised instance, for an `init...` method. Yours.
+    pub fn alloc() Self {
+        return class().msgSend(Self, "alloc", .{});
+    }
+
+    /// `[[NSDraggingItem alloc] init]`. Yours.
+    pub fn new() Self {
+        return class().msgSend(Self, "new", .{});
+    }
+
+    /// An object that came from elsewhere, taken to be a
+    /// `NSDraggingItem`.
+    pub fn from(object: objc.Object) Self {
+        return .{ .object = object };
+    }
+
+    /// This object as a superclass's wrapper, or `objc.Object`.
+    pub fn into(self: Self, comptime T: type) T {
+        if (!comptime inherits(Self, T)) {
+            @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        }
+        return objc.abi.wrap(T, self.object);
+    }
+
+    pub fn retain(self: Self) Self {
+        return .{ .object = self.object.retain() };
+    }
+
+    pub fn release(self: Self) void {
+        self.object.release();
+    }
+
+    pub fn autorelease(self: Self) Self {
+        return .{ .object = self.object.autorelease() };
+    }
+
+    /// `-[NSDraggingItem initWithPasteboardWriter:]`
+    pub fn initWithPasteboardWriter(self: Self, pasteboard_writer: PasteboardWriting) DraggingItem {
+        return self.object.msgSend(
+            DraggingItem,
+            "initWithPasteboardWriter:",
+            .{pasteboard_writer},
+        );
+    }
+
+    /// `-[NSDraggingItem setDraggingFrame:contents:]`
+    pub fn setDraggingFrameContents(self: Self, frame: cg.Rect, contents: ?objc.Object) void {
+        return self.object.msgSend(void, "setDraggingFrame:contents:", .{ frame, contents });
+    }
+
+    /// `-[NSDraggingItem item]`
+    pub fn item(self: Self) objc.Object {
+        return self.object.msgSend(objc.Object, "item", .{});
+    }
+
+    /// `-[NSDraggingItem draggingFrame]`
+    pub fn draggingFrame(self: Self) cg.Rect {
+        return self.object.msgSend(cg.Rect, "draggingFrame", .{});
+    }
+
+    /// `-[NSDraggingItem setDraggingFrame:]`
+    pub fn setDraggingFrame(self: Self, dragging_frame: cg.Rect) void {
+        return self.object.msgSend(void, "setDraggingFrame:", .{dragging_frame});
+    }
+
+    /// `-[NSDraggingItem imageComponentsProvider]`
+    pub fn imageComponentsProvider(
+        self: Self,
+    ) ?objc.BlockRef(fn () foundation.Array(DraggingImageComponent)) {
+        return self.object.msgSend(
+            ?objc.BlockRef(fn () foundation.Array(DraggingImageComponent)),
+            "imageComponentsProvider",
+            .{},
+        );
+    }
+
+    /// `-[NSDraggingItem setImageComponentsProvider:]`
+    pub fn setImageComponentsProvider(
+        self: Self,
+        image_components_provider: ?objc.BlockRef(fn () foundation.Array(DraggingImageComponent)),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setImageComponentsProvider:",
+            .{image_components_provider},
+        );
+    }
+
+    /// `-[NSDraggingItem imageComponents]`
+    pub fn imageComponents(self: Self) ?foundation.Array(DraggingImageComponent) {
+        return self.object.msgSend(
+            ?foundation.Array(DraggingImageComponent),
+            "imageComponents",
+            .{},
+        );
+    }
+
+    /// Each method's signature, for `objc.Subclass` to check overrides against.
+    pub const signatures = struct {
+        pub const @"-initWithPasteboardWriter:" = fn (PasteboardWriting) DraggingItem;
+        pub const @"-setDraggingFrame:contents:" = fn (cg.Rect, ?objc.Object) void;
+        pub const @"-item" = fn () objc.Object;
+        pub const @"-draggingFrame" = fn () cg.Rect;
+        pub const @"-setDraggingFrame:" = fn (cg.Rect) void;
+        pub const @"-imageComponentsProvider" =
+            fn () ?objc.BlockRef(fn () foundation.Array(DraggingImageComponent));
+        pub const @"-setImageComponentsProvider:" = fn (
+            ?objc.BlockRef(fn () foundation.Array(DraggingImageComponent)),
+        ) void;
+        pub const @"-imageComponents" = fn () ?foundation.Array(DraggingImageComponent);
+    };
+};
+
+/// `NSDraggingImageComponent`, a subclass of `NSObject`.
+pub const DraggingImageComponent = extern struct {
+    object: objc.Object,
+
+    const Self = @This();
+    pub const Super = objc.Object;
+    pub const class_name = "NSDraggingImageComponent";
+
+    pub fn class() objc.Class {
+        return lookUp(class_name);
+    }
+
+    /// Whether the running macOS has this class. Without it, `class`
+    /// panics, and so does everything that makes an instance.
+    pub fn classExists() bool {
+        return objc.getClass(class_name) != null;
+    }
+
+    /// An uninitialised instance, for an `init...` method. Yours.
+    pub fn alloc() Self {
+        return class().msgSend(Self, "alloc", .{});
+    }
+
+    /// `[[NSDraggingImageComponent alloc] init]`. Yours.
+    pub fn new() Self {
+        return class().msgSend(Self, "new", .{});
+    }
+
+    /// An object that came from elsewhere, taken to be a
+    /// `NSDraggingImageComponent`.
+    pub fn from(object: objc.Object) Self {
+        return .{ .object = object };
+    }
+
+    /// This object as a superclass's wrapper, or `objc.Object`.
+    pub fn into(self: Self, comptime T: type) T {
+        if (!comptime inherits(Self, T)) {
+            @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        }
+        return objc.abi.wrap(T, self.object);
+    }
+
+    pub fn retain(self: Self) Self {
+        return .{ .object = self.object.retain() };
+    }
+
+    pub fn release(self: Self) void {
+        self.object.release();
+    }
+
+    pub fn autorelease(self: Self) Self {
+        return .{ .object = self.object.autorelease() };
+    }
+
+    /// `+[NSDraggingImageComponent draggingImageComponentWithKey:]`
+    pub fn draggingImageComponentWithKey(key_: foundation.String) DraggingImageComponent {
+        return class().msgSend(DraggingImageComponent, "draggingImageComponentWithKey:", .{key_});
+    }
+
+    /// `-[NSDraggingImageComponent initWithKey:]`
+    pub fn initWithKey(self: Self, key_: foundation.String) DraggingImageComponent {
+        return self.object.msgSend(DraggingImageComponent, "initWithKey:", .{key_});
+    }
+
+    /// `-[NSDraggingImageComponent key]`
+    pub fn key(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "key", .{});
+    }
+
+    /// `-[NSDraggingImageComponent setKey:]`
+    pub fn setKey(self: Self, key_: foundation.String) void {
+        return self.object.msgSend(void, "setKey:", .{key_});
+    }
+
+    /// `-[NSDraggingImageComponent contents]`
+    pub fn contents(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "contents", .{});
+    }
+
+    /// `-[NSDraggingImageComponent setContents:]`
+    pub fn setContents(self: Self, contents_: ?objc.Object) void {
+        return self.object.msgSend(void, "setContents:", .{contents_});
+    }
+
+    /// `-[NSDraggingImageComponent frame]`
+    pub fn frame(self: Self) cg.Rect {
+        return self.object.msgSend(cg.Rect, "frame", .{});
+    }
+
+    /// `-[NSDraggingImageComponent setFrame:]`
+    pub fn setFrame(self: Self, frame_: cg.Rect) void {
+        return self.object.msgSend(void, "setFrame:", .{frame_});
+    }
+
+    /// Each method's signature, for `objc.Subclass` to check overrides against.
+    pub const signatures = struct {
+        pub const @"+draggingImageComponentWithKey:" = fn (
+            foundation.String,
+        ) DraggingImageComponent;
+        pub const @"-initWithKey:" = fn (foundation.String) DraggingImageComponent;
+        pub const @"-key" = fn () foundation.String;
+        pub const @"-setKey:" = fn (foundation.String) void;
+        pub const @"-contents" = fn () ?objc.Object;
+        pub const @"-setContents:" = fn (?objc.Object) void;
+        pub const @"-frame" = fn () cg.Rect;
+        pub const @"-setFrame:" = fn (cg.Rect) void;
+    };
+};
+
+/// `NSFilePromiseProvider`, a subclass of `NSObject`.
+pub const FilePromiseProvider = extern struct {
+    object: objc.Object,
+
+    const Self = @This();
+    pub const Super = objc.Object;
+    pub const class_name = "NSFilePromiseProvider";
+
+    pub fn class() objc.Class {
+        return lookUp(class_name);
+    }
+
+    /// Whether the running macOS has this class. Without it, `class`
+    /// panics, and so does everything that makes an instance.
+    pub fn classExists() bool {
+        return objc.getClass(class_name) != null;
+    }
+
+    /// An uninitialised instance, for an `init...` method. Yours.
+    pub fn alloc() Self {
+        return class().msgSend(Self, "alloc", .{});
+    }
+
+    /// `[[NSFilePromiseProvider alloc] init]`. Yours.
+    pub fn new() Self {
+        return class().msgSend(Self, "new", .{});
+    }
+
+    /// An object that came from elsewhere, taken to be a
+    /// `NSFilePromiseProvider`.
+    pub fn from(object: objc.Object) Self {
+        return .{ .object = object };
+    }
+
+    /// This object as a superclass's wrapper, or `objc.Object`.
+    pub fn into(self: Self, comptime T: type) T {
+        if (!comptime inherits(Self, T)) {
+            @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        }
+        return objc.abi.wrap(T, self.object);
+    }
+
+    pub fn retain(self: Self) Self {
+        return .{ .object = self.object.retain() };
+    }
+
+    pub fn release(self: Self) void {
+        self.object.release();
+    }
+
+    pub fn autorelease(self: Self) Self {
+        return .{ .object = self.object.autorelease() };
+    }
+
+    /// `-[NSFilePromiseProvider initWithFileType:delegate:]`
+    pub fn initWithFileTypeDelegate(
+        self: Self,
+        file_type: foundation.String,
+        delegate_: FilePromiseProviderDelegate,
+    ) FilePromiseProvider {
+        return self.object.msgSend(
+            FilePromiseProvider,
+            "initWithFileType:delegate:",
+            .{ file_type, delegate_ },
+        );
+    }
+
+    /// `-[NSFilePromiseProvider init]`
+    pub fn init(self: Self) FilePromiseProvider {
+        return self.object.msgSend(FilePromiseProvider, "init", .{});
+    }
+
+    /// `-[NSFilePromiseProvider fileType]`
+    pub fn fileType(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "fileType", .{});
+    }
+
+    /// `-[NSFilePromiseProvider setFileType:]`
+    pub fn setFileType(self: Self, file_type: foundation.String) void {
+        return self.object.msgSend(void, "setFileType:", .{file_type});
+    }
+
+    /// `-[NSFilePromiseProvider delegate]`
+    pub fn delegate(self: Self) ?FilePromiseProviderDelegate {
+        return self.object.msgSend(?FilePromiseProviderDelegate, "delegate", .{});
+    }
+
+    /// `-[NSFilePromiseProvider setDelegate:]`
+    pub fn setDelegate(self: Self, delegate_: ?FilePromiseProviderDelegate) void {
+        return self.object.msgSend(void, "setDelegate:", .{delegate_});
+    }
+
+    /// `-[NSFilePromiseProvider userInfo]`
+    pub fn userInfo(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "userInfo", .{});
+    }
+
+    /// `-[NSFilePromiseProvider setUserInfo:]`
+    pub fn setUserInfo(self: Self, user_info: ?objc.Object) void {
+        return self.object.msgSend(void, "setUserInfo:", .{user_info});
+    }
+
+    /// Each method's signature, for `objc.Subclass` to check overrides against.
+    pub const signatures = struct {
+        pub const @"-initWithFileType:delegate:" = fn (
+            foundation.String,
+            FilePromiseProviderDelegate,
+        ) FilePromiseProvider;
+        pub const @"-init" = fn () FilePromiseProvider;
+        pub const @"-fileType" = fn () foundation.String;
+        pub const @"-setFileType:" = fn (foundation.String) void;
+        pub const @"-delegate" = fn () ?FilePromiseProviderDelegate;
+        pub const @"-setDelegate:" = fn (?FilePromiseProviderDelegate) void;
+        pub const @"-userInfo" = fn () ?objc.Object;
+        pub const @"-setUserInfo:" = fn (?objc.Object) void;
+    };
+};
+
+/// `NSFilePromiseReceiver`, a subclass of `NSObject`.
+pub const FilePromiseReceiver = extern struct {
+    object: objc.Object,
+
+    const Self = @This();
+    pub const Super = objc.Object;
+    pub const class_name = "NSFilePromiseReceiver";
+
+    pub fn class() objc.Class {
+        return lookUp(class_name);
+    }
+
+    /// Whether the running macOS has this class. Without it, `class`
+    /// panics, and so does everything that makes an instance.
+    pub fn classExists() bool {
+        return objc.getClass(class_name) != null;
+    }
+
+    /// An uninitialised instance, for an `init...` method. Yours.
+    pub fn alloc() Self {
+        return class().msgSend(Self, "alloc", .{});
+    }
+
+    /// `[[NSFilePromiseReceiver alloc] init]`. Yours.
+    pub fn new() Self {
+        return class().msgSend(Self, "new", .{});
+    }
+
+    /// An object that came from elsewhere, taken to be a
+    /// `NSFilePromiseReceiver`.
+    pub fn from(object: objc.Object) Self {
+        return .{ .object = object };
+    }
+
+    /// This object as a superclass's wrapper, or `objc.Object`.
+    pub fn into(self: Self, comptime T: type) T {
+        if (!comptime inherits(Self, T)) {
+            @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        }
+        return objc.abi.wrap(T, self.object);
+    }
+
+    pub fn retain(self: Self) Self {
+        return .{ .object = self.object.retain() };
+    }
+
+    pub fn release(self: Self) void {
+        self.object.release();
+    }
+
+    pub fn autorelease(self: Self) Self {
+        return .{ .object = self.object.autorelease() };
+    }
+
+    /// `-[NSFilePromiseReceiver receivePromisedFilesAtDestination:options:operationQueue:reader:]`
+    pub fn receivePromisedFilesAtDestinationOptionsOperationQueueReader(
+        self: Self,
+        destination_dir: foundation.Url,
+        options: foundation.Dictionary(objc.Object, objc.Object),
+        operation_queue: foundation.all.OperationQueue,
+        reader: objc.BlockRef(fn (foundation.Url, ?foundation.ErrorObject) void),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "receivePromisedFilesAtDestination:options:operationQueue:reader:",
+            .{ destination_dir, options, operation_queue, reader },
+        );
+    }
+
+    /// `+[NSFilePromiseReceiver readableDraggedTypes]`
+    pub fn readableDraggedTypes() foundation.Array(foundation.String) {
+        return class().msgSend(foundation.Array(foundation.String), "readableDraggedTypes", .{});
+    }
+
+    /// `-[NSFilePromiseReceiver fileTypes]`
+    pub fn fileTypes(self: Self) foundation.Array(foundation.String) {
+        return self.object.msgSend(foundation.Array(foundation.String), "fileTypes", .{});
+    }
+
+    /// `-[NSFilePromiseReceiver fileNames]`
+    pub fn fileNames(self: Self) foundation.Array(foundation.String) {
+        return self.object.msgSend(foundation.Array(foundation.String), "fileNames", .{});
+    }
+
+    /// Each method's signature, for `objc.Subclass` to check overrides against.
+    pub const signatures = struct {
+        pub const @"-receivePromisedFilesAtDestination:options:operationQueue:reader:" = fn (
+            foundation.Url,
+            foundation.Dictionary(objc.Object, objc.Object),
+            foundation.all.OperationQueue,
+            objc.BlockRef(fn (foundation.Url, ?foundation.ErrorObject) void),
+        ) void;
+        pub const @"+readableDraggedTypes" = fn () foundation.Array(foundation.String);
+        pub const @"-fileTypes" = fn () foundation.Array(foundation.String);
+        pub const @"-fileNames" = fn () foundation.Array(foundation.String);
     };
 };
 
@@ -43379,6 +44002,23 @@ pub const DraggingInfo = extern struct {
         );
     }
 
+    /// -[NSDraggingInfo enumerateDraggingItemsWithOptions:forView:classes:searchOptions:
+    /// usingBlock:]
+    pub fn enumerateDraggingItemsWithOptionsForViewClassesSearchOptionsUsingBlock(
+        self: Self,
+        enum_opts: DraggingItemEnumerationOptions,
+        view: ?View,
+        class_array: foundation.Array(objc.Object),
+        search_options: foundation.Dictionary(objc.Object, objc.Object),
+        block: objc.BlockRef(fn (DraggingItem, objc.Integer, ?*bool) void),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "enumerateDraggingItemsWithOptions:forView:classes:searchOptions:usingBlock:",
+            .{ enum_opts, view, class_array, search_options, block },
+        );
+    }
+
     /// `-[NSDraggingInfo resetSpringLoading]`
     pub fn resetSpringLoading(self: Self) void {
         return self.object.msgSend(void, "resetSpringLoading", .{});
@@ -43472,6 +44112,14 @@ pub const DraggingInfo = extern struct {
         pub const @"-namesOfPromisedFilesDroppedAtDestination:" = fn (
             foundation.Url,
         ) ?foundation.Array(foundation.String);
+        pub const @"-enumerateDraggingItemsWithOptions:forView:classes:searchOptions:usingBlock:" =
+            fn (
+                DraggingItemEnumerationOptions,
+                ?View,
+                foundation.Array(objc.Object),
+                foundation.Dictionary(objc.Object, objc.Object),
+                objc.BlockRef(fn (DraggingItem, objc.Integer, ?*bool) void),
+            ) void;
         pub const @"-resetSpringLoading" = fn () void;
         pub const @"-draggingDestinationWindow" = fn () ?Window;
         pub const @"-draggingSourceOperationMask" = fn () DragOperation;
@@ -43489,9 +44137,6 @@ pub const DraggingInfo = extern struct {
         pub const @"-setNumberOfValidItemsForDrop:" = fn (objc.Integer) void;
         pub const @"-springLoadingHighlight" = fn () SpringLoadingHighlight;
     };
-
-    // Not generated:
-    //   -[NSDraggingInfo enumerateDraggingItemsWithOptions:forView:classes:searchOptions:usingBlock:]: NSDraggingItemEnumerationOptions
 };
 
 /// An object conforming to `NSDraggingDestination`.
@@ -43585,6 +44230,283 @@ pub const DraggingDestination = extern struct {
         pub const @"-draggingEnded:" = fn (DraggingInfo) void;
         pub const @"-wantsPeriodicDraggingUpdates" = fn () bool;
         pub const @"-updateDraggingItemsForDrag:" = fn (?DraggingInfo) void;
+    };
+};
+
+/// An object conforming to `NSDraggingSource`.
+/// As an `objc.Subclass` protocol, each method the class implements is
+/// checked against it.
+pub const DraggingSource = extern struct {
+    object: objc.Object,
+
+    const Self = @This();
+    pub const Super = objc.Object;
+    pub const protocol_name = "NSDraggingSource";
+
+    /// An object that came from elsewhere, taken to conform to `NSDraggingSource`.
+    pub fn from(object: objc.Object) Self {
+        return .{ .object = object };
+    }
+
+    /// This object as a parent protocol's wrapper, or `objc.Object`.
+    pub fn into(self: Self, comptime T: type) T {
+        if (!comptime inherits(Self, T)) {
+            @compileError(protocol_name ++ " does not inherit from " ++ @typeName(T));
+        }
+        return objc.abi.wrap(T, self.object);
+    }
+
+    pub fn retain(self: Self) Self {
+        return .{ .object = self.object.retain() };
+    }
+
+    pub fn release(self: Self) void {
+        self.object.release();
+    }
+
+    pub fn autorelease(self: Self) Self {
+        return .{ .object = self.object.autorelease() };
+    }
+
+    /// `-[NSDraggingSource draggingSession:sourceOperationMaskForDraggingContext:]`
+    pub fn draggingSessionSourceOperationMaskForDraggingContext(
+        self: Self,
+        session: DraggingSession,
+        context: DraggingContext,
+    ) DragOperation {
+        return self.object.msgSend(
+            DragOperation,
+            "draggingSession:sourceOperationMaskForDraggingContext:",
+            .{ session, context },
+        );
+    }
+
+    /// `-[NSDraggingSource draggingSession:willBeginAtPoint:]`
+    pub fn draggingSessionWillBeginAtPoint(
+        self: Self,
+        session: DraggingSession,
+        screen_point: cg.Point,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "draggingSession:willBeginAtPoint:",
+            .{ session, screen_point },
+        );
+    }
+
+    /// `-[NSDraggingSource draggingSession:movedToPoint:]`
+    pub fn draggingSessionMovedToPoint(
+        self: Self,
+        session: DraggingSession,
+        screen_point: cg.Point,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "draggingSession:movedToPoint:",
+            .{ session, screen_point },
+        );
+    }
+
+    /// `-[NSDraggingSource draggingSession:endedAtPoint:operation:]`
+    pub fn draggingSessionEndedAtPointOperation(
+        self: Self,
+        session: DraggingSession,
+        screen_point: cg.Point,
+        operation: DragOperation,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "draggingSession:endedAtPoint:operation:",
+            .{ session, screen_point, operation },
+        );
+    }
+
+    /// `-[NSDraggingSource ignoreModifierKeysForDraggingSession:]`
+    pub fn ignoreModifierKeysForDraggingSession(self: Self, session: DraggingSession) bool {
+        return self.object.msgSend(bool, "ignoreModifierKeysForDraggingSession:", .{session});
+    }
+
+    /// Each method's signature, for `objc.Subclass` to check overrides against.
+    pub const signatures = struct {
+        pub const @"-draggingSession:sourceOperationMaskForDraggingContext:" = fn (
+            DraggingSession,
+            DraggingContext,
+        ) DragOperation;
+        pub const @"-draggingSession:willBeginAtPoint:" = fn (DraggingSession, cg.Point) void;
+        pub const @"-draggingSession:movedToPoint:" = fn (DraggingSession, cg.Point) void;
+        pub const @"-draggingSession:endedAtPoint:operation:" = fn (
+            DraggingSession,
+            cg.Point,
+            DragOperation,
+        ) void;
+        pub const @"-ignoreModifierKeysForDraggingSession:" = fn (DraggingSession) bool;
+    };
+};
+
+/// An object conforming to `NSPasteboardWriting`.
+/// As an `objc.Subclass` protocol, each method the class implements is
+/// checked against it.
+pub const PasteboardWriting = extern struct {
+    object: objc.Object,
+
+    const Self = @This();
+    pub const Super = objc.Object;
+    pub const protocol_name = "NSPasteboardWriting";
+
+    /// An object that came from elsewhere, taken to conform to `NSPasteboardWriting`.
+    pub fn from(object: objc.Object) Self {
+        return .{ .object = object };
+    }
+
+    /// This object as a parent protocol's wrapper, or `objc.Object`.
+    pub fn into(self: Self, comptime T: type) T {
+        if (!comptime inherits(Self, T)) {
+            @compileError(protocol_name ++ " does not inherit from " ++ @typeName(T));
+        }
+        return objc.abi.wrap(T, self.object);
+    }
+
+    pub fn retain(self: Self) Self {
+        return .{ .object = self.object.retain() };
+    }
+
+    pub fn release(self: Self) void {
+        self.object.release();
+    }
+
+    pub fn autorelease(self: Self) Self {
+        return .{ .object = self.object.autorelease() };
+    }
+
+    /// `-[NSPasteboardWriting writableTypesForPasteboard:]`
+    pub fn writableTypesForPasteboard(
+        self: Self,
+        pasteboard: Pasteboard,
+    ) foundation.Array(objc.Object) {
+        return self.object.msgSend(
+            foundation.Array(objc.Object),
+            "writableTypesForPasteboard:",
+            .{pasteboard},
+        );
+    }
+
+    /// `-[NSPasteboardWriting writingOptionsForType:pasteboard:]`
+    pub fn writingOptionsForTypePasteboard(
+        self: Self,
+        @"type": foundation.String,
+        pasteboard: Pasteboard,
+    ) PasteboardWritingOptions {
+        return self.object.msgSend(
+            PasteboardWritingOptions,
+            "writingOptionsForType:pasteboard:",
+            .{ @"type", pasteboard },
+        );
+    }
+
+    /// `-[NSPasteboardWriting pasteboardPropertyListForType:]`
+    pub fn pasteboardPropertyListForType(self: Self, @"type": foundation.String) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "pasteboardPropertyListForType:", .{@"type"});
+    }
+
+    /// Each method's signature, for `objc.Subclass` to check overrides against.
+    pub const signatures = struct {
+        pub const @"-writableTypesForPasteboard:" = fn (Pasteboard) foundation.Array(objc.Object);
+        pub const @"-writingOptionsForType:pasteboard:" = fn (
+            foundation.String,
+            Pasteboard,
+        ) PasteboardWritingOptions;
+        pub const @"-pasteboardPropertyListForType:" = fn (foundation.String) ?objc.Object;
+    };
+};
+
+/// An object conforming to `NSFilePromiseProviderDelegate`.
+/// As an `objc.Subclass` protocol, each method the class implements is
+/// checked against it.
+pub const FilePromiseProviderDelegate = extern struct {
+    object: objc.Object,
+
+    const Self = @This();
+    pub const Super = objc.Object;
+    pub const protocol_name = "NSFilePromiseProviderDelegate";
+
+    /// An object that came from elsewhere, taken to conform to `NSFilePromiseProviderDelegate`.
+    pub fn from(object: objc.Object) Self {
+        return .{ .object = object };
+    }
+
+    /// This object as a parent protocol's wrapper, or `objc.Object`.
+    pub fn into(self: Self, comptime T: type) T {
+        if (!comptime inherits(Self, T)) {
+            @compileError(protocol_name ++ " does not inherit from " ++ @typeName(T));
+        }
+        return objc.abi.wrap(T, self.object);
+    }
+
+    pub fn retain(self: Self) Self {
+        return .{ .object = self.object.retain() };
+    }
+
+    pub fn release(self: Self) void {
+        self.object.release();
+    }
+
+    pub fn autorelease(self: Self) Self {
+        return .{ .object = self.object.autorelease() };
+    }
+
+    /// `-[NSFilePromiseProviderDelegate filePromiseProvider:fileNameForType:]`
+    pub fn filePromiseProviderFileNameForType(
+        self: Self,
+        file_promise_provider: FilePromiseProvider,
+        file_type: foundation.String,
+    ) foundation.String {
+        return self.object.msgSend(
+            foundation.String,
+            "filePromiseProvider:fileNameForType:",
+            .{ file_promise_provider, file_type },
+        );
+    }
+
+    /// `-[NSFilePromiseProviderDelegate filePromiseProvider:writePromiseToURL:completionHandler:]`
+    pub fn filePromiseProviderWritePromiseToURLCompletionHandler(
+        self: Self,
+        file_promise_provider: FilePromiseProvider,
+        url: foundation.Url,
+        completion_handler: objc.BlockRef(fn (?foundation.ErrorObject) void),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "filePromiseProvider:writePromiseToURL:completionHandler:",
+            .{ file_promise_provider, url, completion_handler },
+        );
+    }
+
+    /// `-[NSFilePromiseProviderDelegate operationQueueForFilePromiseProvider:]`
+    pub fn operationQueueForFilePromiseProvider(
+        self: Self,
+        file_promise_provider: FilePromiseProvider,
+    ) foundation.all.OperationQueue {
+        return self.object.msgSend(
+            foundation.all.OperationQueue,
+            "operationQueueForFilePromiseProvider:",
+            .{file_promise_provider},
+        );
+    }
+
+    /// Each method's signature, for `objc.Subclass` to check overrides against.
+    pub const signatures = struct {
+        pub const @"-filePromiseProvider:fileNameForType:" = fn (
+            FilePromiseProvider,
+            foundation.String,
+        ) foundation.String;
+        pub const @"-filePromiseProvider:writePromiseToURL:completionHandler:" = fn (
+            FilePromiseProvider,
+            foundation.Url,
+            objc.BlockRef(fn (?foundation.ErrorObject) void),
+        ) void;
+        pub const @"-operationQueueForFilePromiseProvider:" = fn (
+            FilePromiseProvider,
+        ) foundation.all.OperationQueue;
     };
 };
 

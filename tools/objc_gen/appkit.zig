@@ -51,6 +51,11 @@ pub const classes = [_][]const u8{
     "NSHapticFeedbackManager",
     "NSVisualEffectView",
     "NSColorSampler",
+    "NSDraggingSession",
+    "NSDraggingItem",
+    "NSDraggingImageComponent",
+    "NSFilePromiseProvider",
+    "NSFilePromiseReceiver",
 };
 
 /// Protocols whose methods go to every listed class that adopts them. Listed, not taken whole,
@@ -139,6 +144,9 @@ pub const enums = [_][]const u8{
     "NSTextCursorAccessoryPlacement",
     "NSDragOperation",
     "NSDraggingFormation",
+    "NSDraggingContext",
+    "NSDraggingItemEnumerationOptions",
+    "NSPasteboardWritingOptions",
     "NSSpringLoadingHighlight",
     "NSViewExclusiveGestureBehavior",
     "NSTouchTypeMask",
@@ -182,6 +190,9 @@ pub const protocols = [_][]const u8{
     "NSTextInputClient",
     "NSDraggingInfo",
     "NSDraggingDestination",
+    "NSDraggingSource",
+    "NSPasteboardWriting",
+    "NSFilePromiseProviderDelegate",
     "NSAlertDelegate",
     "NSOpenSavePanelDelegate",
     "NSMenuItemValidation",
@@ -201,6 +212,7 @@ pub const integers = [_][]const u8{
 pub const external = [_][2][]const u8{
     .{ "UTType", "uniform_types.Type" },
     .{ "NSNotificationCenter", "foundation.all.NotificationCenter" },
+    .{ "NSOperationQueue", "foundation.all.OperationQueue" },
 };
 
 /// Categories of listed classes whose own names no prefix covers, which clang has to be asked for.
