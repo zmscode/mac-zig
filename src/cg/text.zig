@@ -57,6 +57,14 @@ const Path = path_mod.Path;
 /// True when the package was built with `-Dcoretext` (the default).
 pub const enabled = true;
 
+/// Which of a font's glyphs: a number that means something only in that font. Zero is the box
+/// drawn for a character the font lacks. `Glyph` is another thing: a glyph laid out, with its
+/// outline.
+pub const GlyphId = raw.CGGlyph;
+
+/// A place in a line's text, counted in UTF-16 units.
+pub const Index = raw.CFIndex;
+
 /// A font at a size. Reference counted; make one and keep it rather than
 /// creating one per string.
 pub const Font = struct {
@@ -192,7 +200,7 @@ pub const Font = struct {
     }
 
     /// The glyph for one character, or null if the font has none.
-    pub fn glyphFor(self: Font, character: u21) ?raw.CGGlyph {
+    pub fn glyphFor(self: Font, character: u21) ?GlyphId {
         var units: [2]u16 = undefined;
         var count: raw.CFIndex = 1;
         if (character < 0x10000) {
@@ -203,22 +211,22 @@ pub const Font = struct {
             units[1] = @intCast(0xdc00 + (above & 0x3ff));
             count = 2;
         }
-        var found: [2]raw.CGGlyph = .{ 0, 0 };
+        var found: [2]GlyphId = .{ 0, 0 };
         if (!CTFontGetGlyphsForCharacters(self.handle, &units, &found, count)) return null;
         return found[0];
     }
 
     /// What a glyph covers around its origin, with y up. Pixels at the edge
     /// can reach a little further.
-    pub fn glyphBounds(self: Font, glyph: raw.CGGlyph) Rect {
-        const glyph_list = [1]raw.CGGlyph{glyph};
+    pub fn glyphBounds(self: Font, glyph: GlyphId) Rect {
+        const glyph_list = [1]GlyphId{glyph};
         return .fromRaw(CTFontGetBoundingRectsForGlyphs(self.handle, 0, &glyph_list, null, 1));
     }
 
     /// Draws one glyph with its origin at `origin`, in the fill colour
     /// unless the font has its own.
-    pub fn drawGlyph(self: Font, ctx: Context, glyph: raw.CGGlyph, origin: Point) void {
-        const glyph_list = [1]raw.CGGlyph{glyph};
+    pub fn drawGlyph(self: Font, ctx: Context, glyph: GlyphId, origin: Point) void {
+        const glyph_list = [1]GlyphId{glyph};
         const positions = [1]raw.CGPoint{origin.toRaw()};
         CTFontDrawGlyphs(self.handle, &glyph_list, &positions, 1, ctx.toRaw());
     }
@@ -228,7 +236,7 @@ pub const Font = struct {
     pub fn drawGlyphs(
         self: Font,
         ctx: Context,
-        glyph_list: []const raw.CGGlyph,
+        glyph_list: []const GlyphId,
         origins: []const Point,
     ) void {
         std.debug.assert(glyph_list.len == origins.len);
@@ -483,7 +491,7 @@ pub const Run = struct {
 
     /// Copies the glyphs into `out`, which has room for `glyphCount`, as
     /// the two below do with their part.
-    pub fn copyGlyphs(self: Run, out: []raw.CGGlyph) void {
+    pub fn copyGlyphs(self: Run, out: []GlyphId) void {
         std.debug.assert(out.len == self.glyphCount());
         if (out.len > 0) CTRunGetGlyphs(self.handle, whole_run, out.ptr);
     }
@@ -498,7 +506,7 @@ pub const Run = struct {
 
     /// Where each glyph's character begins in the line's text, in UTF-16
     /// units.
-    pub fn copyIndices(self: Run, out: []raw.CFIndex) void {
+    pub fn copyIndices(self: Run, out: []Index) void {
         std.debug.assert(out.len == self.glyphCount());
         if (out.len > 0) CTRunGetStringIndices(self.handle, whole_run, out.ptr);
     }
@@ -589,11 +597,11 @@ fn appendRun(
 ) CopyError!void {
     const n = std.math.cast(usize, CTRunGetGlyphCount(run)) orelse return Error.Failed;
     if (n == 0) return;
-    const ids = try allocator.alloc(raw.CGGlyph, n);
+    const ids = try allocator.alloc(GlyphId, n);
     defer allocator.free(ids);
     const positions = try allocator.alloc(raw.CGPoint, n);
     defer allocator.free(positions);
-    const indices = try allocator.alloc(raw.CFIndex, n);
+    const indices = try allocator.alloc(Index, n);
     defer allocator.free(indices);
     // Reserved before any outline is made, so that nothing below can fail.
     try out.ensureUnusedCapacity(allocator, n);
@@ -820,7 +828,7 @@ test "glyphs drawn together look as they do one by one" {
     defer together.deinit();
     const apart = try Context.initBitmap(.{ .width = 64, .height = 32, .bitmap_info = .mask8 });
     defer apart.deinit();
-    const pair = [_]raw.CGGlyph{ font.glyphFor('L').?, font.glyphFor('g').? }; // As above.
+    const pair = [_]GlyphId{ font.glyphFor('L').?, font.glyphFor('g').? }; // As above.
     const origins = [_]Point{ .init(4.25, 6), .init(30, 9.5) };
     font.drawGlyphs(together, &pair, &origins);
     for (pair, origins) |glyph, origin| font.drawGlyph(apart, glyph, origin);
@@ -980,6 +988,24 @@ test "glyphs leaks nothing when any allocation fails" {
     try std.testing.checkAllAllocationFailures(std.testing.allocator, testCopyGlyphs, .{font});
 }
 
+test "glyph IDs and indices need nothing from the raw layer" {
+    const font = try Font.init("Helvetica", 20);
+    defer font.deinit();
+    const line = try Line.init("Ab", font, null);
+    defer line.deinit();
+    var runs = line.runs();
+    const run = runs.next().?; // The line has text.
+    var ids: [2]GlyphId = undefined;
+    var indices: [2]Index = undefined;
+    run.copyGlyphs(&ids);
+    run.copyIndices(&indices);
+    try std.testing.expectEqual([2]GlyphId{ font.glyphFor('A').?, font.glyphFor('b').? }, ids);
+    try std.testing.expectEqual([2]Index{ 0, 1 }, indices);
+    // Aliases, so that callers written against the raw names still compile.
+    try std.testing.expect(GlyphId == raw.CGGlyph);
+    try std.testing.expect(Index == raw.CFIndex);
+}
+
 test "a line in several fonts gives its glyphs" {
     const font = try Font.init("Helvetica", 20);
     defer font.deinit();
@@ -993,7 +1019,7 @@ test "a line in several fonts gives its glyphs" {
     });
     defer line.deinit();
 
-    const expected = [_]struct { count: usize, font: ?Font, first: raw.CFIndex }{
+    const expected = [_]struct { count: usize, font: ?Font, first: Index }{
         .{ .count = 2, .font = font, .first = 0 },
         .{ .count = 2, .font = bold, .first = 2 },
         .{ .count = 1, .font = null, .first = 4 }, // From another font, two units long.
@@ -1010,9 +1036,9 @@ test "a line in several fonts gives its glyphs" {
         if (want.font) |f| try std.testing.expect(used.eql(f));
         try std.testing.expectEqual(want.font == null, used.hasColorGlyphs());
 
-        var ids: [2]raw.CGGlyph = undefined;
+        var ids: [2]GlyphId = undefined;
         var positions: [2]Point = undefined;
-        var indices: [2]raw.CFIndex = undefined;
+        var indices: [2]Index = undefined;
         run.copyGlyphs(ids[0..want.count]);
         run.copyPositions(positions[0..want.count]);
         run.copyIndices(indices[0..want.count]);
@@ -1034,9 +1060,9 @@ test "text from right to left counts down" {
     var runs = line.runs();
     const run = runs.next().?; // The line has text.
     try std.testing.expect(run.isRightToLeft());
-    var indices: [3]raw.CFIndex = undefined;
+    var indices: [3]Index = undefined;
     run.copyIndices(&indices);
-    try std.testing.expectEqual([3]raw.CFIndex{ 2, 1, 0 }, indices);
+    try std.testing.expectEqual([3]Index{ 2, 1, 0 }, indices);
 }
 
 test "each span keeps its own colour" {

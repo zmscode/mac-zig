@@ -323,7 +323,7 @@ try cg.text.draw(ctx, "mac-zig", font, .init(40, 40), null);
 ```
 
 A renderer that keeps its own pictures of glyphs can have a line in several fonts, read where each
-glyph goes, and draw them one at a time. Nothing here allocates:
+glyph goes, and draw each run with one call. Nothing here allocates:
 
 ```zig
 const bold = try cg.text.Font.initChoice(.{ .family = "Helvetica Neue", .points = 24, .weight = 0.4 });
@@ -335,6 +335,8 @@ const line = try cg.text.Line.initSpans(&.{
 defer line.deinit();
 
 ctx.setGlyphQuality(.{});   // smooth edges, between pixels, the same in every colour
+var ids: [32]cg.text.GlyphId = undefined;
+var positions: [32]cg.Point = undefined;
 var runs = line.runs();
 while (runs.next()) |run| {
     const count = run.glyphCount();   // no more than the buffers hold, for a line this short
