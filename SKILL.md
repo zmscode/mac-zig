@@ -488,6 +488,7 @@ const pipeline = try metal.newRenderPipelineState(device, desc, null);        //
   autoreleased — a pool per frame.
 - CPU access to a buffer: `metal.bufferSlice(T, buffer, count) orelse ...` is a `[]T`; null if too
   short, misaligned or private.
+- Texture to buffer: `metal.copyTextureToBuffer(blit, texture, buffer, .{ .bytes_per_row = n })`.
 - Readback: render into a `.managed` texture, `blit.synchronizeResource(tex.into(metal.Resource))`,
   `commit()`, `waitUntilCompleted()`, then `getBytesBytesPerRowFromRegionMipmapLevel`.
 - On screen: `appkit.MetalView.init(.{ .frame = rect }, &renderer, Renderer)` with
@@ -587,8 +588,8 @@ appkit.app.run(.{}, &app, App);                      // menu bar, delegate, even
   `appkit.app.onMain(ptr, f)`. Contexts are pointers that must outlive the work, or use
   `asyncOwned(allocator, value, f)`.
 - Test views offscreen: `view.bitmapImageRepForCachingDisplayInRect` +
-  `cacheDisplayInRectToBitmapImageRep`, then `colorAtXY`. Deliver events with `NSEvent`
-  factories and `window.sendEvent` on a window ordered in at alpha 0 — never `cg.event.post`,
+  `cacheDisplayInRectToBitmapImageRep`, then `colorAtXY`. Deliver events made with
+  `appkit.event.mouse`, `.key` and `.enterExit` and `window.sendEvent` on a window ordered in at alpha 0 — never `cg.event.post`,
   which moves the user's real mouse.
 
 ## Build options

@@ -270,36 +270,20 @@ test "mouse and key events reach a view through the window" {
 
     // Built by hand and handed to the window: no real input is involved,
     // so the user's own mouse and keyboard are left alone.
-    // R11 exception: this line MAY be longer than 100 columns, because the generated method's name
-    // is, and a name cannot be broken.
-    const click = appkit.Event.mouseEventWithTypeLocationModifierFlagsTimestampWindowNumberContextEventNumberClickCountPressure(
-        .left_mouse_down,
-        .init(30, 40),
-        .{},
-        0,
-        window.windowNumber(),
-        null,
-        0,
-        1,
-        1,
-    ).?;
+    const click = appkit.event.mouse(.{
+        .type = .left_mouse_down,
+        .location = .init(30, 40),
+        .window_number = window.windowNumber(),
+    }).?;
     window.sendEvent(click);
     try std.testing.expectEqual(cg.Point.init(30, 40), pad.state().last_click.?);
 
-    // R11 exception: this line MAY be longer than 100 columns, because the generated method's name
-    // is, and a name cannot be broken.
-    const key = appkit.Event.keyEventWithTypeLocationModifierFlagsTimestampWindowNumberContextCharactersCharactersIgnoringModifiersIsARepeatKeyCode(
-        .key_down,
-        .zero,
-        .{},
-        0,
-        window.windowNumber(),
-        null,
-        .literal("\x1b"),
-        .literal("\x1b"),
-        false,
-        53,
-    ).?;
+    const key = appkit.event.key(.{
+        .type = .key_down,
+        .key_code = 53,
+        .characters = .literal("\x1b"),
+        .window_number = window.windowNumber(),
+    }).?;
     window.sendEvent(key);
     try std.testing.expectEqual(@as(?c_ushort, 53), pad.state().last_key);
 }
@@ -605,4 +589,46 @@ test "a subclass is made with its superclass's initialisers, and stays itself" {
     // One that can fail in the SDK can fail here.
     const Coded = @TypeOf(Pad.initWith("initWithCoder:", .{pad.object}));
     try std.testing.expect(Coded == ?Pad);
+}
+
+test "events made by hand carry what they were given, and defaults for the rest" {
+    const pool = objc.AutoreleasePool.init();
+    defer pool.deinit();
+    const drag = appkit.event.mouse(.{
+        .type = .right_mouse_dragged,
+        .location = .init(3, 4),
+        .modifiers = .{ .shift = true },
+        .timestamp = 2.5,
+        .event_number = 9,
+        .click_count = 2,
+        .pressure = 0.5,
+    }).?;
+    try std.testing.expectEqual(appkit.EventType.right_mouse_dragged, drag.type());
+    try std.testing.expectEqual(cg.Point.init(3, 4), drag.locationInWindow());
+    try std.testing.expect(drag.modifierFlags().shift);
+    try std.testing.expect(!drag.modifierFlags().command);
+    try std.testing.expectEqual(2.5, drag.timestamp());
+    try std.testing.expectEqual(9, drag.eventNumber());
+    try std.testing.expectEqual(2, drag.clickCount());
+    try std.testing.expectEqual(0.5, drag.pressure());
+
+    const held = appkit.event.key(.{
+        .type = .key_down,
+        .key_code = 0,
+        .characters = .literal("A"),
+        .characters_ignoring_modifiers = .literal("a"),
+        .is_repeat = true,
+    }).?;
+    try std.testing.expect(held.characters().?.eql(.literal("A")));
+    try std.testing.expect(held.charactersIgnoringModifiers().?.eql(.literal("a")));
+    try std.testing.expect(held.isARepeat());
+    const up = appkit.event.key(.{ .type = .key_up, .key_code = 7, .characters = .literal("x") }).?;
+    try std.testing.expect(up.charactersIgnoringModifiers().?.eql(.literal("x")));
+    try std.testing.expectEqual(7, up.keyCode());
+    const shift = appkit.event.key(.{ .type = .flags_changed, .key_code = 56 }).?;
+    try std.testing.expectEqual(appkit.EventType.flags_changed, shift.type());
+
+    const left = appkit.event.enterExit(.{ .type = .mouse_exited, .tracking_number = 5 }).?;
+    try std.testing.expectEqual(appkit.EventType.mouse_exited, left.type());
+    try std.testing.expectEqual(5, left.trackingNumber());
 }

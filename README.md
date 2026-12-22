@@ -1056,6 +1056,7 @@ dependent can check `mac.features.imageio` rather than failing to compile.
 | `src/appkit/appkit.zig`               | AppKit namespace root                                                 |
 | `src/appkit/generated.zig`            | The generated wrappers — do not edit                                  |
 | `src/appkit/app.zig`                  | `run`, the delegate and menu bar, `currentContext`                    |
+| `src/appkit/event.zig`                | Mouse and keyboard events made by hand, for tests                     |
 | `src/dispatch/dispatch.zig`           | Grand Central Dispatch                                                |
 | `tools/objc_gen/main.zig`             | The generator behind `zig build generate`                             |
 | `tools/objc_gen/templates.zig`        | The fixed text of a generated file                                    |

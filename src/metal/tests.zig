@@ -417,3 +417,89 @@ test "a buffer's contents as a slice, when they fit" {
     defer private.release();
     try std.testing.expectEqual(null, metal.bufferSlice(u8, private, 64));
 }
+
+test "part of a texture, copied to a buffer" {
+    const pool = objc.AutoreleasePool.init();
+    defer pool.deinit();
+
+    // R10 exception: this MAY skip without a Metal device, because there is nothing to run it on.
+    // It runs on any Mac with a GPU; only a virtual machine without one skips it.
+    const device = metal.createSystemDefaultDevice() orelse return error.SkipZigTest;
+    defer device.release();
+    const queue = device.newCommandQueue().?; // Nothing else is running.
+    defer queue.release();
+
+    const descriptor = TextureDescriptor.texture2DDescriptorWithPixelFormatWidthHeightMipmapped(
+        .r8_unorm,
+        4,
+        4,
+        true,
+    );
+    const texture = device.newTextureWithDescriptor(descriptor).?; // Small.
+    defer texture.release();
+    const source = device.newBufferWithLengthOptions(20, .storage_mode_shared).?; // Small.
+    defer source.release();
+    const copy = device.newBufferWithLengthOptions(64, .storage_mode_shared).?; // Small.
+    defer copy.release();
+    for (metal.bufferSlice(u8, source, 20).?, 0..) |*byte, i| byte.* = @intCast(i + 1);
+    const copied = metal.bufferSlice(u8, copy, 64).?;
+    @memset(copied, 0);
+
+    const commands = queue.commandBuffer().?; // As above.
+    const blit = commands.blitCommandEncoder().?; // As above.
+    fillLevel(blit, source, 0, texture, 0, 4); // 1 to 16, four to a row.
+    fillLevel(blit, source, 16, texture, 1, 2); // 17 to 20, two to a row.
+    metal.copyTextureToBuffer(blit, texture, copy, .{ .bytes_per_row = 4 });
+    metal.copyTextureToBuffer(blit, texture, copy, .{
+        .origin = .{ .x = 1, .y = 2, .z = 0 },
+        .offset = 16,
+        .bytes_per_row = 8,
+    });
+    metal.copyTextureToBuffer(blit, texture, copy, .{
+        .size = .{ .width = 2, .height = 1, .depth = 1 },
+        .offset = 32,
+        .bytes_per_row = 4,
+    });
+    metal.copyTextureToBuffer(blit, texture, copy, .{
+        .level = 1,
+        .offset = 48,
+        .bytes_per_row = 4,
+    });
+    blit.endEncoding();
+    commands.commit();
+    commands.waitUntilCompleted();
+    try std.testing.expectEqual(generated.CommandBufferStatus.completed, commands.status());
+
+    try std.testing.expectEqualSlices(u8, metal.bufferSlice(u8, source, 16).?, copied[0..16]);
+    const rest = [_]u8{ 10, 11, 12, 0, 0, 0, 0, 0, 14, 15, 16, 0 }; // From (1, 2), 8 apart.
+    try std.testing.expectEqualSlices(u8, &rest, copied[16..28]);
+    try std.testing.expectEqualSlices(u8, &.{ 1, 2, 0, 0, 0 }, copied[32..37]);
+    try std.testing.expectEqualSlices(u8, &.{ 17, 18, 0, 0, 19, 20 }, copied[48..54]);
+}
+
+/// Fills a level of `texture`, `side` pixels across, with one byte of `source` for each.
+fn fillLevel(
+    blit: metal.BlitCommandEncoder,
+    source: metal.Buffer,
+    offset: objc.UInteger,
+    texture: metal.Texture,
+    level: objc.UInteger,
+    side: objc.UInteger,
+) void {
+    std.debug.assert(offset + side * side <= source.length());
+    std.debug.assert(level < texture.mipmapLevelCount());
+    const zero: objc.UInteger = 0;
+    blit.object.msgSend(void, "copyFromBuffer:sourceOffset:sourceBytesPerRow:" ++
+        "sourceBytesPerImage:sourceSize:toTexture:destinationSlice:destinationLevel:" ++
+        "destinationOrigin:", .{
+        source,
+        offset,
+        side,
+        side * side,
+        metal.Size{ .width = side, .height = side, .depth = 1 },
+        texture,
+        zero,
+        level,
+        metal.Origin{ .x = 0, .y = 0, .z = 0 },
+    });
+}

@@ -50,4 +50,3 @@ not typed, whose results have lengths that only the system knows.
 | R10 | `src/cg/event.zig`, `src/screencapturekit/screencapturekit.zig` | Skipped without Input Monitoring or Screen Recording permission, since asking would prompt. They run once the terminal has it |
 | R10 | `src/appkit/tests.zig`, `tests/smoke.zig` | Skipped when the build leaves a framework out. `zig build test` links them all, so they run there |
 | R11 | `src/appkit/generated.zig`, `src/foundation/generated.zig`, `src/metal/generated.zig`, `src/screencapturekit/generated.zig` | Selectors, and the method names made from them, longer than 100 columns |
-| R11 | `src/appkit/tests.zig`, two calls | The generated method names are longer than 100 columns |

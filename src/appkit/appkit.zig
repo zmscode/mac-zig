@@ -73,6 +73,10 @@ const generated = @import("generated.zig");
 /// written in Zig, and getting back to the main thread.
 pub const app = @import("app.zig");
 
+/// Mouse and keyboard events made by hand, for a test to send to a window:
+/// `appkit.event.mouse(.{ .type = .left_mouse_down, .location = at })`.
+pub const event = @import("event.zig");
+
 /// A view that shows Metal, redrawn at the display's refresh rate by a Zig
 /// `draw` function. Needs `-Dmetal`.
 // R8 exception: the feature flags MAY choose what is compiled, because a dependent links only
@@ -136,4 +140,5 @@ pub const GlassEffectViewStyle = generated.GlassEffectViewStyle;
 test {
     _ = @import("tests.zig");
     _ = app;
+    _ = event;
 }

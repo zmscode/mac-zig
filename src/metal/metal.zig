@@ -112,6 +112,7 @@ pub const BlendFactor = generated.BlendFactor;
 pub const BlendOperation = generated.BlendOperation;
 pub const ColorWriteMask = generated.ColorWriteMask;
 pub const CullMode = generated.CullMode;
+pub const BlitOption = generated.BlitOption;
 
 /// The GPU the system would pick: the built-in one on a laptop. Null on a
 /// machine with no Metal support. Yours to `release`.
@@ -183,6 +184,70 @@ pub fn bufferSlice(comptime T: type, buffer: Buffer, count: usize) ?[]T {
     }
     const base = buffer.contents() orelse return null;
     return cast.itemsAt(T, base, count);
+}
+
+pub const TextureToBuffer = struct {
+    /// Which of an array's textures, or a cube's faces.
+    slice: objc.UInteger = 0,
+    /// Which mipmap level.
+    level: objc.UInteger = 0,
+    /// Where the copy starts, in the level's pixels.
+    origin: Origin = .{ .x = 0, .y = 0, .z = 0 },
+    /// How much to copy. null is the rest of the level, from `origin`.
+    size: ?Size = null,
+    /// Where in the buffer to put it.
+    offset: objc.UInteger = 0,
+    /// From the start of one row in the buffer to the next.
+    bytes_per_row: objc.UInteger,
+    /// From one depth of a 3D texture to the next. null is rows one after another, which is right
+    /// unless the pixels are compressed in blocks.
+    bytes_per_image: ?objc.UInteger = null,
+    /// Which part of a pixel with both a depth and a stencil.
+    options: BlitOption = .none,
+};
+
+/// Copies part of `texture` into `buffer`, for the CPU to read once the
+/// commands are done:
+/// `-[MTLBlitCommandEncoder copyFromTexture:...toBuffer:...options:]`.
+///
+/// ```zig
+/// metal.copyTextureToBuffer(blit, texture, buffer, .{ .bytes_per_row = width * 4 });
+/// ```
+pub fn copyTextureToBuffer(
+    blit: BlitCommandEncoder,
+    texture: Texture,
+    buffer: Buffer,
+    options: TextureToBuffer,
+) void {
+    std.debug.assert(options.level < texture.mipmapLevelCount());
+    std.debug.assert(options.offset < buffer.length());
+    const origin = options.origin;
+    const size = options.size orelse Size{
+        .width = levelLength(texture.width(), options.level) - origin.x,
+        .height = levelLength(texture.height(), options.level) - origin.y,
+        .depth = levelLength(texture.depth(), options.level) - origin.z,
+    };
+    blit.object.msgSend(void, "copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:" ++
+        "sourceSize:toBuffer:destinationOffset:destinationBytesPerRow:" ++
+        "destinationBytesPerImage:options:", .{
+        texture,
+        options.slice,
+        options.level,
+        origin,
+        size,
+        buffer,
+        options.offset,
+        options.bytes_per_row,
+        options.bytes_per_image orelse options.bytes_per_row * size.height,
+        options.options,
+    });
+}
+
+/// A texture's length in one direction, at a mipmap level: each has half the one before it.
+fn levelLength(whole: objc.UInteger, level: objc.UInteger) objc.UInteger {
+    std.debug.assert(whole > 0);
+    std.debug.assert(level < @bitSizeOf(objc.UInteger));
+    return @max(1, whole >> @intCast(level));
 }
 
 pub fn clearColor(red: f64, green: f64, blue: f64, alpha: f64) ClearColor {
