@@ -1726,6 +1726,8 @@ const Model = struct {
         if (foundationType(name)) |f| return f;
         if (std.mem.eql(u8, name, "Protocol")) return "objc.Protocol";
         if (wantsClass(name)) return stripPrefix(name);
+        // Foundation's, generated there. In its own file, the line above has found it already.
+        if (std.mem.eql(u8, name, "NSAttributedString")) return "foundation.all.AttributedString";
         return "objc.Object";
     }
 

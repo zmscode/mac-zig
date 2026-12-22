@@ -898,6 +898,20 @@ pub const PasteboardAccessBehavior = enum(objc.Integer) {
     _,
 };
 
+/// `NSTextCursorAccessoryPlacement`.
+pub const TextCursorAccessoryPlacement = enum(objc.Integer) {
+    unspecified = 0,
+    backward = 1,
+    forward = 2,
+    invisible = 3,
+    center = 4,
+    offscreen_left = 5,
+    offscreen_top = 6,
+    offscreen_right = 7,
+    offscreen_bottom = 8,
+    _,
+};
+
 /// `NSViewExclusiveGestureBehavior`.
 pub const ViewExclusiveGestureBehavior = enum(objc.Integer) {
     inherit = 0,
@@ -7228,8 +7242,8 @@ pub const View = extern struct {
     }
 
     /// `-[NSView inputContext]`
-    pub fn inputContext(self: Self) ?objc.Object {
-        return self.object.msgSend(?objc.Object, "inputContext", .{});
+    pub fn inputContext(self: Self) ?TextInputContext {
+        return self.object.msgSend(?TextInputContext, "inputContext", .{});
     }
 
     /// `-[NSView userInterfaceLayoutDirection]`
@@ -7449,13 +7463,13 @@ pub const View = extern struct {
     }
 
     /// `-[NSView pageHeader]`
-    pub fn pageHeader(self: Self) objc.Object {
-        return self.object.msgSend(objc.Object, "pageHeader", .{});
+    pub fn pageHeader(self: Self) foundation.all.AttributedString {
+        return self.object.msgSend(foundation.all.AttributedString, "pageHeader", .{});
     }
 
     /// `-[NSView pageFooter]`
-    pub fn pageFooter(self: Self) objc.Object {
-        return self.object.msgSend(objc.Object, "pageFooter", .{});
+    pub fn pageFooter(self: Self) foundation.all.AttributedString {
+        return self.object.msgSend(foundation.all.AttributedString, "pageFooter", .{});
     }
 
     /// `-[NSView printJobTitle]`
@@ -7531,7 +7545,7 @@ pub const View = extern struct {
     /// `-[NSView showDefinitionForAttributedString:atPoint:]`
     pub fn showDefinitionForAttributedStringAtPoint(
         self: Self,
-        attr_string: ?objc.Object,
+        attr_string: ?foundation.all.AttributedString,
         text_baseline_origin: cg.Point,
     ) void {
         return self.object.msgSend(
@@ -7544,7 +7558,7 @@ pub const View = extern struct {
     /// `-[NSView showDefinitionForAttributedString:range:options:baselineOriginProvider:]`
     pub fn showDefinitionForAttributedStringRangeOptionsBaselineOriginProvider(
         self: Self,
-        attr_string: ?objc.Object,
+        attr_string: ?foundation.all.AttributedString,
         target_range: objc.Range,
         options: ?foundation.Dictionary(objc.Object, objc.Object),
         origin_provider: ?objc.BlockRef(fn (objc.Range) cg.Point),
@@ -8983,7 +8997,7 @@ pub const View = extern struct {
         pub const @"-inLiveResize" = fn () bool;
         pub const @"-preservesContentDuringLiveResize" = fn () bool;
         pub const @"-rectPreservedDuringLiveResize" = fn () cg.Rect;
-        pub const @"-inputContext" = fn () ?objc.Object;
+        pub const @"-inputContext" = fn () ?TextInputContext;
         pub const @"-userInterfaceLayoutDirection" = fn () UserInterfaceLayoutDirection;
         pub const @"-setUserInterfaceLayoutDirection:" = fn (UserInterfaceLayoutDirection) void;
         pub const @"+isCompatibleWithResponsiveScrolling" = fn () bool;
@@ -9031,8 +9045,8 @@ pub const View = extern struct {
         pub const @"-endPage" = fn () void;
         pub const @"-heightAdjustLimit" = fn () cg.Float;
         pub const @"-widthAdjustLimit" = fn () cg.Float;
-        pub const @"-pageHeader" = fn () objc.Object;
-        pub const @"-pageFooter" = fn () objc.Object;
+        pub const @"-pageHeader" = fn () foundation.all.AttributedString;
+        pub const @"-pageFooter" = fn () foundation.all.AttributedString;
         pub const @"-printJobTitle" = fn () foundation.String;
         pub const @"-beginDraggingSessionWithItems:gesture:source:" = fn (
             foundation.Array(objc.Object),
@@ -9055,9 +9069,12 @@ pub const View = extern struct {
             ?foundation.Dictionary(objc.Object, objc.Object),
         ) void;
         pub const @"-isInFullScreenMode" = fn () bool;
-        pub const @"-showDefinitionForAttributedString:atPoint:" = fn (?objc.Object, cg.Point) void;
+        pub const @"-showDefinitionForAttributedString:atPoint:" = fn (
+            ?foundation.all.AttributedString,
+            cg.Point,
+        ) void;
         pub const @"-showDefinitionForAttributedString:range:options:baselineOriginProvider:" = fn (
-            ?objc.Object,
+            ?foundation.all.AttributedString,
             objc.Range,
             ?foundation.Dictionary(objc.Object, objc.Object),
             ?objc.BlockRef(fn (objc.Range) cg.Point),
@@ -12326,12 +12343,12 @@ pub const MenuItem = extern struct {
     }
 
     /// `-[NSMenuItem attributedTitle]`
-    pub fn attributedTitle(self: Self) ?objc.Object {
-        return self.object.msgSend(?objc.Object, "attributedTitle", .{});
+    pub fn attributedTitle(self: Self) ?foundation.all.AttributedString {
+        return self.object.msgSend(?foundation.all.AttributedString, "attributedTitle", .{});
     }
 
     /// `-[NSMenuItem setAttributedTitle:]`
-    pub fn setAttributedTitle(self: Self, attributed_title: ?objc.Object) void {
+    pub fn setAttributedTitle(self: Self, attributed_title: ?foundation.all.AttributedString) void {
         return self.object.msgSend(void, "setAttributedTitle:", .{attributed_title});
     }
 
@@ -12676,8 +12693,8 @@ pub const MenuItem = extern struct {
         pub const @"-parentItem" = fn () ?MenuItem;
         pub const @"-title" = fn () foundation.String;
         pub const @"-setTitle:" = fn (foundation.String) void;
-        pub const @"-attributedTitle" = fn () ?objc.Object;
-        pub const @"-setAttributedTitle:" = fn (?objc.Object) void;
+        pub const @"-attributedTitle" = fn () ?foundation.all.AttributedString;
+        pub const @"-setAttributedTitle:" = fn (?foundation.all.AttributedString) void;
         pub const @"-subtitle" = fn () ?foundation.String;
         pub const @"-setSubtitle:" = fn (?foundation.String) void;
         pub const @"-isSeparatorItem" = fn () bool;
@@ -16470,8 +16487,8 @@ pub const GlassEffectView = extern struct {
     }
 
     /// `-[NSView inputContext]`
-    pub fn inputContext(self: Self) ?objc.Object {
-        return self.object.msgSend(?objc.Object, "inputContext", .{});
+    pub fn inputContext(self: Self) ?TextInputContext {
+        return self.object.msgSend(?TextInputContext, "inputContext", .{});
     }
 
     /// `-[NSView userInterfaceLayoutDirection]`
@@ -16691,13 +16708,13 @@ pub const GlassEffectView = extern struct {
     }
 
     /// `-[NSView pageHeader]`
-    pub fn pageHeader(self: Self) objc.Object {
-        return self.object.msgSend(objc.Object, "pageHeader", .{});
+    pub fn pageHeader(self: Self) foundation.all.AttributedString {
+        return self.object.msgSend(foundation.all.AttributedString, "pageHeader", .{});
     }
 
     /// `-[NSView pageFooter]`
-    pub fn pageFooter(self: Self) objc.Object {
-        return self.object.msgSend(objc.Object, "pageFooter", .{});
+    pub fn pageFooter(self: Self) foundation.all.AttributedString {
+        return self.object.msgSend(foundation.all.AttributedString, "pageFooter", .{});
     }
 
     /// `-[NSView printJobTitle]`
@@ -16773,7 +16790,7 @@ pub const GlassEffectView = extern struct {
     /// `-[NSView showDefinitionForAttributedString:atPoint:]`
     pub fn showDefinitionForAttributedStringAtPoint(
         self: Self,
-        attr_string: ?objc.Object,
+        attr_string: ?foundation.all.AttributedString,
         text_baseline_origin: cg.Point,
     ) void {
         return self.object.msgSend(
@@ -16786,7 +16803,7 @@ pub const GlassEffectView = extern struct {
     /// `-[NSView showDefinitionForAttributedString:range:options:baselineOriginProvider:]`
     pub fn showDefinitionForAttributedStringRangeOptionsBaselineOriginProvider(
         self: Self,
-        attr_string: ?objc.Object,
+        attr_string: ?foundation.all.AttributedString,
         target_range: objc.Range,
         options: ?foundation.Dictionary(objc.Object, objc.Object),
         origin_provider: ?objc.BlockRef(fn (objc.Range) cg.Point),
@@ -19115,8 +19132,8 @@ pub const GlassEffectContainerView = extern struct {
     }
 
     /// `-[NSView inputContext]`
-    pub fn inputContext(self: Self) ?objc.Object {
-        return self.object.msgSend(?objc.Object, "inputContext", .{});
+    pub fn inputContext(self: Self) ?TextInputContext {
+        return self.object.msgSend(?TextInputContext, "inputContext", .{});
     }
 
     /// `-[NSView userInterfaceLayoutDirection]`
@@ -19336,13 +19353,13 @@ pub const GlassEffectContainerView = extern struct {
     }
 
     /// `-[NSView pageHeader]`
-    pub fn pageHeader(self: Self) objc.Object {
-        return self.object.msgSend(objc.Object, "pageHeader", .{});
+    pub fn pageHeader(self: Self) foundation.all.AttributedString {
+        return self.object.msgSend(foundation.all.AttributedString, "pageHeader", .{});
     }
 
     /// `-[NSView pageFooter]`
-    pub fn pageFooter(self: Self) objc.Object {
-        return self.object.msgSend(objc.Object, "pageFooter", .{});
+    pub fn pageFooter(self: Self) foundation.all.AttributedString {
+        return self.object.msgSend(foundation.all.AttributedString, "pageFooter", .{});
     }
 
     /// `-[NSView printJobTitle]`
@@ -19418,7 +19435,7 @@ pub const GlassEffectContainerView = extern struct {
     /// `-[NSView showDefinitionForAttributedString:atPoint:]`
     pub fn showDefinitionForAttributedStringAtPoint(
         self: Self,
-        attr_string: ?objc.Object,
+        attr_string: ?foundation.all.AttributedString,
         text_baseline_origin: cg.Point,
     ) void {
         return self.object.msgSend(
@@ -19431,7 +19448,7 @@ pub const GlassEffectContainerView = extern struct {
     /// `-[NSView showDefinitionForAttributedString:range:options:baselineOriginProvider:]`
     pub fn showDefinitionForAttributedStringRangeOptionsBaselineOriginProvider(
         self: Self,
-        attr_string: ?objc.Object,
+        attr_string: ?foundation.all.AttributedString,
         target_range: objc.Range,
         options: ?foundation.Dictionary(objc.Object, objc.Object),
         origin_provider: ?objc.BlockRef(fn (objc.Range) cg.Point),
@@ -21061,6 +21078,211 @@ pub const Pasteboard = extern struct {
     };
 };
 
+/// `NSTextInputContext`, a subclass of `NSObject`.
+pub const TextInputContext = extern struct {
+    object: objc.Object,
+
+    const Self = @This();
+    pub const Super = objc.Object;
+    pub const class_name = "NSTextInputContext";
+
+    pub fn class() objc.Class {
+        return lookUp(class_name);
+    }
+
+    /// Whether the running macOS has this class. Without it, `class`
+    /// panics, and so does everything that makes an instance.
+    pub fn classExists() bool {
+        return objc.getClass(class_name) != null;
+    }
+
+    /// An uninitialised instance, for an `init...` method. Yours.
+    pub fn alloc() Self {
+        return class().msgSend(Self, "alloc", .{});
+    }
+
+    /// `[[NSTextInputContext alloc] init]`. Yours.
+    pub fn new() Self {
+        return class().msgSend(Self, "new", .{});
+    }
+
+    /// An object that came from elsewhere, taken to be a
+    /// `NSTextInputContext`.
+    pub fn from(object: objc.Object) Self {
+        return .{ .object = object };
+    }
+
+    /// This object as a superclass's wrapper, or `objc.Object`.
+    pub fn into(self: Self, comptime T: type) T {
+        if (!comptime inherits(Self, T)) {
+            @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        }
+        return objc.abi.wrap(T, self.object);
+    }
+
+    pub fn retain(self: Self) Self {
+        return .{ .object = self.object.retain() };
+    }
+
+    pub fn release(self: Self) void {
+        self.object.release();
+    }
+
+    pub fn autorelease(self: Self) Self {
+        return .{ .object = self.object.autorelease() };
+    }
+
+    /// `-[NSTextInputContext initWithClient:]`
+    pub fn initWithClient(self: Self, client_: TextInputClient) TextInputContext {
+        return self.object.msgSend(TextInputContext, "initWithClient:", .{client_});
+    }
+
+    /// `-[NSTextInputContext activate]`
+    pub fn activate(self: Self) void {
+        return self.object.msgSend(void, "activate", .{});
+    }
+
+    /// `-[NSTextInputContext deactivate]`
+    pub fn deactivate(self: Self) void {
+        return self.object.msgSend(void, "deactivate", .{});
+    }
+
+    /// `-[NSTextInputContext handleEvent:]`
+    pub fn handleEvent(self: Self, event: Event) bool {
+        return self.object.msgSend(bool, "handleEvent:", .{event});
+    }
+
+    /// `-[NSTextInputContext discardMarkedText]`
+    pub fn discardMarkedText(self: Self) void {
+        return self.object.msgSend(void, "discardMarkedText", .{});
+    }
+
+    /// `-[NSTextInputContext invalidateCharacterCoordinates]`
+    pub fn invalidateCharacterCoordinates(self: Self) void {
+        return self.object.msgSend(void, "invalidateCharacterCoordinates", .{});
+    }
+
+    /// `-[NSTextInputContext textInputClientWillStartScrollingOrZooming]`
+    pub fn textInputClientWillStartScrollingOrZooming(self: Self) void {
+        return self.object.msgSend(void, "textInputClientWillStartScrollingOrZooming", .{});
+    }
+
+    /// `-[NSTextInputContext textInputClientDidEndScrollingOrZooming]`
+    pub fn textInputClientDidEndScrollingOrZooming(self: Self) void {
+        return self.object.msgSend(void, "textInputClientDidEndScrollingOrZooming", .{});
+    }
+
+    /// `-[NSTextInputContext textInputClientDidUpdateSelection]`
+    pub fn textInputClientDidUpdateSelection(self: Self) void {
+        return self.object.msgSend(void, "textInputClientDidUpdateSelection", .{});
+    }
+
+    /// `-[NSTextInputContext textInputClientDidScroll]`
+    pub fn textInputClientDidScroll(self: Self) void {
+        return self.object.msgSend(void, "textInputClientDidScroll", .{});
+    }
+
+    /// `+[NSTextInputContext localizedNameForInputSource:]`
+    pub fn localizedNameForInputSource(
+        input_source_identifier: foundation.String,
+    ) ?foundation.String {
+        return class().msgSend(
+            ?foundation.String,
+            "localizedNameForInputSource:",
+            .{input_source_identifier},
+        );
+    }
+
+    /// `+[NSTextInputContext currentInputContext]`
+    pub fn currentInputContext() ?TextInputContext {
+        return class().msgSend(?TextInputContext, "currentInputContext", .{});
+    }
+
+    /// `-[NSTextInputContext client]`
+    pub fn client(self: Self) TextInputClient {
+        return self.object.msgSend(TextInputClient, "client", .{});
+    }
+
+    /// `-[NSTextInputContext acceptsGlyphInfo]`
+    pub fn acceptsGlyphInfo(self: Self) bool {
+        return self.object.msgSend(bool, "acceptsGlyphInfo", .{});
+    }
+
+    /// `-[NSTextInputContext setAcceptsGlyphInfo:]`
+    pub fn setAcceptsGlyphInfo(self: Self, accepts_glyph_info: bool) void {
+        return self.object.msgSend(void, "setAcceptsGlyphInfo:", .{accepts_glyph_info});
+    }
+
+    /// `-[NSTextInputContext allowedInputSourceLocales]`
+    pub fn allowedInputSourceLocales(self: Self) ?foundation.Array(foundation.String) {
+        return self.object.msgSend(
+            ?foundation.Array(foundation.String),
+            "allowedInputSourceLocales",
+            .{},
+        );
+    }
+
+    /// `-[NSTextInputContext setAllowedInputSourceLocales:]`
+    pub fn setAllowedInputSourceLocales(
+        self: Self,
+        allowed_input_source_locales: ?foundation.Array(foundation.String),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAllowedInputSourceLocales:",
+            .{allowed_input_source_locales},
+        );
+    }
+
+    /// `-[NSTextInputContext keyboardInputSources]`
+    pub fn keyboardInputSources(self: Self) ?foundation.Array(objc.Object) {
+        return self.object.msgSend(?foundation.Array(objc.Object), "keyboardInputSources", .{});
+    }
+
+    /// `-[NSTextInputContext selectedKeyboardInputSource]`
+    pub fn selectedKeyboardInputSource(self: Self) ?foundation.String {
+        return self.object.msgSend(?foundation.String, "selectedKeyboardInputSource", .{});
+    }
+
+    /// `-[NSTextInputContext setSelectedKeyboardInputSource:]`
+    pub fn setSelectedKeyboardInputSource(
+        self: Self,
+        selected_keyboard_input_source: ?foundation.String,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setSelectedKeyboardInputSource:",
+            .{selected_keyboard_input_source},
+        );
+    }
+
+    /// Each method's signature, for `objc.Subclass` to check overrides against.
+    pub const signatures = struct {
+        pub const @"-initWithClient:" = fn (TextInputClient) TextInputContext;
+        pub const @"-activate" = fn () void;
+        pub const @"-deactivate" = fn () void;
+        pub const @"-handleEvent:" = fn (Event) bool;
+        pub const @"-discardMarkedText" = fn () void;
+        pub const @"-invalidateCharacterCoordinates" = fn () void;
+        pub const @"-textInputClientWillStartScrollingOrZooming" = fn () void;
+        pub const @"-textInputClientDidEndScrollingOrZooming" = fn () void;
+        pub const @"-textInputClientDidUpdateSelection" = fn () void;
+        pub const @"-textInputClientDidScroll" = fn () void;
+        pub const @"+localizedNameForInputSource:" = fn (foundation.String) ?foundation.String;
+        pub const @"+currentInputContext" = fn () ?TextInputContext;
+        pub const @"-client" = fn () TextInputClient;
+        pub const @"-acceptsGlyphInfo" = fn () bool;
+        pub const @"-setAcceptsGlyphInfo:" = fn (bool) void;
+        pub const @"-allowedInputSourceLocales" = fn () ?foundation.Array(foundation.String);
+        pub const @"-setAllowedInputSourceLocales:" = fn (
+            ?foundation.Array(foundation.String),
+        ) void;
+        pub const @"-keyboardInputSources" = fn () ?foundation.Array(objc.Object);
+        pub const @"-selectedKeyboardInputSource" = fn () ?foundation.String;
+        pub const @"-setSelectedKeyboardInputSource:" = fn (?foundation.String) void;
+    };
+};
+
 /// An object conforming to `NSApplicationDelegate`.
 /// As an `objc.Subclass` protocol, each method the class implements is
 /// checked against it.
@@ -22194,6 +22416,234 @@ pub const MenuDelegate = extern struct {
         pub const @"-menuDidClose:" = fn (Menu) void;
         pub const @"-menu:willHighlightItem:" = fn (Menu, ?MenuItem) void;
         pub const @"-confinementRectForMenu:onScreen:" = fn (Menu, ?Screen) cg.Rect;
+    };
+};
+
+/// An object conforming to `NSTextInputClient`.
+/// As an `objc.Subclass` protocol, each method the class implements is
+/// checked against it.
+pub const TextInputClient = extern struct {
+    object: objc.Object,
+
+    const Self = @This();
+    pub const Super = objc.Object;
+    pub const protocol_name = "NSTextInputClient";
+
+    /// An object that came from elsewhere, taken to conform to `NSTextInputClient`.
+    pub fn from(object: objc.Object) Self {
+        return .{ .object = object };
+    }
+
+    /// This object as a parent protocol's wrapper, or `objc.Object`.
+    pub fn into(self: Self, comptime T: type) T {
+        if (!comptime inherits(Self, T)) {
+            @compileError(protocol_name ++ " does not inherit from " ++ @typeName(T));
+        }
+        return objc.abi.wrap(T, self.object);
+    }
+
+    pub fn retain(self: Self) Self {
+        return .{ .object = self.object.retain() };
+    }
+
+    pub fn release(self: Self) void {
+        self.object.release();
+    }
+
+    pub fn autorelease(self: Self) Self {
+        return .{ .object = self.object.autorelease() };
+    }
+
+    /// `-[NSTextInputClient insertText:replacementRange:]`
+    pub fn insertTextReplacementRange(
+        self: Self,
+        string: objc.Object,
+        replacement_range: objc.Range,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "insertText:replacementRange:",
+            .{ string, replacement_range },
+        );
+    }
+
+    /// `-[NSTextInputClient doCommandBySelector:]`
+    pub fn doCommandBySelector(self: Self, selector: objc.Sel) void {
+        return self.object.msgSend(void, "doCommandBySelector:", .{selector});
+    }
+
+    /// `-[NSTextInputClient setMarkedText:selectedRange:replacementRange:]`
+    pub fn setMarkedTextSelectedRangeReplacementRange(
+        self: Self,
+        string: objc.Object,
+        selected_range: objc.Range,
+        replacement_range: objc.Range,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setMarkedText:selectedRange:replacementRange:",
+            .{ string, selected_range, replacement_range },
+        );
+    }
+
+    /// `-[NSTextInputClient unmarkText]`
+    pub fn unmarkText(self: Self) void {
+        return self.object.msgSend(void, "unmarkText", .{});
+    }
+
+    /// `-[NSTextInputClient selectedRange]`
+    pub fn selectedRange(self: Self) objc.Range {
+        return self.object.msgSend(objc.Range, "selectedRange", .{});
+    }
+
+    /// `-[NSTextInputClient markedRange]`
+    pub fn markedRange(self: Self) objc.Range {
+        return self.object.msgSend(objc.Range, "markedRange", .{});
+    }
+
+    /// `-[NSTextInputClient hasMarkedText]`
+    pub fn hasMarkedText(self: Self) bool {
+        return self.object.msgSend(bool, "hasMarkedText", .{});
+    }
+
+    /// `-[NSTextInputClient attributedSubstringForProposedRange:actualRange:]`
+    pub fn attributedSubstringForProposedRangeActualRange(
+        self: Self,
+        range: objc.Range,
+        actual_range: ?*objc.Range,
+    ) ?foundation.all.AttributedString {
+        return self.object.msgSend(
+            ?foundation.all.AttributedString,
+            "attributedSubstringForProposedRange:actualRange:",
+            .{ range, actual_range },
+        );
+    }
+
+    /// `-[NSTextInputClient validAttributesForMarkedText]`
+    pub fn validAttributesForMarkedText(self: Self) foundation.Array(objc.Object) {
+        return self.object.msgSend(
+            foundation.Array(objc.Object),
+            "validAttributesForMarkedText",
+            .{},
+        );
+    }
+
+    /// `-[NSTextInputClient firstRectForCharacterRange:actualRange:]`
+    pub fn firstRectForCharacterRangeActualRange(
+        self: Self,
+        range: objc.Range,
+        actual_range: ?*objc.Range,
+    ) cg.Rect {
+        return self.object.msgSend(
+            cg.Rect,
+            "firstRectForCharacterRange:actualRange:",
+            .{ range, actual_range },
+        );
+    }
+
+    /// `-[NSTextInputClient characterIndexForPoint:]`
+    pub fn characterIndexForPoint(self: Self, point: cg.Point) objc.UInteger {
+        return self.object.msgSend(objc.UInteger, "characterIndexForPoint:", .{point});
+    }
+
+    /// `-[NSTextInputClient attributedString]`
+    pub fn attributedString(self: Self) foundation.all.AttributedString {
+        return self.object.msgSend(foundation.all.AttributedString, "attributedString", .{});
+    }
+
+    /// `-[NSTextInputClient fractionOfDistanceThroughGlyphForPoint:]`
+    pub fn fractionOfDistanceThroughGlyphForPoint(self: Self, point: cg.Point) cg.Float {
+        return self.object.msgSend(cg.Float, "fractionOfDistanceThroughGlyphForPoint:", .{point});
+    }
+
+    /// `-[NSTextInputClient baselineDeltaForCharacterAtIndex:]`
+    pub fn baselineDeltaForCharacterAtIndex(self: Self, an_index: objc.UInteger) cg.Float {
+        return self.object.msgSend(cg.Float, "baselineDeltaForCharacterAtIndex:", .{an_index});
+    }
+
+    /// `-[NSTextInputClient windowLevel]`
+    pub fn windowLevel(self: Self) objc.Integer {
+        return self.object.msgSend(objc.Integer, "windowLevel", .{});
+    }
+
+    /// `-[NSTextInputClient drawsVerticallyForCharacterAtIndex:]`
+    pub fn drawsVerticallyForCharacterAtIndex(self: Self, char_index: objc.UInteger) bool {
+        return self.object.msgSend(bool, "drawsVerticallyForCharacterAtIndex:", .{char_index});
+    }
+
+    /// `-[NSTextInputClient preferredTextAccessoryPlacement]`
+    pub fn preferredTextAccessoryPlacement(self: Self) TextCursorAccessoryPlacement {
+        return self.object.msgSend(
+            TextCursorAccessoryPlacement,
+            "preferredTextAccessoryPlacement",
+            .{},
+        );
+    }
+
+    /// `-[NSTextInputClient insertAdaptiveImageGlyph:replacementRange:]`
+    pub fn insertAdaptiveImageGlyphReplacementRange(
+        self: Self,
+        adaptive_image_glyph: objc.Object,
+        replacement_range: objc.Range,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "insertAdaptiveImageGlyph:replacementRange:",
+            .{ adaptive_image_glyph, replacement_range },
+        );
+    }
+
+    /// `-[NSTextInputClient unionRectInVisibleSelectedRange]`
+    pub fn unionRectInVisibleSelectedRange(self: Self) cg.Rect {
+        return self.object.msgSend(cg.Rect, "unionRectInVisibleSelectedRange", .{});
+    }
+
+    /// `-[NSTextInputClient documentVisibleRect]`
+    pub fn documentVisibleRect(self: Self) cg.Rect {
+        return self.object.msgSend(cg.Rect, "documentVisibleRect", .{});
+    }
+
+    /// `-[NSTextInputClient supportsAdaptiveImageGlyph]`
+    pub fn supportsAdaptiveImageGlyph(self: Self) bool {
+        return self.object.msgSend(bool, "supportsAdaptiveImageGlyph", .{});
+    }
+
+    /// Each method's signature, for `objc.Subclass` to check overrides against.
+    pub const signatures = struct {
+        pub const @"-insertText:replacementRange:" = fn (objc.Object, objc.Range) void;
+        pub const @"-doCommandBySelector:" = fn (objc.Sel) void;
+        pub const @"-setMarkedText:selectedRange:replacementRange:" = fn (
+            objc.Object,
+            objc.Range,
+            objc.Range,
+        ) void;
+        pub const @"-unmarkText" = fn () void;
+        pub const @"-selectedRange" = fn () objc.Range;
+        pub const @"-markedRange" = fn () objc.Range;
+        pub const @"-hasMarkedText" = fn () bool;
+        pub const @"-attributedSubstringForProposedRange:actualRange:" = fn (
+            objc.Range,
+            ?*objc.Range,
+        ) ?foundation.all.AttributedString;
+        pub const @"-validAttributesForMarkedText" = fn () foundation.Array(objc.Object);
+        pub const @"-firstRectForCharacterRange:actualRange:" = fn (
+            objc.Range,
+            ?*objc.Range,
+        ) cg.Rect;
+        pub const @"-characterIndexForPoint:" = fn (cg.Point) objc.UInteger;
+        pub const @"-attributedString" = fn () foundation.all.AttributedString;
+        pub const @"-fractionOfDistanceThroughGlyphForPoint:" = fn (cg.Point) cg.Float;
+        pub const @"-baselineDeltaForCharacterAtIndex:" = fn (objc.UInteger) cg.Float;
+        pub const @"-windowLevel" = fn () objc.Integer;
+        pub const @"-drawsVerticallyForCharacterAtIndex:" = fn (objc.UInteger) bool;
+        pub const @"-preferredTextAccessoryPlacement" = fn () TextCursorAccessoryPlacement;
+        pub const @"-insertAdaptiveImageGlyph:replacementRange:" = fn (
+            objc.Object,
+            objc.Range,
+        ) void;
+        pub const @"-unionRectInVisibleSelectedRange" = fn () cg.Rect;
+        pub const @"-documentVisibleRect" = fn () cg.Rect;
+        pub const @"-supportsAdaptiveImageGlyph" = fn () bool;
     };
 };
 

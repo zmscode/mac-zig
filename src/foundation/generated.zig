@@ -3828,6 +3828,271 @@ pub const MutableString = extern struct {
     //   -[NSMutableString appendFormat:]: variadic
 };
 
+/// `NSAttributedString`, a subclass of `NSObject`.
+pub const AttributedString = extern struct {
+    object: objc.Object,
+
+    const Self = @This();
+    pub const Super = objc.Object;
+    pub const class_name = "NSAttributedString";
+
+    pub fn class() objc.Class {
+        return lookUp(class_name);
+    }
+
+    /// Whether the running macOS has this class. Without it, `class`
+    /// panics, and so does everything that makes an instance.
+    pub fn classExists() bool {
+        return objc.getClass(class_name) != null;
+    }
+
+    /// An uninitialised instance, for an `init...` method. Yours.
+    pub fn alloc() Self {
+        return class().msgSend(Self, "alloc", .{});
+    }
+
+    /// `[[NSAttributedString alloc] init]`. Yours.
+    pub fn new() Self {
+        return class().msgSend(Self, "new", .{});
+    }
+
+    /// An object that came from elsewhere, taken to be a
+    /// `NSAttributedString`.
+    pub fn from(object: objc.Object) Self {
+        return .{ .object = object };
+    }
+
+    /// This object as a superclass's wrapper, or `objc.Object`.
+    pub fn into(self: Self, comptime T: type) T {
+        if (!comptime inherits(Self, T)) {
+            @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        }
+        return objc.abi.wrap(T, self.object);
+    }
+
+    pub fn retain(self: Self) Self {
+        return .{ .object = self.object.retain() };
+    }
+
+    pub fn release(self: Self) void {
+        self.object.release();
+    }
+
+    pub fn autorelease(self: Self) Self {
+        return .{ .object = self.object.autorelease() };
+    }
+
+    /// `-[NSAttributedString attributesAtIndex:effectiveRange:]`
+    pub fn attributesAtIndexEffectiveRange(
+        self: Self,
+        location: objc.UInteger,
+        range: ?*objc.Range,
+    ) foundation.Dictionary(objc.Object, objc.Object) {
+        return self.object.msgSend(
+            foundation.Dictionary(objc.Object, objc.Object),
+            "attributesAtIndex:effectiveRange:",
+            .{ location, range },
+        );
+    }
+
+    /// `-[NSAttributedString string]`
+    pub fn string(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "string", .{});
+    }
+
+    /// `-[NSAttributedString attribute:atIndex:effectiveRange:]`
+    pub fn attributeAtIndexEffectiveRange(
+        self: Self,
+        attr_name: foundation.String,
+        location: objc.UInteger,
+        range: ?*objc.Range,
+    ) ?objc.Object {
+        return self.object.msgSend(
+            ?objc.Object,
+            "attribute:atIndex:effectiveRange:",
+            .{ attr_name, location, range },
+        );
+    }
+
+    /// `-[NSAttributedString attributedSubstringFromRange:]`
+    pub fn attributedSubstringFromRange(self: Self, range: objc.Range) AttributedString {
+        return self.object.msgSend(AttributedString, "attributedSubstringFromRange:", .{range});
+    }
+
+    /// `-[NSAttributedString attributesAtIndex:longestEffectiveRange:inRange:]`
+    pub fn attributesAtIndexLongestEffectiveRangeInRange(
+        self: Self,
+        location: objc.UInteger,
+        range: ?*objc.Range,
+        range_limit: objc.Range,
+    ) foundation.Dictionary(objc.Object, objc.Object) {
+        return self.object.msgSend(
+            foundation.Dictionary(objc.Object, objc.Object),
+            "attributesAtIndex:longestEffectiveRange:inRange:",
+            .{ location, range, range_limit },
+        );
+    }
+
+    /// `-[NSAttributedString attribute:atIndex:longestEffectiveRange:inRange:]`
+    pub fn attributeAtIndexLongestEffectiveRangeInRange(
+        self: Self,
+        attr_name: foundation.String,
+        location: objc.UInteger,
+        range: ?*objc.Range,
+        range_limit: objc.Range,
+    ) ?objc.Object {
+        return self.object.msgSend(
+            ?objc.Object,
+            "attribute:atIndex:longestEffectiveRange:inRange:",
+            .{ attr_name, location, range, range_limit },
+        );
+    }
+
+    /// `-[NSAttributedString isEqualToAttributedString:]`
+    pub fn isEqualToAttributedString(self: Self, other: AttributedString) bool {
+        return self.object.msgSend(bool, "isEqualToAttributedString:", .{other});
+    }
+
+    /// `-[NSAttributedString initWithString:]`
+    pub fn initWithString(self: Self, str: foundation.String) AttributedString {
+        return self.object.msgSend(AttributedString, "initWithString:", .{str});
+    }
+
+    /// `-[NSAttributedString initWithString:attributes:]`
+    pub fn initWithStringAttributes(
+        self: Self,
+        str: foundation.String,
+        attrs: ?foundation.Dictionary(objc.Object, objc.Object),
+    ) AttributedString {
+        return self.object.msgSend(AttributedString, "initWithString:attributes:", .{ str, attrs });
+    }
+
+    /// `-[NSAttributedString initWithAttributedString:]`
+    pub fn initWithAttributedString(self: Self, attr_str: AttributedString) AttributedString {
+        return self.object.msgSend(AttributedString, "initWithAttributedString:", .{attr_str});
+    }
+
+    /// `-[NSAttributedString length]`
+    pub fn length(self: Self) objc.UInteger {
+        return self.object.msgSend(objc.UInteger, "length", .{});
+    }
+
+    /// `-[NSAttributedString initWithContentsOfMarkdownFileAtURL:options:baseURL:error:]`
+    pub fn initWithContentsOfMarkdownFileAtURLOptionsBaseURLError(
+        self: Self,
+        markdown_file: foundation.Url,
+        options: ?objc.Object,
+        base_url: ?foundation.Url,
+        @"error": ?*objc.abi.Id,
+    ) ?AttributedString {
+        return self.object.msgSend(
+            ?AttributedString,
+            "initWithContentsOfMarkdownFileAtURL:options:baseURL:error:",
+            .{ markdown_file, options, base_url, @"error" },
+        );
+    }
+
+    /// `-[NSAttributedString initWithMarkdown:options:baseURL:error:]`
+    pub fn initWithMarkdownOptionsBaseURLError(
+        self: Self,
+        markdown: foundation.Data,
+        options: ?objc.Object,
+        base_url: ?foundation.Url,
+        @"error": ?*objc.abi.Id,
+    ) ?AttributedString {
+        return self.object.msgSend(
+            ?AttributedString,
+            "initWithMarkdown:options:baseURL:error:",
+            .{ markdown, options, base_url, @"error" },
+        );
+    }
+
+    /// `-[NSAttributedString initWithMarkdownString:options:baseURL:error:]`
+    pub fn initWithMarkdownStringOptionsBaseURLError(
+        self: Self,
+        markdown_string: foundation.String,
+        options: ?objc.Object,
+        base_url: ?foundation.Url,
+        @"error": ?*objc.abi.Id,
+    ) ?AttributedString {
+        return self.object.msgSend(
+            ?AttributedString,
+            "initWithMarkdownString:options:baseURL:error:",
+            .{ markdown_string, options, base_url, @"error" },
+        );
+    }
+
+    /// `-[NSAttributedString attributedStringByInflectingString]`
+    pub fn attributedStringByInflectingString(self: Self) AttributedString {
+        return self.object.msgSend(AttributedString, "attributedStringByInflectingString", .{});
+    }
+
+    /// Each method's signature, for `objc.Subclass` to check overrides against.
+    pub const signatures = struct {
+        pub const @"-attributesAtIndex:effectiveRange:" = fn (
+            objc.UInteger,
+            ?*objc.Range,
+        ) foundation.Dictionary(objc.Object, objc.Object);
+        pub const @"-string" = fn () foundation.String;
+        pub const @"-attribute:atIndex:effectiveRange:" = fn (
+            foundation.String,
+            objc.UInteger,
+            ?*objc.Range,
+        ) ?objc.Object;
+        pub const @"-attributedSubstringFromRange:" = fn (objc.Range) AttributedString;
+        pub const @"-attributesAtIndex:longestEffectiveRange:inRange:" = fn (
+            objc.UInteger,
+            ?*objc.Range,
+            objc.Range,
+        ) foundation.Dictionary(objc.Object, objc.Object);
+        pub const @"-attribute:atIndex:longestEffectiveRange:inRange:" = fn (
+            foundation.String,
+            objc.UInteger,
+            ?*objc.Range,
+            objc.Range,
+        ) ?objc.Object;
+        pub const @"-isEqualToAttributedString:" = fn (AttributedString) bool;
+        pub const @"-initWithString:" = fn (foundation.String) AttributedString;
+        pub const @"-initWithString:attributes:" = fn (
+            foundation.String,
+            ?foundation.Dictionary(objc.Object, objc.Object),
+        ) AttributedString;
+        pub const @"-initWithAttributedString:" = fn (AttributedString) AttributedString;
+        pub const @"-length" = fn () objc.UInteger;
+        pub const @"-initWithContentsOfMarkdownFileAtURL:options:baseURL:error:" = fn (
+            foundation.Url,
+            ?objc.Object,
+            ?foundation.Url,
+            ?*objc.abi.Id,
+        ) ?AttributedString;
+        pub const @"-initWithMarkdown:options:baseURL:error:" = fn (
+            foundation.Data,
+            ?objc.Object,
+            ?foundation.Url,
+            ?*objc.abi.Id,
+        ) ?AttributedString;
+        pub const @"-initWithMarkdownString:options:baseURL:error:" = fn (
+            foundation.String,
+            ?objc.Object,
+            ?foundation.Url,
+            ?*objc.abi.Id,
+        ) ?AttributedString;
+        pub const @"-attributedStringByInflectingString" = fn () AttributedString;
+    };
+
+    // Not generated:
+    //   -[NSAttributedString enumerateAttributesInRange:options:usingBlock:]: NSAttributedStringEnumerationOptions
+    //   -[NSAttributedString enumerateAttribute:inRange:options:usingBlock:]: NSAttributedStringEnumerationOptions
+    //   -[NSAttributedString initWithFormat:options:locale:]: variadic
+    //   -[NSAttributedString initWithFormat:options:locale:arguments:]: NSAttributedStringFormattingOptions
+    //   +[NSAttributedString localizedAttributedStringWithFormat:]: variadic
+    //   +[NSAttributedString localizedAttributedStringWithFormat:options:]: variadic
+    //   -[NSAttributedString initWithFormat:options:locale:context:]: variadic
+    //   -[NSAttributedString initWithFormat:options:locale:context:arguments:]: NSAttributedStringFormattingOptions
+    //   +[NSAttributedString localizedAttributedStringWithFormat:context:]: variadic
+    //   +[NSAttributedString localizedAttributedStringWithFormat:options:context:]: variadic
+};
+
 /// `NSNumber`, a subclass of `NSValue`.
 pub const Number = extern struct {
     object: objc.Object,
@@ -14814,9 +15079,9 @@ pub const Bundle = extern struct {
         key: foundation.String,
         value: ?foundation.String,
         table_name: ?foundation.String,
-    ) objc.Object {
+    ) AttributedString {
         return self.object.msgSend(
-            objc.Object,
+            AttributedString,
             "localizedAttributedStringForKey:value:table:",
             .{ key, value, table_name },
         );
@@ -15124,7 +15389,7 @@ pub const Bundle = extern struct {
             foundation.String,
             ?foundation.String,
             ?foundation.String,
-        ) objc.Object;
+        ) AttributedString;
         pub const @"-localizedStringForKey:value:table:localizations:" = fn (
             foundation.String,
             ?foundation.String,

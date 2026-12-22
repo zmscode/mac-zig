@@ -36,6 +36,7 @@ pub const classes = [_][]const u8{
     "NSGlassEffectView",
     "NSGlassEffectContainerView",
     "NSPasteboard",
+    "NSTextInputContext",
 };
 
 /// Protocols whose methods go to every listed class that adopts them. Listed, not taken whole,
@@ -121,6 +122,7 @@ pub const enums = [_][]const u8{
     "NSGlassEffectViewStyle",
     "NSPasteboardContentsOptions",
     "NSPasteboardAccessBehavior",
+    "NSTextCursorAccessoryPlacement",
     "NSViewExclusiveGestureBehavior",
     "NSTouchTypeMask",
     "NSRemoteNotificationType",
@@ -140,4 +142,5 @@ pub const protocols = [_][]const u8{
     "NSApplicationDelegate",
     "NSWindowDelegate",
     "NSMenuDelegate",
+    "NSTextInputClient",
 };

@@ -652,3 +652,170 @@ test "a pasteboard gives back a string, and counts its changes" {
 
     try std.testing.expect(appkit.Pasteboard.generalPasteboard().changeCount() >= 0);
 }
+
+// -- typing ---------------------------------------------------------------
+
+/// The least a view needs to take typed text: what is typed goes at the end, and marked text is
+/// what an input method has not finished with.
+const Field = objc.Subclass(.{
+    .name = "MacZigTestField",
+    .superclass = appkit.View,
+    .protocols = .{appkit.TextInputClient},
+}, struct {
+    typed: [32]u8 = undefined,
+    typed_length: usize = 0,
+    marked: objc.Range = no_range,
+    replaced: objc.Range = no_range,
+    command: ?objc.Sel = null,
+
+    const State = @This();
+    const no_range: objc.Range = .{ .location = objc.Range.not_found, .length = 0 };
+
+    pub fn acceptsFirstResponder(_: *State) bool {
+        return true;
+    }
+
+    pub fn @"keyDown:"(self: *State, event: appkit.Event) void {
+        const view = Field.fromState(self).into(appkit.View);
+        const events = foundation.Array(appkit.Event).init(&.{event});
+        defer events.deinit();
+        view.interpretKeyEvents(events);
+    }
+
+    pub fn @"insertText:replacementRange:"(
+        self: *State,
+        string: objc.Object,
+        replaced: objc.Range,
+    ) void {
+        const text = foundation.textOf(string).?; // The protocol allows only the two.
+        const bytes = text.utf8();
+        @memcpy(self.typed[self.typed_length..][0..bytes.len], bytes);
+        self.typed_length += bytes.len;
+        self.replaced = replaced;
+        self.marked = no_range;
+    }
+
+    pub fn @"setMarkedText:selectedRange:replacementRange:"(
+        self: *State,
+        string: objc.Object,
+        _: objc.Range,
+        replaced: objc.Range,
+    ) void {
+        const text = foundation.textOf(string).?; // The protocol allows only the two.
+        self.marked = .{ .location = self.typed_length, .length = text.length() };
+        self.replaced = replaced;
+    }
+
+    pub fn unmarkText(self: *State) void {
+        self.marked = no_range;
+    }
+
+    pub fn selectedRange(self: *State) objc.Range {
+        return .{ .location = self.typed_length, .length = 0 };
+    }
+
+    pub fn markedRange(self: *State) objc.Range {
+        return self.marked;
+    }
+
+    pub fn hasMarkedText(self: *State) bool {
+        return self.marked.found();
+    }
+
+    pub fn @"attributedSubstringForProposedRange:actualRange:"(
+        _: *State,
+        _: objc.Range,
+        _: ?*objc.Range,
+    ) ?foundation.AttributedString {
+        return null;
+    }
+
+    pub fn validAttributesForMarkedText(_: *State) foundation.Array(objc.Object) {
+        return foundation.Array(objc.Object).init(&.{}).autorelease();
+    }
+
+    pub fn @"firstRectForCharacterRange:actualRange:"(
+        self: *State,
+        range: objc.Range,
+        actual: ?*objc.Range,
+    ) cg.Rect {
+        const location = @min(range.location, self.typed_length);
+        if (actual) |out| out.* = .{ .location = location, .length = 0 };
+        return .init(@floatFromInt(location * 10), 0, 10, 20);
+    }
+
+    pub fn @"characterIndexForPoint:"(_: *State, _: cg.Point) objc.UInteger {
+        return objc.Range.not_found;
+    }
+
+    pub fn @"doCommandBySelector:"(self: *State, selector: objc.Sel) void {
+        self.command = selector;
+    }
+});
+
+test "a view takes typed text, marked text and commands" {
+    const pool = objc.AutoreleasePool.init();
+    defer pool.deinit();
+    _ = appkit.Application.sharedApplication();
+
+    const window = appkit.Window.alloc().initWithContentRectStyleMaskBackingDefer(
+        .init(0, 0, 200, 100),
+        .borderless,
+        .buffered,
+        false,
+    );
+    window.setReleasedWhenClosed(false);
+    defer window.release();
+    const field = Field.initWith("initWithFrame:", .{.init(0, 0, 200, 100)});
+    defer field.release();
+    const view = field.into(appkit.View);
+    window.setContentView(view);
+    try std.testing.expect(window.makeFirstResponder(view.into(appkit.Responder)));
+
+    // Through AppKit: the key becomes text, or the command that it is bound to.
+    window.sendEvent(appkit.event.key(.{
+        .type = .key_down,
+        .key_code = 0,
+        .characters = .literal("a"),
+        .window_number = window.windowNumber(),
+    }).?);
+    const state = field.state();
+    try std.testing.expectEqualStrings("a", state.typed[0..state.typed_length]);
+    window.sendEvent(appkit.event.key(.{
+        .type = .key_down,
+        .key_code = 36,
+        .characters = .literal("\r"),
+        .window_number = window.windowNumber(),
+    }).?);
+    try std.testing.expect(state.command.?.eql(objc.sel("insertNewline:")));
+
+    // As an input method calls it, with a string and with an attributed one.
+    const client = field.into(appkit.TextInputClient);
+    const plain = foundation.String.literal("e");
+    client.setMarkedTextSelectedRangeReplacementRange(
+        plain.object,
+        .{ .location = 1, .length = 0 },
+        .{ .location = objc.Range.not_found, .length = 0 },
+    );
+    try std.testing.expect(client.hasMarkedText());
+    try std.testing.expectEqual(objc.Range{ .location = 1, .length = 1 }, client.markedRange());
+    const accented = foundation.AttributedString.alloc().initWithString(.literal("\u{e9}"));
+    defer accented.release();
+    client.insertTextReplacementRange(accented.object, .{ .location = 1, .length = 1 });
+    try std.testing.expect(!client.hasMarkedText());
+    try std.testing.expectEqualStrings("a\u{e9}", state.typed[0..state.typed_length]);
+    try std.testing.expectEqual(objc.Range{ .location = 1, .length = 1 }, state.replaced);
+
+    const first: objc.Range = .{ .location = 1, .length = 1 };
+    var actual: objc.Range = undefined;
+    const rect = client.firstRectForCharacterRangeActualRange(first, &actual);
+    try std.testing.expectEqual(cg.Rect.init(10, 0, 10, 20), rect);
+    try std.testing.expectEqual(objc.Range{ .location = 1, .length = 0 }, actual);
+    const unasked = client.firstRectForCharacterRangeActualRange(first, null);
+    try std.testing.expectEqual(rect, unasked);
+
+    const context = view.inputContext().?; // AppKit makes one for a text input client.
+    try std.testing.expectEqual(field.object.value, context.client().object.value);
+    context.invalidateCharacterCoordinates();
+    context.discardMarkedText();
+}

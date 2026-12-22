@@ -582,6 +582,13 @@ appkit.app.run(.{}, &app, App);                      // menu bar, delegate, even
   `appkit.app.currentContext().?` (borrowed — no `deinit`). Make one with
   `Canvas.initWith("initWithFrame:", .{rect})`; pass it as
   `appkit.View.from(canvas.object)`.
+- Text fields: add `.protocols = .{appkit.TextInputClient}`, call
+  `view.interpretKeyEvents(events)` in `keyDown:`, and implement the protocol's required methods.
+  `foundation.textOf(object)` is the `String` of an `id` that may be an attributed string.
+  `view.inputContext()` has `handleEvent`, `discardMarkedText` and
+  `invalidateCharacterCoordinates`.
+- Clipboard: `appkit.Pasteboard.generalPasteboard()` with `clearContents()`, then
+  `setStringForType(text, appkit.all.pasteboardTypeString())`; `stringForType`, `changeCount`.
 - Override `acceptsFirstResponder` for keys, `acceptsFirstMouse:` to get the activating click.
 - Quit programmatically with `appkit.app.requestQuit()` (asks `shouldQuit`) or `stop()`.
 - Off the main thread: `dispatch.Queue.global(.utility).async(ptr, f)`, back with

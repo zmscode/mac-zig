@@ -112,6 +112,7 @@ pub const TrackingArea = generated.TrackingArea;
 pub const GlassEffectView = generated.GlassEffectView;
 pub const GlassEffectContainerView = generated.GlassEffectContainerView;
 pub const Pasteboard = generated.Pasteboard;
+pub const TextInputContext = generated.TextInputContext;
 
 pub const EdgeInsets = generated.EdgeInsets;
 
@@ -120,6 +121,7 @@ pub const EdgeInsets = generated.EdgeInsets;
 pub const ApplicationDelegate = generated.ApplicationDelegate;
 pub const WindowDelegate = generated.WindowDelegate;
 pub const MenuDelegate = generated.MenuDelegate;
+pub const TextInputClient = generated.TextInputClient;
 
 /// Everything generated: every class, protocol, enum and struct by its name
 /// without `NS`, and every constant and C function in lower camel case --

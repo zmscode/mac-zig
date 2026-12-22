@@ -19,6 +19,7 @@ pub const classes = [_][]const u8{
     // The hand-wrapped classes, every method.
     "NSString",
     "NSMutableString",
+    "NSAttributedString",
     "NSNumber",
     "NSValue",
     "NSData",

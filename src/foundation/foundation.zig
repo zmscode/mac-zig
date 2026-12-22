@@ -46,11 +46,24 @@ pub const valueOrError = @import("error_object.zig").valueOrError;
 /// `ErrorObject`. For wrapping a generated `...Error` method by hand.
 pub const ErrorSlot = @import("error_object.zig").Slot;
 
+/// Text with attributes, such as fonts and colours, for ranges of it.
+pub const AttributedString = all.AttributedString;
+
+/// The text of an `NSString` or an `NSAttributedString`, or null of anything
+/// else: for the methods that take either as an `id`, such as
+/// `insertText:replacementRange:`. Borrowed from `object`.
+pub fn textOf(object: objc.Object) ?String {
+    if (object.isKindOf(String.class())) return .{ .object = object };
+    if (object.isKindOf(AttributedString.class())) return AttributedString.from(object).string();
+    return null;
+}
+
 /// Foundation's constants and C functions, generated from its headers:
 /// `foundation.all.runLoopCommonModes()`, `foundation.all.homeDirectory()`,
 /// `foundation.all.stringFromSelector(sel)`.
 pub const all = @import("generated.zig");
 
+const objc = @import("../objc/objc.zig");
 const collections = @import("collections.zig");
 pub const Array = collections.Array;
 pub const MutableArray = collections.MutableArray;
@@ -68,4 +81,18 @@ test {
     _ = @import("error_object.zig");
     _ = collections;
     _ = @import("generated_tests.zig");
+}
+
+test "the text of a string, of an attributed string, and of neither" {
+    const std = @import("std");
+    const pool = objc.AutoreleasePool.init();
+    defer pool.deinit();
+    const plain = String.literal("caf\u{e9}");
+    try std.testing.expect(textOf(plain.object).?.eql(plain));
+    const attributed = AttributedString.alloc().initWithString(plain);
+    defer attributed.release();
+    try std.testing.expect(textOf(attributed.object).?.eql(plain));
+    const neither = Array(String).init(&.{plain});
+    defer neither.deinit();
+    try std.testing.expectEqual(null, textOf(neither.object));
 }
