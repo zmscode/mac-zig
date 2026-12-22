@@ -197,11 +197,59 @@ pub fn Subclass(comptime options_: anytype, comptime State_: type) type {
             return cls;
         }
 
-        /// An uninitialised instance, for an `init...` message --
-        /// `View.alloc().msgSend(View, "initWithFrame:", .{frame})`. The
-        /// state already has its defaults. Yours to `release`.
+        /// An uninitialised instance, for an `init...` message. `initWith`
+        /// does both. The state already has its defaults. Yours to
+        /// `release`.
         pub fn alloc() Self {
             return class().msgSend(Self, "alloc", .{});
+        }
+
+        /// A new instance made with one of the superclass's initialisers,
+        /// which is yours to `release`:
+        ///
+        /// ```zig
+        /// const canvas = Canvas.initWith("initWithFrame:", .{.init(0, 0, 640, 480)});
+        /// ```
+        ///
+        /// The arguments have the types the SDK declares, and the result is
+        /// optional where the SDK's is. The superclass has to be given as a
+        /// type, such as `appkit.View`, since a name says nothing about
+        /// its initialisers.
+        pub fn initWith(
+            comptime selector: [:0]const u8,
+            args: Initialiser(selector).Args,
+        ) Initialiser(selector).Result {
+            const made = alloc().object.msgSend(?Self, selector, args);
+            // An initialiser may answer another object, which would not have the state.
+            if (made) |self| std.debug.assert(self.object.isKindOf(class()));
+            return if (Initialiser(selector).Result == Self) made.? else made;
+        }
+
+        /// What `initWith` takes for `selector`, as a tuple, and answers: this
+        /// class, in place of the one that declares the initialiser.
+        fn Initialiser(comptime selector: [:0]const u8) type {
+            // `initialFirstResponder` starts with `init` too, and is no initialiser.
+            if (!std.mem.startsWith(u8, selector, "init") or
+                (selector.len > 4 and std.ascii.isLower(selector[4]))) @compileError(
+                options.name ++ ".initWith takes an initialiser; found " ++ selector,
+            );
+            const found = findSignature("-" ++ selector) orelse @compileError(
+                options.name ++ " has no superclass, given as a type, that declares " ++ selector,
+            );
+            const signature = @typeInfo(found.Signature).@"fn";
+            std.debug.assert(!signature.is_generic); // Its parameters all have types.
+            std.debug.assert(signature.param_types.len == std.mem.countScalar(u8, selector, ':'));
+            var types: [signature.param_types.len]type = undefined;
+            for (signature.param_types, &types) |P, *slot| slot.* = P.?;
+            const final = types;
+            const Declared = signature.return_type.?; // It has one.
+            const can_fail = @typeInfo(Declared) == .optional;
+            const Answer = if (can_fail) @typeInfo(Declared).optional.child else Declared;
+            std.debug.assert(abi.isObject(Answer));
+            return struct {
+                const Args = @Tuple(&final);
+                const Result = if (can_fail) ?Self else Self;
+            };
         }
 
         /// `[[Class alloc] init]`: a new instance, which is yours to

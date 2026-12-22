@@ -153,7 +153,7 @@ pub const MetalView = struct {
         metal_layer.setPixelFormat(options.pixel_format);
         metal_layer.setFramebufferOnly(!options.readable);
 
-        const instance = Instance.alloc().msgSend(Instance, "initWithFrame:", .{options.frame});
+        const instance = Instance.initWith("initWithFrame:", .{options.frame});
         instance.state().* = .{
             .context = cast.erase(context),
             .draw = Erased.draw,

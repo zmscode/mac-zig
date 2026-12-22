@@ -154,7 +154,7 @@ test "a view drawn with cg, rendered offscreen" {
     const pool = objc.AutoreleasePool.init();
     defer pool.deinit();
 
-    const swatch = Swatch.alloc().msgSend(Swatch, "initWithFrame:", .{cg.Rect.init(0, 0, 10, 40)});
+    const swatch = Swatch.initWith("initWithFrame:", .{.init(0, 0, 10, 40)});
     defer swatch.release();
     const view = appkit.View.from(swatch.object);
 
@@ -256,7 +256,7 @@ test "mouse and key events reach a view through the window" {
     window.setReleasedWhenClosed(false);
     defer window.release();
 
-    const pad = Pad.alloc().msgSend(Pad, "initWithFrame:", .{cg.Rect.init(0, 0, 200, 100)});
+    const pad = Pad.initWith("initWithFrame:", .{.init(0, 0, 200, 100)});
     defer pad.release();
     const view = appkit.View.from(pad.object);
     window.setContentView(view);
@@ -586,4 +586,23 @@ test "glass is there from macOS 26, and asking about it is safe before" {
     const view = glass.into(appkit.View);
     window.setContentView(view);
     try std.testing.expect(window.contentView().?.object.eql(view.object));
+}
+
+test "a subclass is made with its superclass's initialisers, and stays itself" {
+    const pool = objc.AutoreleasePool.init();
+    defer pool.deinit();
+    const pad = Pad.initWith("initWithFrame:", .{.init(1, 2, 30, 40)});
+    defer pad.release();
+    try std.testing.expect(@TypeOf(pad) == Pad);
+    try std.testing.expectEqual(null, pad.state().last_click); // Its defaults are in place.
+    try std.testing.expectEqual(cg.Rect.init(1, 2, 30, 40), pad.into(appkit.View).frame());
+
+    // Declared by an ancestor, with nothing to pass.
+    const plain = Pad.initWith("init", .{});
+    defer plain.release();
+    try std.testing.expect(plain.object.isKindOf(appkit.View.class()));
+
+    // One that can fail in the SDK can fail here.
+    const Coded = @TypeOf(Pad.initWith("initWithCoder:", .{pad.object}));
+    try std.testing.expect(Coded == ?Pad);
 }

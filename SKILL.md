@@ -574,10 +574,10 @@ appkit.app.run(.{}, &app, App);                      // menu bar, delegate, even
 
 - Handler names must not match the context struct's field names (Zig rule) — `did_launch`, not
   `launched`, for a flag.
-- A view is `objc.Subclass(.{ .name = ..., .superclass = "NSView" }, struct { ... })` with
+- A view is `objc.Subclass(.{ .name = ..., .superclass = appkit.View }, struct { ... })` with
   `pub fn @"drawRect:"(self: *@This(), dirty: cg.Rect) void`; draw into
   `appkit.app.currentContext().?` (borrowed — no `deinit`). Make one with
-  `Canvas.alloc().msgSend(Canvas, "initWithFrame:", .{rect})`; pass it as
+  `Canvas.initWith("initWithFrame:", .{rect})`; pass it as
   `appkit.View.from(canvas.object)`.
 - Override `acceptsFirstResponder` for keys, `acceptsFirstMouse:` to get the activating click.
 - Quit programmatically with `appkit.app.requestQuit()` (asks `shouldQuit`) or `stop()`.

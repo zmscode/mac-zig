@@ -136,11 +136,7 @@ const App = struct {
         window.setTitle(.literal("mac-zig"));
         window.setReleasedWhenClosed(false); // `self` releases it, after `run`
 
-        const canvas = Canvas.alloc().msgSend(
-            Canvas,
-            "initWithFrame:",
-            .{cg.Rect.init(0, 0, 560, 360)},
-        );
+        const canvas = Canvas.initWith("initWithFrame:", .{.init(0, 0, 560, 360)});
         window.setContentView(viewOf(canvas));
         // False only if another view will not give it up, and there is none.
         _ = window.makeFirstResponder(viewOf(canvas).into(appkit.Responder));

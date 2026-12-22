@@ -630,7 +630,7 @@ const App = struct {
     pub fn launched(self: *App) void {
         const window = appkit.Window.alloc().initWithContentRectStyleMaskBackingDefer(
             .init(0, 0, 560, 360), .{ .titled = true, .closable = true }, .buffered, false);
-        const canvas = Canvas.alloc().msgSend(Canvas, "initWithFrame:", .{cg.Rect.init(0, 0, 560, 360)});
+        const canvas = Canvas.initWith("initWithFrame:", .{.init(0, 0, 560, 360)});
         window.setContentView(appkit.View.from(canvas.object));
         window.makeKeyAndOrderFront(null);
         self.window = window;
@@ -654,7 +654,7 @@ still to come. `appkit.app.stop()` stops without asking; `requestQuit()` asks `s
 A view is an `objc.Subclass` of `NSView`, and draws with `cg`:
 
 ```zig
-const Canvas = objc.Subclass(.{ .name = "DemoCanvas", .superclass = "NSView" }, struct {
+const Canvas = objc.Subclass(.{ .name = "DemoCanvas", .superclass = appkit.View }, struct {
     clicks: usize = 0,
 
     pub fn @"drawRect:"(self: *@This(), _: cg.Rect) void {
