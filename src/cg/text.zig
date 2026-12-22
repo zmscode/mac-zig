@@ -146,6 +146,13 @@ pub const Font = struct {
         };
     }
 
+    /// The same font at another size, which is yours to `deinit`.
+    pub fn withSize(self: Font, points: Float) Error!Font {
+        std.debug.assert(points > 0); // CoreText would take 0 to mean its own default.
+        const created = CTFontCreateCopyWithAttributes(self.handle, points, null, null);
+        return .{ .handle = try errors.checkPtr(created) };
+    }
+
     pub fn deinit(self: Font) void {
         raw.CFRelease(self.handle);
     }
@@ -794,6 +801,24 @@ test "the system font comes in weights and italic" {
     const name = try italic.fullName(std.testing.allocator);
     defer std.testing.allocator.free(name);
     try std.testing.expect(std.mem.indexOf(u8, name, "Italic") != null);
+}
+
+test "a font at another size is the one made at that size" {
+    for ([_]Font.Choice{
+        .{ .points = 13, .weight = 0.4 },
+        .{ .points = 13, .family = "Helvetica Neue", .italic = true },
+    }) |choice| {
+        const font = try Font.initChoice(choice);
+        defer font.deinit();
+        const larger = try font.withSize(24);
+        defer larger.deinit();
+        try std.testing.expectEqual(24, larger.size());
+        try std.testing.expect(!larger.eql(font));
+        const back = try larger.withSize(13);
+        defer back.deinit();
+        try std.testing.expect(back.eql(font));
+        try std.testing.expectEqual(font.hash(), back.hash());
+    }
 }
 
 test "an unknown family still gives a font" {
