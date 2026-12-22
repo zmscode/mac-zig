@@ -95,6 +95,7 @@ pub const GraphicsContext = generated.GraphicsContext;
 pub const ImageRep = generated.ImageRep;
 pub const BitmapImageRep = generated.BitmapImageRep;
 pub const Appearance = generated.Appearance;
+pub const TrackingArea = generated.TrackingArea;
 
 pub const EdgeInsets = generated.EdgeInsets;
 
@@ -118,6 +119,7 @@ pub const ApplicationActivationPolicy = generated.ApplicationActivationPolicy;
 pub const EventType = generated.EventType;
 pub const EventMask = generated.EventMask;
 pub const EventModifierFlags = generated.EventModifierFlags;
+pub const TrackingAreaOptions = generated.TrackingAreaOptions;
 
 test {
     _ = @import("tests.zig");

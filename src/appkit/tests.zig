@@ -518,3 +518,34 @@ test "a window and its view take an appearance, and say which they use" {
     try std.testing.expect(view.effectiveAppearance().name().eql(light_name));
     try std.testing.expect(app.effectiveAppearance().name().length() > 0);
 }
+
+test "a view keeps the tracking areas it is given" {
+    const pool = objc.AutoreleasePool.init();
+    defer pool.deinit();
+    const view = appkit.View.alloc().initWithFrame(.init(0, 0, 40, 30));
+    defer view.release();
+    const options: appkit.TrackingAreaOptions = .{
+        .mouse_entered_and_exited = true,
+        .mouse_moved = true,
+        .active_always = true,
+        .in_visible_rect = true,
+    };
+    // NSTrackingMouseEnteredAndExited | MouseMoved | ActiveAlways | InVisibleRect
+    try std.testing.expectEqual(@as(u64, 0x01 | 0x02 | 0x80 | 0x200), @backingInt(options));
+    const area = appkit.TrackingArea.alloc().initWithRectOptionsOwnerUserInfo(
+        .init(1, 2, 3, 4),
+        options,
+        view.object,
+        null,
+    );
+    defer area.release();
+    try std.testing.expectEqual(cg.Rect.init(1, 2, 3, 4), area.rect());
+    try std.testing.expectEqual(options, area.options());
+
+    view.addTrackingArea(area);
+    const areas = view.trackingAreas(); // foundation.Array(appkit.TrackingArea)
+    try std.testing.expectEqual(1, areas.count());
+    try std.testing.expect(areas.at(0).?.owner().?.eql(view.object));
+    view.removeTrackingArea(area);
+    try std.testing.expectEqual(0, view.trackingAreas().count());
+}

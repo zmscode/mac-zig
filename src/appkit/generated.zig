@@ -858,6 +858,22 @@ pub const WindowBackingLocation = enum(objc.UInteger) {
     _,
 };
 
+/// `NSTrackingAreaOptions`.
+pub const TrackingAreaOptions = packed struct(u64) {
+    mouse_entered_and_exited: bool = false,
+    mouse_moved: bool = false,
+    cursor_update: bool = false,
+    _3: u1 = 0,
+    active_when_first_responder: bool = false,
+    active_in_key_window: bool = false,
+    active_in_active_app: bool = false,
+    active_always: bool = false,
+    assume_inside: bool = false,
+    in_visible_rect: bool = false,
+    enabled_during_mouse_drag: bool = false,
+    _11: u53 = 0,
+};
+
 /// `NSViewExclusiveGestureBehavior`.
 pub const ViewExclusiveGestureBehavior = enum(objc.Integer) {
     inherit = 0,
@@ -7613,12 +7629,12 @@ pub const View = extern struct {
     }
 
     /// `-[NSView addTrackingArea:]`
-    pub fn addTrackingArea(self: Self, tracking_area: objc.Object) void {
+    pub fn addTrackingArea(self: Self, tracking_area: TrackingArea) void {
         return self.object.msgSend(void, "addTrackingArea:", .{tracking_area});
     }
 
     /// `-[NSView removeTrackingArea:]`
-    pub fn removeTrackingArea(self: Self, tracking_area: objc.Object) void {
+    pub fn removeTrackingArea(self: Self, tracking_area: TrackingArea) void {
         return self.object.msgSend(void, "removeTrackingArea:", .{tracking_area});
     }
 
@@ -7668,8 +7684,8 @@ pub const View = extern struct {
     }
 
     /// `-[NSView trackingAreas]`
-    pub fn trackingAreas(self: Self) foundation.Array(objc.Object) {
-        return self.object.msgSend(foundation.Array(objc.Object), "trackingAreas", .{});
+    pub fn trackingAreas(self: Self) foundation.Array(TrackingArea) {
+        return self.object.msgSend(foundation.Array(TrackingArea), "trackingAreas", .{});
     }
 
     /// `-[NSView displayLinkWithTarget:selector:]`
@@ -9013,8 +9029,8 @@ pub const View = extern struct {
         pub const @"-effectiveCornerRadii" = fn () ?objc.Object;
         pub const @"-prefersCompactControlSizeMetrics" = fn () bool;
         pub const @"-setPrefersCompactControlSizeMetrics:" = fn (bool) void;
-        pub const @"-addTrackingArea:" = fn (objc.Object) void;
-        pub const @"-removeTrackingArea:" = fn (objc.Object) void;
+        pub const @"-addTrackingArea:" = fn (TrackingArea) void;
+        pub const @"-removeTrackingArea:" = fn (TrackingArea) void;
         pub const @"-updateTrackingAreas" = fn () void;
         pub const @"-addCursorRect:cursor:" = fn (cg.Rect, Cursor) void;
         pub const @"-removeCursorRect:cursor:" = fn (cg.Rect, Cursor) void;
@@ -9027,7 +9043,7 @@ pub const View = extern struct {
             bool,
         ) objc.Integer;
         pub const @"-removeTrackingRect:" = fn (objc.Integer) void;
-        pub const @"-trackingAreas" = fn () foundation.Array(objc.Object);
+        pub const @"-trackingAreas" = fn () foundation.Array(TrackingArea);
         pub const @"-displayLinkWithTarget:selector:" = fn (objc.Object, objc.Sel) objc.Object;
         pub const @"-dragImage:at:offset:event:pasteboard:source:slideBack:" = fn (
             Image,
@@ -11055,8 +11071,8 @@ pub const Event = extern struct {
     }
 
     /// `-[NSEvent trackingArea]`
-    pub fn trackingArea(self: Self) ?objc.Object {
-        return self.object.msgSend(?objc.Object, "trackingArea", .{});
+    pub fn trackingArea(self: Self) ?TrackingArea {
+        return self.object.msgSend(?TrackingArea, "trackingArea", .{});
     }
 
     /// `-[NSEvent subtype]`
@@ -11359,7 +11375,7 @@ pub const Event = extern struct {
         pub const @"-keyCode" = fn () c_ushort;
         pub const @"-trackingNumber" = fn () objc.Integer;
         pub const @"-userData" = fn () ?*anyopaque;
-        pub const @"-trackingArea" = fn () ?objc.Object;
+        pub const @"-trackingArea" = fn () ?TrackingArea;
         pub const @"-subtype" = fn () EventSubtype;
         pub const @"-data1" = fn () objc.Integer;
         pub const @"-data2" = fn () objc.Integer;
@@ -15134,6 +15150,108 @@ pub const Appearance = extern struct {
         pub const @"+setCurrentAppearance:" = fn (?Appearance) void;
         pub const @"+currentDrawingAppearance" = fn () Appearance;
         pub const @"-allowsVibrancy" = fn () bool;
+    };
+};
+
+/// `NSTrackingArea`, a subclass of `NSObject`.
+pub const TrackingArea = extern struct {
+    object: objc.Object,
+
+    const Self = @This();
+    pub const Super = objc.Object;
+    pub const class_name = "NSTrackingArea";
+
+    pub fn class() objc.Class {
+        return lookUp(class_name);
+    }
+
+    /// An uninitialised instance, for an `init...` method. Yours.
+    pub fn alloc() Self {
+        return class().msgSend(Self, "alloc", .{});
+    }
+
+    /// `[[NSTrackingArea alloc] init]`. Yours.
+    pub fn new() Self {
+        return class().msgSend(Self, "new", .{});
+    }
+
+    /// An object that came from elsewhere, taken to be a
+    /// `NSTrackingArea`.
+    pub fn from(object: objc.Object) Self {
+        return .{ .object = object };
+    }
+
+    /// This object as a superclass's wrapper, or `objc.Object`.
+    pub fn into(self: Self, comptime T: type) T {
+        if (!comptime inherits(Self, T)) {
+            @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        }
+        return objc.abi.wrap(T, self.object);
+    }
+
+    pub fn retain(self: Self) Self {
+        return .{ .object = self.object.retain() };
+    }
+
+    pub fn release(self: Self) void {
+        self.object.release();
+    }
+
+    pub fn autorelease(self: Self) Self {
+        return .{ .object = self.object.autorelease() };
+    }
+
+    /// `-[NSTrackingArea initWithRect:options:owner:userInfo:]`
+    pub fn initWithRectOptionsOwnerUserInfo(
+        self: Self,
+        rect_: cg.Rect,
+        options_: TrackingAreaOptions,
+        owner_: ?objc.Object,
+        user_info: ?foundation.Dictionary(objc.Object, objc.Object),
+    ) TrackingArea {
+        return self.object.msgSend(
+            TrackingArea,
+            "initWithRect:options:owner:userInfo:",
+            .{ rect_, options_, owner_, user_info },
+        );
+    }
+
+    /// `-[NSTrackingArea rect]`
+    pub fn rect(self: Self) cg.Rect {
+        return self.object.msgSend(cg.Rect, "rect", .{});
+    }
+
+    /// `-[NSTrackingArea options]`
+    pub fn options(self: Self) TrackingAreaOptions {
+        return self.object.msgSend(TrackingAreaOptions, "options", .{});
+    }
+
+    /// `-[NSTrackingArea owner]`
+    pub fn owner(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "owner", .{});
+    }
+
+    /// `-[NSTrackingArea userInfo]`
+    pub fn userInfo(self: Self) ?foundation.Dictionary(objc.Object, objc.Object) {
+        return self.object.msgSend(
+            ?foundation.Dictionary(objc.Object, objc.Object),
+            "userInfo",
+            .{},
+        );
+    }
+
+    /// Each method's signature, for `objc.Subclass` to check overrides against.
+    pub const signatures = struct {
+        pub const @"-initWithRect:options:owner:userInfo:" = fn (
+            cg.Rect,
+            TrackingAreaOptions,
+            ?objc.Object,
+            ?foundation.Dictionary(objc.Object, objc.Object),
+        ) TrackingArea;
+        pub const @"-rect" = fn () cg.Rect;
+        pub const @"-options" = fn () TrackingAreaOptions;
+        pub const @"-owner" = fn () ?objc.Object;
+        pub const @"-userInfo" = fn () ?foundation.Dictionary(objc.Object, objc.Object);
     };
 };
 
