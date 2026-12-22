@@ -353,10 +353,22 @@ pub const Line = struct {
         color: ?Color = null,
     };
 
+    /// How to lay out a line, beside what is in it.
+    pub const Layout = struct {
+        /// Tabs go to the next multiple of this, in points. null is where
+        /// CoreText puts them by itself.
+        tab_interval: ?Float = null,
+    };
+
     /// Lays out the texts of `spans`, joined in order, as one line. Spans
     /// in the same font and colour are shaped together, so that letters
     /// join and kern across them.
     pub fn initSpans(spans: []const Span) Error!Line {
+        return initSpansWith(spans, .{});
+    }
+
+    /// `initSpans`, with tab stops of your own.
+    pub fn initSpansWith(spans: []const Span, layout: Layout) Error!Line {
         const string = try errors.checkPtr(raw.CFAttributedStringCreateMutable(null, 0));
         defer raw.CFRelease(string);
         var end: raw.CFIndex = 0;
@@ -378,6 +390,12 @@ pub const Line = struct {
                 setAttribute(string, range, name, cf.Boolean.of(true).asType());
             }
             end += range.length;
+        }
+        if (layout.tab_interval) |interval| {
+            const style = try createTabStyle(interval);
+            defer raw.CFRelease(style);
+            const all: raw.CFRange = .{ .location = 0, .length = end };
+            setAttribute(string, all, kCTParagraphStyleAttributeName, .{ .handle = style });
         }
         raw.CFAttributedStringEndEditing(string);
         return .{ .handle = try errors.checkPtr(CTLineCreateWithAttributedString(string)) };
@@ -451,6 +469,29 @@ pub const Line = struct {
 };
 
 /// Sets an attribute of part of a string.
+/// A paragraph's style with a tab stop at every multiple of `interval`, and
+/// none of its own. The caller releases it.
+fn createTabStyle(interval: Float) Error!*CTParagraphStyle {
+    std.debug.assert(interval > 0);
+    std.debug.assert(std.math.isFinite(interval));
+    const none = try cf.Array.init(&.{});
+    defer none.deinit();
+    const stops = none.toRaw();
+    const settings = [_]CTParagraphStyleSetting{
+        .{
+            .specifier = paragraph_tab_stops,
+            .size = @sizeOf(raw.CFArrayRef),
+            .value = .{ .array = &stops },
+        },
+        .{
+            .specifier = paragraph_tab_interval,
+            .size = @sizeOf(Float),
+            .value = .{ .number = &interval },
+        },
+    };
+    return errors.checkPtr(CTParagraphStyleCreate(&settings, settings.len));
+}
+
 fn setAttribute(
     string: raw.CFMutableAttributedStringRef,
     range: raw.CFRange,
@@ -680,6 +721,20 @@ pub const CTLine = opaque {};
 const ui_font_user_fixed_pitch: u32 = 1;
 const ui_font_system: u32 = 2;
 const trait_color_glyphs: u32 = 1 << 13;
+const paragraph_tab_stops: u32 = 4;
+const paragraph_tab_interval: u32 = 5;
+
+pub const CTParagraphStyle = opaque {};
+const CTParagraphStyleSetting = extern struct {
+    specifier: u32,
+    size: usize,
+    /// To `size` bytes, of the type that goes with `specifier`.
+    value: extern union { array: *const raw.CFArrayRef, number: *const Float },
+};
+extern fn CTParagraphStyleCreate(
+    settings: [*]const CTParagraphStyleSetting,
+    count: usize,
+) ?*CTParagraphStyle;
 
 extern fn CTFontCreateWithName(
     name: raw.CFStringRef,
@@ -749,6 +804,7 @@ extern const kCTFontTraitsAttribute: raw.CFStringRef;
 extern const kCTFontWeightTrait: raw.CFStringRef;
 extern const kCTFontSlantTrait: raw.CFStringRef;
 extern const kCTForegroundColorAttributeName: raw.CFStringRef;
+extern const kCTParagraphStyleAttributeName: raw.CFStringRef;
 extern const kCTForegroundColorFromContextAttributeName: raw.CFStringRef;
 
 test "a font reports the metrics it was asked for" {
@@ -1082,6 +1138,30 @@ test "a line in several fonts gives its glyphs" {
         }
     }
     try std.testing.expectEqual(null, runs.next());
+}
+
+test "tabs go to multiples of the interval" {
+    const font = try Font.init("Helvetica", 20);
+    defer font.deinit();
+    const width = (try measure(" ", font)).width;
+    // 30 is past the 12 stops that a style has unless it is told otherwise.
+    for ([_]usize{ 1, 2, 30 }) |tabs| {
+        const text: [31]u8 = @splat('\t');
+        const spans = [_]Line.Span{
+            .{ .text = " ", .font = font },
+            .{ .text = text[0..tabs], .font = font },
+        };
+        const line = try Line.initSpansWith(&spans, .{ .tab_interval = 4 * width });
+        defer line.deinit();
+        const wanted = 4 * width * @as(Float, @floatFromInt(tabs));
+        try std.testing.expectApproxEqAbs(wanted, line.metrics().width, 0.01);
+    }
+    const plain = try Line.initSpans(&.{.{ .text = "\t", .font = font }});
+    defer plain.deinit();
+    try std.testing.expect(@abs(plain.metrics().width - 4 * width) > 1);
+    const empty = try Line.initSpansWith(&.{}, .{ .tab_interval = 10 });
+    defer empty.deinit();
+    try std.testing.expectEqual(0, empty.glyphCount());
 }
 
 test "text from right to left counts down" {
