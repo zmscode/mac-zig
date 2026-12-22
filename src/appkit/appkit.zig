@@ -131,6 +131,10 @@ pub const DraggingItem = generated.DraggingItem;
 pub const FilePromiseProvider = generated.FilePromiseProvider;
 pub const FilePromiseReceiver = generated.FilePromiseReceiver;
 pub const SpellChecker = generated.SpellChecker;
+/// Something that a view draws, for assistive programs. The rest of what it can say of itself is
+/// `Accessibility.from(element.object)`.
+pub const AccessibilityElement = generated.AccessibilityElement;
+pub const AccessibilityCustomAction = generated.AccessibilityCustomAction;
 
 pub const EdgeInsets = generated.EdgeInsets;
 
@@ -151,6 +155,10 @@ pub const MenuItemValidation = generated.MenuItemValidation;
 pub const PasteboardItemDataProvider = generated.PasteboardItemDataProvider;
 pub const HapticFeedbackPerformer = generated.HapticFeedbackPerformer;
 pub const SoundDelegate = generated.SoundDelegate;
+/// Everything that an element can be asked by an assistive program. Views, windows and
+/// `AccessibilityElement`s have all of it: `Accessibility.from(view.object)`.
+pub const Accessibility = generated.Accessibility;
+pub const AccessibilityObject = @import("accessibility.zig").AccessibilityObject;
 
 /// Everything generated: every class, protocol, enum and struct by its name
 /// without `NS`, and every constant and C function in lower camel case --
@@ -176,6 +184,15 @@ pub const ModalResponse = generated.ModalResponse;
 pub const ControlStateValue = generated.ControlStateValue;
 pub const HapticFeedbackPattern = generated.HapticFeedbackPattern;
 pub const VisualEffectMaterial = generated.VisualEffectMaterial;
+pub const AccessibilityOrientation = generated.AccessibilityOrientation;
+
+// Strings that the SDK has constants for: `.button()`, or `.from(text)` for one that it lacks.
+pub const AccessibilityRole = generated.AccessibilityRole;
+pub const AccessibilitySubrole = generated.AccessibilitySubrole;
+pub const AccessibilityNotificationName = generated.AccessibilityNotificationName;
+pub const AccessibilityAttributeName = generated.AccessibilityAttributeName;
+pub const AccessibilityParameterizedAttributeName =
+    generated.AccessibilityParameterizedAttributeName;
 
 test {
     _ = @import("tests.zig");
@@ -183,6 +200,7 @@ test {
     _ = @import("service_tests.zig");
     _ = @import("dragging_tests.zig");
     _ = @import("spelling_tests.zig");
+    _ = @import("accessibility_tests.zig");
     _ = app;
     _ = event;
 }

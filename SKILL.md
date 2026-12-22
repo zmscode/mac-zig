@@ -470,7 +470,8 @@ window.into(appkit.Responder)                    // superclass methods; checked 
   `tools/objc_gen/appkit.zig` (or `metal.zig`) and run `zig build generate` (about 10 s). Methods
   the generator cannot type are listed in a `// Not generated:` comment at the end of each
   struct — the usual fix is listing the enum or struct they use. A typedef of an integer with
-  `static` constants (`NSModalResponse`) goes in `integers`, a class from another manifest in
+  `static` constants (`NSModalResponse`) goes in `integers`, a typedef of
+  `NSString *` with constants (`NSAccessibilityRole`) in `strings`, a class from another manifest in
   `external`, and a category whose name lacks the framework's prefix in `categories`.
 - C arrays of objects are `[*]const T`, or `[*]const objc.Nullable(T)` when elements may be
   nil: `encoder.setFragmentTexturesWithRange(&.{ .of(tex), .none }, range)`. `const T *` inputs
@@ -639,6 +640,13 @@ appkit.app.run(.{}, &app, App);                      // menu bar, delegate, even
   takes a `foundation.all.TextCheckingType` (`.{ .spelling = true, .grammar = true }`) and answers
   `foundation.all.TextCheckingResult`s. The one in the background may answer on any thread. Ranges
   are in UTF-16. `learnWord` changes the user's dictionary for every program.
+- Accessibility: a view lists `.protocols = .{ appkit.Accessibility, appkit.AccessibilityObject }`
+  and defines what it needs of them: `isAccessibilityElement`, `accessibilityRole` (a
+  `?appkit.AccessibilityRole`, `.button()`), `accessibilityChildren`, `accessibilityHitTest:`. For
+  what a view draws, make an `appkit.AccessibilityElement`, or a subclass of it, with its
+  `setAccessibilityParent` and `setAccessibilityFrameInParentSpace`, and keep it for as long as it
+  is on the screen. Anything else is asked and set through `appkit.Accessibility.from(x.object)`.
+  Say what changed with `appkit.all.accessibilityPostNotification(x.object, .valueChanged())`.
 - Override `acceptsFirstResponder` for keys, `acceptsFirstMouse:` to get the activating click.
 - Quit programmatically with `appkit.app.requestQuit()` (asks `shouldQuit`) or `stop()`.
 - Off the main thread: `dispatch.Queue.global(.utility).async(ptr, f)`, back with

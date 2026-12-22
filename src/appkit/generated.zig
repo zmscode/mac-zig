@@ -1265,6 +1265,53 @@ pub const CorrectionIndicatorType = enum(objc.Integer) {
     _,
 };
 
+/// `NSAccessibilityOrientation`.
+pub const AccessibilityOrientation = enum(objc.Integer) {
+    unknown = 0,
+    vertical = 1,
+    horizontal = 2,
+    _,
+};
+
+/// `NSAccessibilitySortDirection`.
+pub const AccessibilitySortDirection = enum(objc.Integer) {
+    unknown = 0,
+    ascending = 1,
+    descending = 2,
+    _,
+};
+
+/// `NSAccessibilityRulerMarkerType`.
+pub const AccessibilityRulerMarkerType = enum(objc.Integer) {
+    unknown = 0,
+    tab_stop_left = 1,
+    tab_stop_right = 2,
+    tab_stop_center = 3,
+    tab_stop_decimal = 4,
+    indent_head = 5,
+    indent_tail = 6,
+    indent_first_line = 7,
+    _,
+};
+
+/// `NSAccessibilityUnits`.
+pub const AccessibilityUnits = enum(objc.Integer) {
+    unknown = 0,
+    inches = 1,
+    centimeters = 2,
+    points = 3,
+    picas = 4,
+    _,
+};
+
+/// `NSAccessibilityPriorityLevel`.
+pub const AccessibilityPriorityLevel = enum(objc.Integer) {
+    low = 10,
+    medium = 50,
+    high = 90,
+    _,
+};
+
 /// `NSComparisonResult`.
 pub const ComparisonResult = enum(objc.Integer) {
     ascending = -1,
@@ -43397,6 +43444,253 @@ pub const SpellChecker = extern struct {
     };
 };
 
+/// `NSAccessibilityElement`, a subclass of `NSObject`.
+pub const AccessibilityElement = extern struct {
+    object: objc.Object,
+
+    const Self = @This();
+    pub const Super = objc.Object;
+    pub const class_name = "NSAccessibilityElement";
+
+    pub fn class() objc.Class {
+        return lookUp(class_name);
+    }
+
+    /// Whether the running macOS has this class. Without it, `class`
+    /// panics, and so does everything that makes an instance.
+    pub fn classExists() bool {
+        return objc.getClass(class_name) != null;
+    }
+
+    /// An uninitialised instance, for an `init...` method. Yours.
+    pub fn alloc() Self {
+        return class().msgSend(Self, "alloc", .{});
+    }
+
+    /// `[[NSAccessibilityElement alloc] init]`. Yours.
+    pub fn new() Self {
+        return class().msgSend(Self, "new", .{});
+    }
+
+    /// An object that came from elsewhere, taken to be a
+    /// `NSAccessibilityElement`.
+    pub fn from(object: objc.Object) Self {
+        return .{ .object = object };
+    }
+
+    /// This object as a superclass's wrapper, or `objc.Object`.
+    pub fn into(self: Self, comptime T: type) T {
+        if (!comptime inherits(Self, T)) {
+            @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        }
+        return objc.abi.wrap(T, self.object);
+    }
+
+    pub fn retain(self: Self) Self {
+        return .{ .object = self.object.retain() };
+    }
+
+    pub fn release(self: Self) void {
+        self.object.release();
+    }
+
+    pub fn autorelease(self: Self) Self {
+        return .{ .object = self.object.autorelease() };
+    }
+
+    /// `+[NSAccessibilityElement accessibilityElementWithRole:frame:label:parent:]`
+    pub fn accessibilityElementWithRoleFrameLabelParent(
+        role: AccessibilityRole,
+        frame: cg.Rect,
+        label: ?foundation.String,
+        parent: ?objc.Object,
+    ) objc.Object {
+        return class().msgSend(
+            objc.Object,
+            "accessibilityElementWithRole:frame:label:parent:",
+            .{ role, frame, label, parent },
+        );
+    }
+
+    /// `-[NSAccessibilityElement accessibilityAddChildElement:]`
+    pub fn accessibilityAddChildElement(self: Self, child_element: AccessibilityElement) void {
+        return self.object.msgSend(void, "accessibilityAddChildElement:", .{child_element});
+    }
+
+    /// `-[NSAccessibilityElement accessibilityFrameInParentSpace]`
+    pub fn accessibilityFrameInParentSpace(self: Self) cg.Rect {
+        return self.object.msgSend(cg.Rect, "accessibilityFrameInParentSpace", .{});
+    }
+
+    /// `-[NSAccessibilityElement setAccessibilityFrameInParentSpace:]`
+    pub fn setAccessibilityFrameInParentSpace(
+        self: Self,
+        accessibility_frame_in_parent_space: cg.Rect,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityFrameInParentSpace:",
+            .{accessibility_frame_in_parent_space},
+        );
+    }
+
+    /// Each method's signature, for `objc.Subclass` to check overrides against.
+    pub const signatures = struct {
+        pub const @"+accessibilityElementWithRole:frame:label:parent:" = fn (
+            AccessibilityRole,
+            cg.Rect,
+            ?foundation.String,
+            ?objc.Object,
+        ) objc.Object;
+        pub const @"-accessibilityAddChildElement:" = fn (AccessibilityElement) void;
+        pub const @"-accessibilityFrameInParentSpace" = fn () cg.Rect;
+        pub const @"-setAccessibilityFrameInParentSpace:" = fn (cg.Rect) void;
+    };
+};
+
+/// `NSAccessibilityCustomAction`, a subclass of `NSObject`.
+pub const AccessibilityCustomAction = extern struct {
+    object: objc.Object,
+
+    const Self = @This();
+    pub const Super = objc.Object;
+    pub const class_name = "NSAccessibilityCustomAction";
+
+    pub fn class() objc.Class {
+        return lookUp(class_name);
+    }
+
+    /// Whether the running macOS has this class. Without it, `class`
+    /// panics, and so does everything that makes an instance.
+    pub fn classExists() bool {
+        return objc.getClass(class_name) != null;
+    }
+
+    /// An uninitialised instance, for an `init...` method. Yours.
+    pub fn alloc() Self {
+        return class().msgSend(Self, "alloc", .{});
+    }
+
+    /// `[[NSAccessibilityCustomAction alloc] init]`. Yours.
+    pub fn new() Self {
+        return class().msgSend(Self, "new", .{});
+    }
+
+    /// An object that came from elsewhere, taken to be a
+    /// `NSAccessibilityCustomAction`.
+    pub fn from(object: objc.Object) Self {
+        return .{ .object = object };
+    }
+
+    /// This object as a superclass's wrapper, or `objc.Object`.
+    pub fn into(self: Self, comptime T: type) T {
+        if (!comptime inherits(Self, T)) {
+            @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        }
+        return objc.abi.wrap(T, self.object);
+    }
+
+    pub fn retain(self: Self) Self {
+        return .{ .object = self.object.retain() };
+    }
+
+    pub fn release(self: Self) void {
+        self.object.release();
+    }
+
+    pub fn autorelease(self: Self) Self {
+        return .{ .object = self.object.autorelease() };
+    }
+
+    /// `-[NSAccessibilityCustomAction initWithName:handler:]`
+    pub fn initWithNameHandler(
+        self: Self,
+        name_: foundation.String,
+        handler_: ?objc.BlockRef(fn () bool),
+    ) AccessibilityCustomAction {
+        return self.object.msgSend(
+            AccessibilityCustomAction,
+            "initWithName:handler:",
+            .{ name_, handler_ },
+        );
+    }
+
+    /// `-[NSAccessibilityCustomAction initWithName:target:selector:]`
+    pub fn initWithNameTargetSelector(
+        self: Self,
+        name_: foundation.String,
+        target_: objc.Object,
+        selector_: objc.Sel,
+    ) AccessibilityCustomAction {
+        return self.object.msgSend(
+            AccessibilityCustomAction,
+            "initWithName:target:selector:",
+            .{ name_, target_, selector_ },
+        );
+    }
+
+    /// `-[NSAccessibilityCustomAction name]`
+    pub fn name(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "name", .{});
+    }
+
+    /// `-[NSAccessibilityCustomAction setName:]`
+    pub fn setName(self: Self, name_: foundation.String) void {
+        return self.object.msgSend(void, "setName:", .{name_});
+    }
+
+    /// `-[NSAccessibilityCustomAction handler]`
+    pub fn handler(self: Self) ?objc.BlockRef(fn () bool) {
+        return self.object.msgSend(?objc.BlockRef(fn () bool), "handler", .{});
+    }
+
+    /// `-[NSAccessibilityCustomAction setHandler:]`
+    pub fn setHandler(self: Self, handler_: ?objc.BlockRef(fn () bool)) void {
+        return self.object.msgSend(void, "setHandler:", .{handler_});
+    }
+
+    /// `-[NSAccessibilityCustomAction target]`
+    pub fn target(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "target", .{});
+    }
+
+    /// `-[NSAccessibilityCustomAction setTarget:]`
+    pub fn setTarget(self: Self, target_: ?objc.Object) void {
+        return self.object.msgSend(void, "setTarget:", .{target_});
+    }
+
+    /// `-[NSAccessibilityCustomAction selector]`
+    pub fn selector(self: Self) ?objc.Sel {
+        return self.object.msgSend(?objc.Sel, "selector", .{});
+    }
+
+    /// `-[NSAccessibilityCustomAction setSelector:]`
+    pub fn setSelector(self: Self, selector_: ?objc.Sel) void {
+        return self.object.msgSend(void, "setSelector:", .{selector_});
+    }
+
+    /// Each method's signature, for `objc.Subclass` to check overrides against.
+    pub const signatures = struct {
+        pub const @"-initWithName:handler:" = fn (
+            foundation.String,
+            ?objc.BlockRef(fn () bool),
+        ) AccessibilityCustomAction;
+        pub const @"-initWithName:target:selector:" = fn (
+            foundation.String,
+            objc.Object,
+            objc.Sel,
+        ) AccessibilityCustomAction;
+        pub const @"-name" = fn () foundation.String;
+        pub const @"-setName:" = fn (foundation.String) void;
+        pub const @"-handler" = fn () ?objc.BlockRef(fn () bool);
+        pub const @"-setHandler:" = fn (?objc.BlockRef(fn () bool)) void;
+        pub const @"-target" = fn () ?objc.Object;
+        pub const @"-setTarget:" = fn (?objc.Object) void;
+        pub const @"-selector" = fn () ?objc.Sel;
+        pub const @"-setSelector:" = fn (?objc.Sel) void;
+    };
+};
+
 /// An object conforming to `NSApplicationDelegate`.
 /// As an `objc.Subclass` protocol, each method the class implements is
 /// checked against it.
@@ -45706,6 +46000,3958 @@ pub const SoundDelegate = extern struct {
     };
 };
 
+/// An object conforming to `NSAccessibility`.
+/// As an `objc.Subclass` protocol, each method the class implements is
+/// checked against it.
+pub const Accessibility = extern struct {
+    object: objc.Object,
+
+    const Self = @This();
+    pub const Super = objc.Object;
+    pub const protocol_name = "NSAccessibility";
+
+    /// An object that came from elsewhere, taken to conform to `NSAccessibility`.
+    pub fn from(object: objc.Object) Self {
+        return .{ .object = object };
+    }
+
+    /// This object as a parent protocol's wrapper, or `objc.Object`.
+    pub fn into(self: Self, comptime T: type) T {
+        if (!comptime inherits(Self, T)) {
+            @compileError(protocol_name ++ " does not inherit from " ++ @typeName(T));
+        }
+        return objc.abi.wrap(T, self.object);
+    }
+
+    pub fn retain(self: Self) Self {
+        return .{ .object = self.object.retain() };
+    }
+
+    pub fn release(self: Self) void {
+        self.object.release();
+    }
+
+    pub fn autorelease(self: Self) Self {
+        return .{ .object = self.object.autorelease() };
+    }
+
+    /// `-[NSAccessibility accessibilityLayoutPointForScreenPoint:]`
+    pub fn accessibilityLayoutPointForScreenPoint(self: Self, point: cg.Point) cg.Point {
+        return self.object.msgSend(cg.Point, "accessibilityLayoutPointForScreenPoint:", .{point});
+    }
+
+    /// `-[NSAccessibility accessibilityLayoutSizeForScreenSize:]`
+    pub fn accessibilityLayoutSizeForScreenSize(self: Self, size: cg.Size) cg.Size {
+        return self.object.msgSend(cg.Size, "accessibilityLayoutSizeForScreenSize:", .{size});
+    }
+
+    /// `-[NSAccessibility accessibilityScreenPointForLayoutPoint:]`
+    pub fn accessibilityScreenPointForLayoutPoint(self: Self, point: cg.Point) cg.Point {
+        return self.object.msgSend(cg.Point, "accessibilityScreenPointForLayoutPoint:", .{point});
+    }
+
+    /// `-[NSAccessibility accessibilityScreenSizeForLayoutSize:]`
+    pub fn accessibilityScreenSizeForLayoutSize(self: Self, size: cg.Size) cg.Size {
+        return self.object.msgSend(cg.Size, "accessibilityScreenSizeForLayoutSize:", .{size});
+    }
+
+    /// `-[NSAccessibility accessibilityCellForColumn:row:]`
+    pub fn accessibilityCellForColumnRow(
+        self: Self,
+        column: objc.Integer,
+        row: objc.Integer,
+    ) ?objc.Object {
+        return self.object.msgSend(
+            ?objc.Object,
+            "accessibilityCellForColumn:row:",
+            .{ column, row },
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityAttributedStringForRange:]`
+    pub fn accessibilityAttributedStringForRange(
+        self: Self,
+        range: objc.Range,
+    ) ?foundation.all.AttributedString {
+        return self.object.msgSend(
+            ?foundation.all.AttributedString,
+            "accessibilityAttributedStringForRange:",
+            .{range},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityRangeForLine:]`
+    pub fn accessibilityRangeForLine(self: Self, line: objc.Integer) objc.Range {
+        return self.object.msgSend(objc.Range, "accessibilityRangeForLine:", .{line});
+    }
+
+    /// `-[NSAccessibility accessibilityStringForRange:]`
+    pub fn accessibilityStringForRange(self: Self, range: objc.Range) ?foundation.String {
+        return self.object.msgSend(?foundation.String, "accessibilityStringForRange:", .{range});
+    }
+
+    /// `-[NSAccessibility accessibilityRangeForPosition:]`
+    pub fn accessibilityRangeForPosition(self: Self, point: cg.Point) objc.Range {
+        return self.object.msgSend(objc.Range, "accessibilityRangeForPosition:", .{point});
+    }
+
+    /// `-[NSAccessibility accessibilityRangeForIndex:]`
+    pub fn accessibilityRangeForIndex(self: Self, index: objc.Integer) objc.Range {
+        return self.object.msgSend(objc.Range, "accessibilityRangeForIndex:", .{index});
+    }
+
+    /// `-[NSAccessibility accessibilityFrameForRange:]`
+    pub fn accessibilityFrameForRange(self: Self, range: objc.Range) cg.Rect {
+        return self.object.msgSend(cg.Rect, "accessibilityFrameForRange:", .{range});
+    }
+
+    /// `-[NSAccessibility accessibilityRTFForRange:]`
+    pub fn accessibilityRTFForRange(self: Self, range: objc.Range) ?foundation.Data {
+        return self.object.msgSend(?foundation.Data, "accessibilityRTFForRange:", .{range});
+    }
+
+    /// `-[NSAccessibility accessibilityStyleRangeForIndex:]`
+    pub fn accessibilityStyleRangeForIndex(self: Self, index: objc.Integer) objc.Range {
+        return self.object.msgSend(objc.Range, "accessibilityStyleRangeForIndex:", .{index});
+    }
+
+    /// `-[NSAccessibility accessibilityLineForIndex:]`
+    pub fn accessibilityLineForIndex(self: Self, index: objc.Integer) objc.Integer {
+        return self.object.msgSend(objc.Integer, "accessibilityLineForIndex:", .{index});
+    }
+
+    /// `-[NSAccessibility accessibilityPerformCancel]`
+    pub fn accessibilityPerformCancel(self: Self) bool {
+        return self.object.msgSend(bool, "accessibilityPerformCancel", .{});
+    }
+
+    /// `-[NSAccessibility accessibilityPerformConfirm]`
+    pub fn accessibilityPerformConfirm(self: Self) bool {
+        return self.object.msgSend(bool, "accessibilityPerformConfirm", .{});
+    }
+
+    /// `-[NSAccessibility accessibilityPerformDecrement]`
+    pub fn accessibilityPerformDecrement(self: Self) bool {
+        return self.object.msgSend(bool, "accessibilityPerformDecrement", .{});
+    }
+
+    /// `-[NSAccessibility accessibilityPerformDelete]`
+    pub fn accessibilityPerformDelete(self: Self) bool {
+        return self.object.msgSend(bool, "accessibilityPerformDelete", .{});
+    }
+
+    /// `-[NSAccessibility accessibilityPerformIncrement]`
+    pub fn accessibilityPerformIncrement(self: Self) bool {
+        return self.object.msgSend(bool, "accessibilityPerformIncrement", .{});
+    }
+
+    /// `-[NSAccessibility accessibilityPerformPick]`
+    pub fn accessibilityPerformPick(self: Self) bool {
+        return self.object.msgSend(bool, "accessibilityPerformPick", .{});
+    }
+
+    /// `-[NSAccessibility accessibilityPerformPress]`
+    pub fn accessibilityPerformPress(self: Self) bool {
+        return self.object.msgSend(bool, "accessibilityPerformPress", .{});
+    }
+
+    /// `-[NSAccessibility accessibilityPerformRaise]`
+    pub fn accessibilityPerformRaise(self: Self) bool {
+        return self.object.msgSend(bool, "accessibilityPerformRaise", .{});
+    }
+
+    /// `-[NSAccessibility accessibilityPerformShowAlternateUI]`
+    pub fn accessibilityPerformShowAlternateUI(self: Self) bool {
+        return self.object.msgSend(bool, "accessibilityPerformShowAlternateUI", .{});
+    }
+
+    /// `-[NSAccessibility accessibilityPerformShowDefaultUI]`
+    pub fn accessibilityPerformShowDefaultUI(self: Self) bool {
+        return self.object.msgSend(bool, "accessibilityPerformShowDefaultUI", .{});
+    }
+
+    /// `-[NSAccessibility accessibilityPerformShowMenu]`
+    pub fn accessibilityPerformShowMenu(self: Self) bool {
+        return self.object.msgSend(bool, "accessibilityPerformShowMenu", .{});
+    }
+
+    /// `-[NSAccessibility isAccessibilitySelectorAllowed:]`
+    pub fn isAccessibilitySelectorAllowed(self: Self, selector: objc.Sel) bool {
+        return self.object.msgSend(bool, "isAccessibilitySelectorAllowed:", .{selector});
+    }
+
+    /// `-[NSAccessibility isAccessibilityElement]`
+    pub fn isAccessibilityElement(self: Self) bool {
+        return self.object.msgSend(bool, "isAccessibilityElement", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityElement:]`
+    pub fn setAccessibilityElement(self: Self, accessibility_element: bool) void {
+        return self.object.msgSend(void, "setAccessibilityElement:", .{accessibility_element});
+    }
+
+    /// `-[NSAccessibility accessibilityFrame]`
+    pub fn accessibilityFrame(self: Self) cg.Rect {
+        return self.object.msgSend(cg.Rect, "accessibilityFrame", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityFrame:]`
+    pub fn setAccessibilityFrame(self: Self, accessibility_frame: cg.Rect) void {
+        return self.object.msgSend(void, "setAccessibilityFrame:", .{accessibility_frame});
+    }
+
+    /// `-[NSAccessibility isAccessibilityFocused]`
+    pub fn isAccessibilityFocused(self: Self) bool {
+        return self.object.msgSend(bool, "isAccessibilityFocused", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityFocused:]`
+    pub fn setAccessibilityFocused(self: Self, accessibility_focused: bool) void {
+        return self.object.msgSend(void, "setAccessibilityFocused:", .{accessibility_focused});
+    }
+
+    /// `-[NSAccessibility accessibilityActivationPoint]`
+    pub fn accessibilityActivationPoint(self: Self) cg.Point {
+        return self.object.msgSend(cg.Point, "accessibilityActivationPoint", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityActivationPoint:]`
+    pub fn setAccessibilityActivationPoint(
+        self: Self,
+        accessibility_activation_point: cg.Point,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityActivationPoint:",
+            .{accessibility_activation_point},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityTopLevelUIElement]`
+    pub fn accessibilityTopLevelUIElement(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "accessibilityTopLevelUIElement", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityTopLevelUIElement:]`
+    pub fn setAccessibilityTopLevelUIElement(
+        self: Self,
+        accessibility_top_level_ui_element: ?objc.Object,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityTopLevelUIElement:",
+            .{accessibility_top_level_ui_element},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityURL]`
+    pub fn accessibilityURL(self: Self) ?foundation.Url {
+        return self.object.msgSend(?foundation.Url, "accessibilityURL", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityURL:]`
+    pub fn setAccessibilityURL(self: Self, accessibility_url: ?foundation.Url) void {
+        return self.object.msgSend(void, "setAccessibilityURL:", .{accessibility_url});
+    }
+
+    /// `-[NSAccessibility accessibilityValue]`
+    pub fn accessibilityValue(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "accessibilityValue", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityValue:]`
+    pub fn setAccessibilityValue(self: Self, accessibility_value: ?objc.Object) void {
+        return self.object.msgSend(void, "setAccessibilityValue:", .{accessibility_value});
+    }
+
+    /// `-[NSAccessibility accessibilityValueDescription]`
+    pub fn accessibilityValueDescription(self: Self) ?foundation.String {
+        return self.object.msgSend(?foundation.String, "accessibilityValueDescription", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityValueDescription:]`
+    pub fn setAccessibilityValueDescription(
+        self: Self,
+        accessibility_value_description: ?foundation.String,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityValueDescription:",
+            .{accessibility_value_description},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityVisibleChildren]`
+    pub fn accessibilityVisibleChildren(self: Self) ?foundation.Array(objc.Object) {
+        return self.object.msgSend(
+            ?foundation.Array(objc.Object),
+            "accessibilityVisibleChildren",
+            .{},
+        );
+    }
+
+    /// `-[NSAccessibility setAccessibilityVisibleChildren:]`
+    pub fn setAccessibilityVisibleChildren(
+        self: Self,
+        accessibility_visible_children: ?foundation.Array(objc.Object),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityVisibleChildren:",
+            .{accessibility_visible_children},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilitySubrole]`
+    pub fn accessibilitySubrole(self: Self) ?AccessibilitySubrole {
+        return self.object.msgSend(?AccessibilitySubrole, "accessibilitySubrole", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilitySubrole:]`
+    pub fn setAccessibilitySubrole(self: Self, accessibility_subrole: ?AccessibilitySubrole) void {
+        return self.object.msgSend(void, "setAccessibilitySubrole:", .{accessibility_subrole});
+    }
+
+    /// `-[NSAccessibility accessibilityTitle]`
+    pub fn accessibilityTitle(self: Self) ?foundation.String {
+        return self.object.msgSend(?foundation.String, "accessibilityTitle", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityTitle:]`
+    pub fn setAccessibilityTitle(self: Self, accessibility_title: ?foundation.String) void {
+        return self.object.msgSend(void, "setAccessibilityTitle:", .{accessibility_title});
+    }
+
+    /// `-[NSAccessibility accessibilityTitleUIElement]`
+    pub fn accessibilityTitleUIElement(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "accessibilityTitleUIElement", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityTitleUIElement:]`
+    pub fn setAccessibilityTitleUIElement(
+        self: Self,
+        accessibility_title_ui_element: ?objc.Object,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityTitleUIElement:",
+            .{accessibility_title_ui_element},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityNextContents]`
+    pub fn accessibilityNextContents(self: Self) ?foundation.Array(objc.Object) {
+        return self.object.msgSend(
+            ?foundation.Array(objc.Object),
+            "accessibilityNextContents",
+            .{},
+        );
+    }
+
+    /// `-[NSAccessibility setAccessibilityNextContents:]`
+    pub fn setAccessibilityNextContents(
+        self: Self,
+        accessibility_next_contents: ?foundation.Array(objc.Object),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityNextContents:",
+            .{accessibility_next_contents},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityOrientation]`
+    pub fn accessibilityOrientation(self: Self) AccessibilityOrientation {
+        return self.object.msgSend(AccessibilityOrientation, "accessibilityOrientation", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityOrientation:]`
+    pub fn setAccessibilityOrientation(
+        self: Self,
+        accessibility_orientation: AccessibilityOrientation,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityOrientation:",
+            .{accessibility_orientation},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityOverflowButton]`
+    pub fn accessibilityOverflowButton(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "accessibilityOverflowButton", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityOverflowButton:]`
+    pub fn setAccessibilityOverflowButton(
+        self: Self,
+        accessibility_overflow_button: ?objc.Object,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityOverflowButton:",
+            .{accessibility_overflow_button},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityParent]`
+    pub fn accessibilityParent(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "accessibilityParent", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityParent:]`
+    pub fn setAccessibilityParent(self: Self, accessibility_parent: ?objc.Object) void {
+        return self.object.msgSend(void, "setAccessibilityParent:", .{accessibility_parent});
+    }
+
+    /// `-[NSAccessibility accessibilityPlaceholderValue]`
+    pub fn accessibilityPlaceholderValue(self: Self) ?foundation.String {
+        return self.object.msgSend(?foundation.String, "accessibilityPlaceholderValue", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityPlaceholderValue:]`
+    pub fn setAccessibilityPlaceholderValue(
+        self: Self,
+        accessibility_placeholder_value: ?foundation.String,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityPlaceholderValue:",
+            .{accessibility_placeholder_value},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityPreviousContents]`
+    pub fn accessibilityPreviousContents(self: Self) ?foundation.Array(objc.Object) {
+        return self.object.msgSend(
+            ?foundation.Array(objc.Object),
+            "accessibilityPreviousContents",
+            .{},
+        );
+    }
+
+    /// `-[NSAccessibility setAccessibilityPreviousContents:]`
+    pub fn setAccessibilityPreviousContents(
+        self: Self,
+        accessibility_previous_contents: ?foundation.Array(objc.Object),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityPreviousContents:",
+            .{accessibility_previous_contents},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityRole]`
+    pub fn accessibilityRole(self: Self) ?AccessibilityRole {
+        return self.object.msgSend(?AccessibilityRole, "accessibilityRole", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityRole:]`
+    pub fn setAccessibilityRole(self: Self, accessibility_role: ?AccessibilityRole) void {
+        return self.object.msgSend(void, "setAccessibilityRole:", .{accessibility_role});
+    }
+
+    /// `-[NSAccessibility accessibilityRoleDescription]`
+    pub fn accessibilityRoleDescription(self: Self) ?foundation.String {
+        return self.object.msgSend(?foundation.String, "accessibilityRoleDescription", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityRoleDescription:]`
+    pub fn setAccessibilityRoleDescription(
+        self: Self,
+        accessibility_role_description: ?foundation.String,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityRoleDescription:",
+            .{accessibility_role_description},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilitySearchButton]`
+    pub fn accessibilitySearchButton(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "accessibilitySearchButton", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilitySearchButton:]`
+    pub fn setAccessibilitySearchButton(
+        self: Self,
+        accessibility_search_button: ?objc.Object,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilitySearchButton:",
+            .{accessibility_search_button},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilitySearchMenu]`
+    pub fn accessibilitySearchMenu(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "accessibilitySearchMenu", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilitySearchMenu:]`
+    pub fn setAccessibilitySearchMenu(self: Self, accessibility_search_menu: ?objc.Object) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilitySearchMenu:",
+            .{accessibility_search_menu},
+        );
+    }
+
+    /// `-[NSAccessibility isAccessibilitySelected]`
+    pub fn isAccessibilitySelected(self: Self) bool {
+        return self.object.msgSend(bool, "isAccessibilitySelected", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilitySelected:]`
+    pub fn setAccessibilitySelected(self: Self, accessibility_selected: bool) void {
+        return self.object.msgSend(void, "setAccessibilitySelected:", .{accessibility_selected});
+    }
+
+    /// `-[NSAccessibility accessibilitySelectedChildren]`
+    pub fn accessibilitySelectedChildren(self: Self) ?foundation.Array(objc.Object) {
+        return self.object.msgSend(
+            ?foundation.Array(objc.Object),
+            "accessibilitySelectedChildren",
+            .{},
+        );
+    }
+
+    /// `-[NSAccessibility setAccessibilitySelectedChildren:]`
+    pub fn setAccessibilitySelectedChildren(
+        self: Self,
+        accessibility_selected_children: ?foundation.Array(objc.Object),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilitySelectedChildren:",
+            .{accessibility_selected_children},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityServesAsTitleForUIElements]`
+    pub fn accessibilityServesAsTitleForUIElements(self: Self) ?foundation.Array(objc.Object) {
+        return self.object.msgSend(
+            ?foundation.Array(objc.Object),
+            "accessibilityServesAsTitleForUIElements",
+            .{},
+        );
+    }
+
+    /// `-[NSAccessibility setAccessibilityServesAsTitleForUIElements:]`
+    pub fn setAccessibilityServesAsTitleForUIElements(
+        self: Self,
+        accessibility_serves_as_title_for_ui_elements: ?foundation.Array(objc.Object),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityServesAsTitleForUIElements:",
+            .{accessibility_serves_as_title_for_ui_elements},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityShownMenu]`
+    pub fn accessibilityShownMenu(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "accessibilityShownMenu", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityShownMenu:]`
+    pub fn setAccessibilityShownMenu(self: Self, accessibility_shown_menu: ?objc.Object) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityShownMenu:",
+            .{accessibility_shown_menu},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityMinValue]`
+    pub fn accessibilityMinValue(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "accessibilityMinValue", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityMinValue:]`
+    pub fn setAccessibilityMinValue(self: Self, accessibility_min_value: ?objc.Object) void {
+        return self.object.msgSend(void, "setAccessibilityMinValue:", .{accessibility_min_value});
+    }
+
+    /// `-[NSAccessibility accessibilityMaxValue]`
+    pub fn accessibilityMaxValue(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "accessibilityMaxValue", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityMaxValue:]`
+    pub fn setAccessibilityMaxValue(self: Self, accessibility_max_value: ?objc.Object) void {
+        return self.object.msgSend(void, "setAccessibilityMaxValue:", .{accessibility_max_value});
+    }
+
+    /// `-[NSAccessibility accessibilityLinkedUIElements]`
+    pub fn accessibilityLinkedUIElements(self: Self) ?foundation.Array(objc.Object) {
+        return self.object.msgSend(
+            ?foundation.Array(objc.Object),
+            "accessibilityLinkedUIElements",
+            .{},
+        );
+    }
+
+    /// `-[NSAccessibility setAccessibilityLinkedUIElements:]`
+    pub fn setAccessibilityLinkedUIElements(
+        self: Self,
+        accessibility_linked_ui_elements: ?foundation.Array(objc.Object),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityLinkedUIElements:",
+            .{accessibility_linked_ui_elements},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityWindow]`
+    pub fn accessibilityWindow(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "accessibilityWindow", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityWindow:]`
+    pub fn setAccessibilityWindow(self: Self, accessibility_window: ?objc.Object) void {
+        return self.object.msgSend(void, "setAccessibilityWindow:", .{accessibility_window});
+    }
+
+    /// `-[NSAccessibility accessibilityIdentifier]`
+    pub fn accessibilityIdentifier(self: Self) ?foundation.String {
+        return self.object.msgSend(?foundation.String, "accessibilityIdentifier", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityIdentifier:]`
+    pub fn setAccessibilityIdentifier(
+        self: Self,
+        accessibility_identifier: ?foundation.String,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityIdentifier:",
+            .{accessibility_identifier},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityHelp]`
+    pub fn accessibilityHelp(self: Self) ?foundation.String {
+        return self.object.msgSend(?foundation.String, "accessibilityHelp", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityHelp:]`
+    pub fn setAccessibilityHelp(self: Self, accessibility_help: ?foundation.String) void {
+        return self.object.msgSend(void, "setAccessibilityHelp:", .{accessibility_help});
+    }
+
+    /// `-[NSAccessibility accessibilityFilename]`
+    pub fn accessibilityFilename(self: Self) ?foundation.String {
+        return self.object.msgSend(?foundation.String, "accessibilityFilename", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityFilename:]`
+    pub fn setAccessibilityFilename(self: Self, accessibility_filename: ?foundation.String) void {
+        return self.object.msgSend(void, "setAccessibilityFilename:", .{accessibility_filename});
+    }
+
+    /// `-[NSAccessibility isAccessibilityExpanded]`
+    pub fn isAccessibilityExpanded(self: Self) bool {
+        return self.object.msgSend(bool, "isAccessibilityExpanded", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityExpanded:]`
+    pub fn setAccessibilityExpanded(self: Self, accessibility_expanded: bool) void {
+        return self.object.msgSend(void, "setAccessibilityExpanded:", .{accessibility_expanded});
+    }
+
+    /// `-[NSAccessibility isAccessibilityEdited]`
+    pub fn isAccessibilityEdited(self: Self) bool {
+        return self.object.msgSend(bool, "isAccessibilityEdited", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityEdited:]`
+    pub fn setAccessibilityEdited(self: Self, accessibility_edited: bool) void {
+        return self.object.msgSend(void, "setAccessibilityEdited:", .{accessibility_edited});
+    }
+
+    /// `-[NSAccessibility isAccessibilityEnabled]`
+    pub fn isAccessibilityEnabled(self: Self) bool {
+        return self.object.msgSend(bool, "isAccessibilityEnabled", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityEnabled:]`
+    pub fn setAccessibilityEnabled(self: Self, accessibility_enabled: bool) void {
+        return self.object.msgSend(void, "setAccessibilityEnabled:", .{accessibility_enabled});
+    }
+
+    /// `-[NSAccessibility accessibilityChildren]`
+    pub fn accessibilityChildren(self: Self) ?foundation.Array(objc.Object) {
+        return self.object.msgSend(?foundation.Array(objc.Object), "accessibilityChildren", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityChildren:]`
+    pub fn setAccessibilityChildren(
+        self: Self,
+        accessibility_children: ?foundation.Array(objc.Object),
+    ) void {
+        return self.object.msgSend(void, "setAccessibilityChildren:", .{accessibility_children});
+    }
+
+    /// `-[NSAccessibility accessibilityChildrenInNavigationOrder]`
+    pub fn accessibilityChildrenInNavigationOrder(self: Self) ?foundation.Array(objc.Object) {
+        return self.object.msgSend(
+            ?foundation.Array(objc.Object),
+            "accessibilityChildrenInNavigationOrder",
+            .{},
+        );
+    }
+
+    /// `-[NSAccessibility setAccessibilityChildrenInNavigationOrder:]`
+    pub fn setAccessibilityChildrenInNavigationOrder(
+        self: Self,
+        accessibility_children_in_navigation_order: ?foundation.Array(objc.Object),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityChildrenInNavigationOrder:",
+            .{accessibility_children_in_navigation_order},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityClearButton]`
+    pub fn accessibilityClearButton(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "accessibilityClearButton", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityClearButton:]`
+    pub fn setAccessibilityClearButton(self: Self, accessibility_clear_button: ?objc.Object) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityClearButton:",
+            .{accessibility_clear_button},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityCancelButton]`
+    pub fn accessibilityCancelButton(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "accessibilityCancelButton", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityCancelButton:]`
+    pub fn setAccessibilityCancelButton(
+        self: Self,
+        accessibility_cancel_button: ?objc.Object,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityCancelButton:",
+            .{accessibility_cancel_button},
+        );
+    }
+
+    /// `-[NSAccessibility isAccessibilityProtectedContent]`
+    pub fn isAccessibilityProtectedContent(self: Self) bool {
+        return self.object.msgSend(bool, "isAccessibilityProtectedContent", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityProtectedContent:]`
+    pub fn setAccessibilityProtectedContent(
+        self: Self,
+        accessibility_protected_content: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityProtectedContent:",
+            .{accessibility_protected_content},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityContents]`
+    pub fn accessibilityContents(self: Self) ?foundation.Array(objc.Object) {
+        return self.object.msgSend(?foundation.Array(objc.Object), "accessibilityContents", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityContents:]`
+    pub fn setAccessibilityContents(
+        self: Self,
+        accessibility_contents: ?foundation.Array(objc.Object),
+    ) void {
+        return self.object.msgSend(void, "setAccessibilityContents:", .{accessibility_contents});
+    }
+
+    /// `-[NSAccessibility accessibilityLabel]`
+    pub fn accessibilityLabel(self: Self) ?foundation.String {
+        return self.object.msgSend(?foundation.String, "accessibilityLabel", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityLabel:]`
+    pub fn setAccessibilityLabel(self: Self, accessibility_label: ?foundation.String) void {
+        return self.object.msgSend(void, "setAccessibilityLabel:", .{accessibility_label});
+    }
+
+    /// `-[NSAccessibility isAccessibilityAlternateUIVisible]`
+    pub fn isAccessibilityAlternateUIVisible(self: Self) bool {
+        return self.object.msgSend(bool, "isAccessibilityAlternateUIVisible", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityAlternateUIVisible:]`
+    pub fn setAccessibilityAlternateUIVisible(
+        self: Self,
+        accessibility_alternate_ui_visible: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityAlternateUIVisible:",
+            .{accessibility_alternate_ui_visible},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilitySharedFocusElements]`
+    pub fn accessibilitySharedFocusElements(self: Self) ?foundation.Array(objc.Object) {
+        return self.object.msgSend(
+            ?foundation.Array(objc.Object),
+            "accessibilitySharedFocusElements",
+            .{},
+        );
+    }
+
+    /// `-[NSAccessibility setAccessibilitySharedFocusElements:]`
+    pub fn setAccessibilitySharedFocusElements(
+        self: Self,
+        accessibility_shared_focus_elements: ?foundation.Array(objc.Object),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilitySharedFocusElements:",
+            .{accessibility_shared_focus_elements},
+        );
+    }
+
+    /// `-[NSAccessibility isAccessibilityRequired]`
+    pub fn isAccessibilityRequired(self: Self) bool {
+        return self.object.msgSend(bool, "isAccessibilityRequired", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityRequired:]`
+    pub fn setAccessibilityRequired(self: Self, accessibility_required: bool) void {
+        return self.object.msgSend(void, "setAccessibilityRequired:", .{accessibility_required});
+    }
+
+    /// `-[NSAccessibility accessibilityCustomRotors]`
+    pub fn accessibilityCustomRotors(self: Self) foundation.Array(objc.Object) {
+        return self.object.msgSend(foundation.Array(objc.Object), "accessibilityCustomRotors", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityCustomRotors:]`
+    pub fn setAccessibilityCustomRotors(
+        self: Self,
+        accessibility_custom_rotors: foundation.Array(objc.Object),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityCustomRotors:",
+            .{accessibility_custom_rotors},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityUserInputLabels]`
+    pub fn accessibilityUserInputLabels(self: Self) ?foundation.Array(foundation.String) {
+        return self.object.msgSend(
+            ?foundation.Array(foundation.String),
+            "accessibilityUserInputLabels",
+            .{},
+        );
+    }
+
+    /// `-[NSAccessibility setAccessibilityUserInputLabels:]`
+    pub fn setAccessibilityUserInputLabels(
+        self: Self,
+        accessibility_user_input_labels: ?foundation.Array(foundation.String),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityUserInputLabels:",
+            .{accessibility_user_input_labels},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityAttributedUserInputLabels]`
+    pub fn accessibilityAttributedUserInputLabels(
+        self: Self,
+    ) ?foundation.Array(foundation.all.AttributedString) {
+        return self.object.msgSend(
+            ?foundation.Array(foundation.all.AttributedString),
+            "accessibilityAttributedUserInputLabels",
+            .{},
+        );
+    }
+
+    /// `-[NSAccessibility setAccessibilityAttributedUserInputLabels:]`
+    pub fn setAccessibilityAttributedUserInputLabels(
+        self: Self,
+        accessibility_attributed_user_input_labels: ?foundation.Array(foundation.all.AttributedString),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityAttributedUserInputLabels:",
+            .{accessibility_attributed_user_input_labels},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityApplicationFocusedUIElement]`
+    pub fn accessibilityApplicationFocusedUIElement(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "accessibilityApplicationFocusedUIElement", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityApplicationFocusedUIElement:]`
+    pub fn setAccessibilityApplicationFocusedUIElement(
+        self: Self,
+        accessibility_application_focused_ui_element: ?objc.Object,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityApplicationFocusedUIElement:",
+            .{accessibility_application_focused_ui_element},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityMainWindow]`
+    pub fn accessibilityMainWindow(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "accessibilityMainWindow", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityMainWindow:]`
+    pub fn setAccessibilityMainWindow(self: Self, accessibility_main_window: ?objc.Object) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityMainWindow:",
+            .{accessibility_main_window},
+        );
+    }
+
+    /// `-[NSAccessibility isAccessibilityHidden]`
+    pub fn isAccessibilityHidden(self: Self) bool {
+        return self.object.msgSend(bool, "isAccessibilityHidden", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityHidden:]`
+    pub fn setAccessibilityHidden(self: Self, accessibility_hidden: bool) void {
+        return self.object.msgSend(void, "setAccessibilityHidden:", .{accessibility_hidden});
+    }
+
+    /// `-[NSAccessibility isAccessibilityFrontmost]`
+    pub fn isAccessibilityFrontmost(self: Self) bool {
+        return self.object.msgSend(bool, "isAccessibilityFrontmost", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityFrontmost:]`
+    pub fn setAccessibilityFrontmost(self: Self, accessibility_frontmost: bool) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityFrontmost:",
+            .{accessibility_frontmost},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityFocusedWindow]`
+    pub fn accessibilityFocusedWindow(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "accessibilityFocusedWindow", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityFocusedWindow:]`
+    pub fn setAccessibilityFocusedWindow(
+        self: Self,
+        accessibility_focused_window: ?objc.Object,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityFocusedWindow:",
+            .{accessibility_focused_window},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityWindows]`
+    pub fn accessibilityWindows(self: Self) ?foundation.Array(objc.Object) {
+        return self.object.msgSend(?foundation.Array(objc.Object), "accessibilityWindows", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityWindows:]`
+    pub fn setAccessibilityWindows(
+        self: Self,
+        accessibility_windows: ?foundation.Array(objc.Object),
+    ) void {
+        return self.object.msgSend(void, "setAccessibilityWindows:", .{accessibility_windows});
+    }
+
+    /// `-[NSAccessibility accessibilityExtrasMenuBar]`
+    pub fn accessibilityExtrasMenuBar(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "accessibilityExtrasMenuBar", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityExtrasMenuBar:]`
+    pub fn setAccessibilityExtrasMenuBar(
+        self: Self,
+        accessibility_extras_menu_bar: ?objc.Object,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityExtrasMenuBar:",
+            .{accessibility_extras_menu_bar},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityMenuBar]`
+    pub fn accessibilityMenuBar(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "accessibilityMenuBar", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityMenuBar:]`
+    pub fn setAccessibilityMenuBar(self: Self, accessibility_menu_bar: ?objc.Object) void {
+        return self.object.msgSend(void, "setAccessibilityMenuBar:", .{accessibility_menu_bar});
+    }
+
+    /// `-[NSAccessibility accessibilityColumnTitles]`
+    pub fn accessibilityColumnTitles(self: Self) ?foundation.Array(objc.Object) {
+        return self.object.msgSend(
+            ?foundation.Array(objc.Object),
+            "accessibilityColumnTitles",
+            .{},
+        );
+    }
+
+    /// `-[NSAccessibility setAccessibilityColumnTitles:]`
+    pub fn setAccessibilityColumnTitles(
+        self: Self,
+        accessibility_column_titles: ?foundation.Array(objc.Object),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityColumnTitles:",
+            .{accessibility_column_titles},
+        );
+    }
+
+    /// `-[NSAccessibility isAccessibilityOrderedByRow]`
+    pub fn isAccessibilityOrderedByRow(self: Self) bool {
+        return self.object.msgSend(bool, "isAccessibilityOrderedByRow", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityOrderedByRow:]`
+    pub fn setAccessibilityOrderedByRow(self: Self, accessibility_ordered_by_row: bool) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityOrderedByRow:",
+            .{accessibility_ordered_by_row},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityHorizontalUnits]`
+    pub fn accessibilityHorizontalUnits(self: Self) AccessibilityUnits {
+        return self.object.msgSend(AccessibilityUnits, "accessibilityHorizontalUnits", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityHorizontalUnits:]`
+    pub fn setAccessibilityHorizontalUnits(
+        self: Self,
+        accessibility_horizontal_units: AccessibilityUnits,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityHorizontalUnits:",
+            .{accessibility_horizontal_units},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityVerticalUnits]`
+    pub fn accessibilityVerticalUnits(self: Self) AccessibilityUnits {
+        return self.object.msgSend(AccessibilityUnits, "accessibilityVerticalUnits", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityVerticalUnits:]`
+    pub fn setAccessibilityVerticalUnits(
+        self: Self,
+        accessibility_vertical_units: AccessibilityUnits,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityVerticalUnits:",
+            .{accessibility_vertical_units},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityHorizontalUnitDescription]`
+    pub fn accessibilityHorizontalUnitDescription(self: Self) ?foundation.String {
+        return self.object.msgSend(
+            ?foundation.String,
+            "accessibilityHorizontalUnitDescription",
+            .{},
+        );
+    }
+
+    /// `-[NSAccessibility setAccessibilityHorizontalUnitDescription:]`
+    pub fn setAccessibilityHorizontalUnitDescription(
+        self: Self,
+        accessibility_horizontal_unit_description: ?foundation.String,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityHorizontalUnitDescription:",
+            .{accessibility_horizontal_unit_description},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityVerticalUnitDescription]`
+    pub fn accessibilityVerticalUnitDescription(self: Self) ?foundation.String {
+        return self.object.msgSend(?foundation.String, "accessibilityVerticalUnitDescription", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityVerticalUnitDescription:]`
+    pub fn setAccessibilityVerticalUnitDescription(
+        self: Self,
+        accessibility_vertical_unit_description: ?foundation.String,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityVerticalUnitDescription:",
+            .{accessibility_vertical_unit_description},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityHandles]`
+    pub fn accessibilityHandles(self: Self) ?foundation.Array(objc.Object) {
+        return self.object.msgSend(?foundation.Array(objc.Object), "accessibilityHandles", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityHandles:]`
+    pub fn setAccessibilityHandles(
+        self: Self,
+        accessibility_handles: ?foundation.Array(objc.Object),
+    ) void {
+        return self.object.msgSend(void, "setAccessibilityHandles:", .{accessibility_handles});
+    }
+
+    /// `-[NSAccessibility accessibilityWarningValue]`
+    pub fn accessibilityWarningValue(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "accessibilityWarningValue", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityWarningValue:]`
+    pub fn setAccessibilityWarningValue(
+        self: Self,
+        accessibility_warning_value: ?objc.Object,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityWarningValue:",
+            .{accessibility_warning_value},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityCriticalValue]`
+    pub fn accessibilityCriticalValue(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "accessibilityCriticalValue", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityCriticalValue:]`
+    pub fn setAccessibilityCriticalValue(
+        self: Self,
+        accessibility_critical_value: ?objc.Object,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityCriticalValue:",
+            .{accessibility_critical_value},
+        );
+    }
+
+    /// `-[NSAccessibility isAccessibilityDisclosed]`
+    pub fn isAccessibilityDisclosed(self: Self) bool {
+        return self.object.msgSend(bool, "isAccessibilityDisclosed", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityDisclosed:]`
+    pub fn setAccessibilityDisclosed(self: Self, accessibility_disclosed: bool) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityDisclosed:",
+            .{accessibility_disclosed},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityDisclosedByRow]`
+    pub fn accessibilityDisclosedByRow(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "accessibilityDisclosedByRow", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityDisclosedByRow:]`
+    pub fn setAccessibilityDisclosedByRow(
+        self: Self,
+        accessibility_disclosed_by_row: ?objc.Object,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityDisclosedByRow:",
+            .{accessibility_disclosed_by_row},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityDisclosedRows]`
+    pub fn accessibilityDisclosedRows(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "accessibilityDisclosedRows", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityDisclosedRows:]`
+    pub fn setAccessibilityDisclosedRows(
+        self: Self,
+        accessibility_disclosed_rows: ?objc.Object,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityDisclosedRows:",
+            .{accessibility_disclosed_rows},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityDisclosureLevel]`
+    pub fn accessibilityDisclosureLevel(self: Self) objc.Integer {
+        return self.object.msgSend(objc.Integer, "accessibilityDisclosureLevel", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityDisclosureLevel:]`
+    pub fn setAccessibilityDisclosureLevel(
+        self: Self,
+        accessibility_disclosure_level: objc.Integer,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityDisclosureLevel:",
+            .{accessibility_disclosure_level},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityMarkerUIElements]`
+    pub fn accessibilityMarkerUIElements(self: Self) ?foundation.Array(objc.Object) {
+        return self.object.msgSend(
+            ?foundation.Array(objc.Object),
+            "accessibilityMarkerUIElements",
+            .{},
+        );
+    }
+
+    /// `-[NSAccessibility setAccessibilityMarkerUIElements:]`
+    pub fn setAccessibilityMarkerUIElements(
+        self: Self,
+        accessibility_marker_ui_elements: ?foundation.Array(objc.Object),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityMarkerUIElements:",
+            .{accessibility_marker_ui_elements},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityMarkerValues]`
+    pub fn accessibilityMarkerValues(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "accessibilityMarkerValues", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityMarkerValues:]`
+    pub fn setAccessibilityMarkerValues(
+        self: Self,
+        accessibility_marker_values: ?objc.Object,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityMarkerValues:",
+            .{accessibility_marker_values},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityMarkerGroupUIElement]`
+    pub fn accessibilityMarkerGroupUIElement(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "accessibilityMarkerGroupUIElement", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityMarkerGroupUIElement:]`
+    pub fn setAccessibilityMarkerGroupUIElement(
+        self: Self,
+        accessibility_marker_group_ui_element: ?objc.Object,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityMarkerGroupUIElement:",
+            .{accessibility_marker_group_ui_element},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityUnits]`
+    pub fn accessibilityUnits(self: Self) AccessibilityUnits {
+        return self.object.msgSend(AccessibilityUnits, "accessibilityUnits", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityUnits:]`
+    pub fn setAccessibilityUnits(self: Self, accessibility_units: AccessibilityUnits) void {
+        return self.object.msgSend(void, "setAccessibilityUnits:", .{accessibility_units});
+    }
+
+    /// `-[NSAccessibility accessibilityUnitDescription]`
+    pub fn accessibilityUnitDescription(self: Self) ?foundation.String {
+        return self.object.msgSend(?foundation.String, "accessibilityUnitDescription", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityUnitDescription:]`
+    pub fn setAccessibilityUnitDescription(
+        self: Self,
+        accessibility_unit_description: ?foundation.String,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityUnitDescription:",
+            .{accessibility_unit_description},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityRulerMarkerType]`
+    pub fn accessibilityRulerMarkerType(self: Self) AccessibilityRulerMarkerType {
+        return self.object.msgSend(
+            AccessibilityRulerMarkerType,
+            "accessibilityRulerMarkerType",
+            .{},
+        );
+    }
+
+    /// `-[NSAccessibility setAccessibilityRulerMarkerType:]`
+    pub fn setAccessibilityRulerMarkerType(
+        self: Self,
+        accessibility_ruler_marker_type: AccessibilityRulerMarkerType,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityRulerMarkerType:",
+            .{accessibility_ruler_marker_type},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityMarkerTypeDescription]`
+    pub fn accessibilityMarkerTypeDescription(self: Self) ?foundation.String {
+        return self.object.msgSend(?foundation.String, "accessibilityMarkerTypeDescription", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityMarkerTypeDescription:]`
+    pub fn setAccessibilityMarkerTypeDescription(
+        self: Self,
+        accessibility_marker_type_description: ?foundation.String,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityMarkerTypeDescription:",
+            .{accessibility_marker_type_description},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityHorizontalScrollBar]`
+    pub fn accessibilityHorizontalScrollBar(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "accessibilityHorizontalScrollBar", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityHorizontalScrollBar:]`
+    pub fn setAccessibilityHorizontalScrollBar(
+        self: Self,
+        accessibility_horizontal_scroll_bar: ?objc.Object,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityHorizontalScrollBar:",
+            .{accessibility_horizontal_scroll_bar},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityVerticalScrollBar]`
+    pub fn accessibilityVerticalScrollBar(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "accessibilityVerticalScrollBar", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityVerticalScrollBar:]`
+    pub fn setAccessibilityVerticalScrollBar(
+        self: Self,
+        accessibility_vertical_scroll_bar: ?objc.Object,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityVerticalScrollBar:",
+            .{accessibility_vertical_scroll_bar},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityAllowedValues]`
+    pub fn accessibilityAllowedValues(self: Self) ?foundation.Array(foundation.Number) {
+        return self.object.msgSend(
+            ?foundation.Array(foundation.Number),
+            "accessibilityAllowedValues",
+            .{},
+        );
+    }
+
+    /// `-[NSAccessibility setAccessibilityAllowedValues:]`
+    pub fn setAccessibilityAllowedValues(
+        self: Self,
+        accessibility_allowed_values: ?foundation.Array(foundation.Number),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityAllowedValues:",
+            .{accessibility_allowed_values},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityLabelUIElements]`
+    pub fn accessibilityLabelUIElements(self: Self) ?foundation.Array(objc.Object) {
+        return self.object.msgSend(
+            ?foundation.Array(objc.Object),
+            "accessibilityLabelUIElements",
+            .{},
+        );
+    }
+
+    /// `-[NSAccessibility setAccessibilityLabelUIElements:]`
+    pub fn setAccessibilityLabelUIElements(
+        self: Self,
+        accessibility_label_ui_elements: ?foundation.Array(objc.Object),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityLabelUIElements:",
+            .{accessibility_label_ui_elements},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityLabelValue]`
+    pub fn accessibilityLabelValue(self: Self) f32 {
+        return self.object.msgSend(f32, "accessibilityLabelValue", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityLabelValue:]`
+    pub fn setAccessibilityLabelValue(self: Self, accessibility_label_value: f32) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityLabelValue:",
+            .{accessibility_label_value},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilitySplitters]`
+    pub fn accessibilitySplitters(self: Self) ?foundation.Array(objc.Object) {
+        return self.object.msgSend(?foundation.Array(objc.Object), "accessibilitySplitters", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilitySplitters:]`
+    pub fn setAccessibilitySplitters(
+        self: Self,
+        accessibility_splitters: ?foundation.Array(objc.Object),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilitySplitters:",
+            .{accessibility_splitters},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityDecrementButton]`
+    pub fn accessibilityDecrementButton(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "accessibilityDecrementButton", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityDecrementButton:]`
+    pub fn setAccessibilityDecrementButton(
+        self: Self,
+        accessibility_decrement_button: ?objc.Object,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityDecrementButton:",
+            .{accessibility_decrement_button},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityIncrementButton]`
+    pub fn accessibilityIncrementButton(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "accessibilityIncrementButton", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityIncrementButton:]`
+    pub fn setAccessibilityIncrementButton(
+        self: Self,
+        accessibility_increment_button: ?objc.Object,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityIncrementButton:",
+            .{accessibility_increment_button},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityTabs]`
+    pub fn accessibilityTabs(self: Self) ?foundation.Array(objc.Object) {
+        return self.object.msgSend(?foundation.Array(objc.Object), "accessibilityTabs", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityTabs:]`
+    pub fn setAccessibilityTabs(
+        self: Self,
+        accessibility_tabs: ?foundation.Array(objc.Object),
+    ) void {
+        return self.object.msgSend(void, "setAccessibilityTabs:", .{accessibility_tabs});
+    }
+
+    /// `-[NSAccessibility accessibilityHeader]`
+    pub fn accessibilityHeader(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "accessibilityHeader", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityHeader:]`
+    pub fn setAccessibilityHeader(self: Self, accessibility_header: ?objc.Object) void {
+        return self.object.msgSend(void, "setAccessibilityHeader:", .{accessibility_header});
+    }
+
+    /// `-[NSAccessibility accessibilityColumnCount]`
+    pub fn accessibilityColumnCount(self: Self) objc.Integer {
+        return self.object.msgSend(objc.Integer, "accessibilityColumnCount", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityColumnCount:]`
+    pub fn setAccessibilityColumnCount(self: Self, accessibility_column_count: objc.Integer) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityColumnCount:",
+            .{accessibility_column_count},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityRowCount]`
+    pub fn accessibilityRowCount(self: Self) objc.Integer {
+        return self.object.msgSend(objc.Integer, "accessibilityRowCount", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityRowCount:]`
+    pub fn setAccessibilityRowCount(self: Self, accessibility_row_count: objc.Integer) void {
+        return self.object.msgSend(void, "setAccessibilityRowCount:", .{accessibility_row_count});
+    }
+
+    /// `-[NSAccessibility accessibilityIndex]`
+    pub fn accessibilityIndex(self: Self) objc.Integer {
+        return self.object.msgSend(objc.Integer, "accessibilityIndex", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityIndex:]`
+    pub fn setAccessibilityIndex(self: Self, accessibility_index: objc.Integer) void {
+        return self.object.msgSend(void, "setAccessibilityIndex:", .{accessibility_index});
+    }
+
+    /// `-[NSAccessibility accessibilityColumns]`
+    pub fn accessibilityColumns(self: Self) ?foundation.Array(objc.Object) {
+        return self.object.msgSend(?foundation.Array(objc.Object), "accessibilityColumns", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityColumns:]`
+    pub fn setAccessibilityColumns(
+        self: Self,
+        accessibility_columns: ?foundation.Array(objc.Object),
+    ) void {
+        return self.object.msgSend(void, "setAccessibilityColumns:", .{accessibility_columns});
+    }
+
+    /// `-[NSAccessibility accessibilityRows]`
+    pub fn accessibilityRows(self: Self) ?foundation.Array(objc.Object) {
+        return self.object.msgSend(?foundation.Array(objc.Object), "accessibilityRows", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityRows:]`
+    pub fn setAccessibilityRows(
+        self: Self,
+        accessibility_rows: ?foundation.Array(objc.Object),
+    ) void {
+        return self.object.msgSend(void, "setAccessibilityRows:", .{accessibility_rows});
+    }
+
+    /// `-[NSAccessibility accessibilityVisibleRows]`
+    pub fn accessibilityVisibleRows(self: Self) ?foundation.Array(objc.Object) {
+        return self.object.msgSend(?foundation.Array(objc.Object), "accessibilityVisibleRows", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityVisibleRows:]`
+    pub fn setAccessibilityVisibleRows(
+        self: Self,
+        accessibility_visible_rows: ?foundation.Array(objc.Object),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityVisibleRows:",
+            .{accessibility_visible_rows},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilitySelectedRows]`
+    pub fn accessibilitySelectedRows(self: Self) ?foundation.Array(objc.Object) {
+        return self.object.msgSend(
+            ?foundation.Array(objc.Object),
+            "accessibilitySelectedRows",
+            .{},
+        );
+    }
+
+    /// `-[NSAccessibility setAccessibilitySelectedRows:]`
+    pub fn setAccessibilitySelectedRows(
+        self: Self,
+        accessibility_selected_rows: ?foundation.Array(objc.Object),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilitySelectedRows:",
+            .{accessibility_selected_rows},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityVisibleColumns]`
+    pub fn accessibilityVisibleColumns(self: Self) ?foundation.Array(objc.Object) {
+        return self.object.msgSend(
+            ?foundation.Array(objc.Object),
+            "accessibilityVisibleColumns",
+            .{},
+        );
+    }
+
+    /// `-[NSAccessibility setAccessibilityVisibleColumns:]`
+    pub fn setAccessibilityVisibleColumns(
+        self: Self,
+        accessibility_visible_columns: ?foundation.Array(objc.Object),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityVisibleColumns:",
+            .{accessibility_visible_columns},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilitySelectedColumns]`
+    pub fn accessibilitySelectedColumns(self: Self) ?foundation.Array(objc.Object) {
+        return self.object.msgSend(
+            ?foundation.Array(objc.Object),
+            "accessibilitySelectedColumns",
+            .{},
+        );
+    }
+
+    /// `-[NSAccessibility setAccessibilitySelectedColumns:]`
+    pub fn setAccessibilitySelectedColumns(
+        self: Self,
+        accessibility_selected_columns: ?foundation.Array(objc.Object),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilitySelectedColumns:",
+            .{accessibility_selected_columns},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilitySortDirection]`
+    pub fn accessibilitySortDirection(self: Self) AccessibilitySortDirection {
+        return self.object.msgSend(AccessibilitySortDirection, "accessibilitySortDirection", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilitySortDirection:]`
+    pub fn setAccessibilitySortDirection(
+        self: Self,
+        accessibility_sort_direction: AccessibilitySortDirection,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilitySortDirection:",
+            .{accessibility_sort_direction},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityRowHeaderUIElements]`
+    pub fn accessibilityRowHeaderUIElements(self: Self) ?foundation.Array(objc.Object) {
+        return self.object.msgSend(
+            ?foundation.Array(objc.Object),
+            "accessibilityRowHeaderUIElements",
+            .{},
+        );
+    }
+
+    /// `-[NSAccessibility setAccessibilityRowHeaderUIElements:]`
+    pub fn setAccessibilityRowHeaderUIElements(
+        self: Self,
+        accessibility_row_header_ui_elements: ?foundation.Array(objc.Object),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityRowHeaderUIElements:",
+            .{accessibility_row_header_ui_elements},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilitySelectedCells]`
+    pub fn accessibilitySelectedCells(self: Self) ?foundation.Array(objc.Object) {
+        return self.object.msgSend(
+            ?foundation.Array(objc.Object),
+            "accessibilitySelectedCells",
+            .{},
+        );
+    }
+
+    /// `-[NSAccessibility setAccessibilitySelectedCells:]`
+    pub fn setAccessibilitySelectedCells(
+        self: Self,
+        accessibility_selected_cells: ?foundation.Array(objc.Object),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilitySelectedCells:",
+            .{accessibility_selected_cells},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityVisibleCells]`
+    pub fn accessibilityVisibleCells(self: Self) ?foundation.Array(objc.Object) {
+        return self.object.msgSend(
+            ?foundation.Array(objc.Object),
+            "accessibilityVisibleCells",
+            .{},
+        );
+    }
+
+    /// `-[NSAccessibility setAccessibilityVisibleCells:]`
+    pub fn setAccessibilityVisibleCells(
+        self: Self,
+        accessibility_visible_cells: ?foundation.Array(objc.Object),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityVisibleCells:",
+            .{accessibility_visible_cells},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityColumnHeaderUIElements]`
+    pub fn accessibilityColumnHeaderUIElements(self: Self) ?foundation.Array(objc.Object) {
+        return self.object.msgSend(
+            ?foundation.Array(objc.Object),
+            "accessibilityColumnHeaderUIElements",
+            .{},
+        );
+    }
+
+    /// `-[NSAccessibility setAccessibilityColumnHeaderUIElements:]`
+    pub fn setAccessibilityColumnHeaderUIElements(
+        self: Self,
+        accessibility_column_header_ui_elements: ?foundation.Array(objc.Object),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityColumnHeaderUIElements:",
+            .{accessibility_column_header_ui_elements},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityRowIndexRange]`
+    pub fn accessibilityRowIndexRange(self: Self) objc.Range {
+        return self.object.msgSend(objc.Range, "accessibilityRowIndexRange", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityRowIndexRange:]`
+    pub fn setAccessibilityRowIndexRange(
+        self: Self,
+        accessibility_row_index_range: objc.Range,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityRowIndexRange:",
+            .{accessibility_row_index_range},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityColumnIndexRange]`
+    pub fn accessibilityColumnIndexRange(self: Self) objc.Range {
+        return self.object.msgSend(objc.Range, "accessibilityColumnIndexRange", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityColumnIndexRange:]`
+    pub fn setAccessibilityColumnIndexRange(
+        self: Self,
+        accessibility_column_index_range: objc.Range,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityColumnIndexRange:",
+            .{accessibility_column_index_range},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityInsertionPointLineNumber]`
+    pub fn accessibilityInsertionPointLineNumber(self: Self) objc.Integer {
+        return self.object.msgSend(objc.Integer, "accessibilityInsertionPointLineNumber", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityInsertionPointLineNumber:]`
+    pub fn setAccessibilityInsertionPointLineNumber(
+        self: Self,
+        accessibility_insertion_point_line_number: objc.Integer,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityInsertionPointLineNumber:",
+            .{accessibility_insertion_point_line_number},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilitySharedCharacterRange]`
+    pub fn accessibilitySharedCharacterRange(self: Self) objc.Range {
+        return self.object.msgSend(objc.Range, "accessibilitySharedCharacterRange", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilitySharedCharacterRange:]`
+    pub fn setAccessibilitySharedCharacterRange(
+        self: Self,
+        accessibility_shared_character_range: objc.Range,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilitySharedCharacterRange:",
+            .{accessibility_shared_character_range},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilitySharedTextUIElements]`
+    pub fn accessibilitySharedTextUIElements(self: Self) ?foundation.Array(objc.Object) {
+        return self.object.msgSend(
+            ?foundation.Array(objc.Object),
+            "accessibilitySharedTextUIElements",
+            .{},
+        );
+    }
+
+    /// `-[NSAccessibility setAccessibilitySharedTextUIElements:]`
+    pub fn setAccessibilitySharedTextUIElements(
+        self: Self,
+        accessibility_shared_text_ui_elements: ?foundation.Array(objc.Object),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilitySharedTextUIElements:",
+            .{accessibility_shared_text_ui_elements},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityVisibleCharacterRange]`
+    pub fn accessibilityVisibleCharacterRange(self: Self) objc.Range {
+        return self.object.msgSend(objc.Range, "accessibilityVisibleCharacterRange", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityVisibleCharacterRange:]`
+    pub fn setAccessibilityVisibleCharacterRange(
+        self: Self,
+        accessibility_visible_character_range: objc.Range,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityVisibleCharacterRange:",
+            .{accessibility_visible_character_range},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityNumberOfCharacters]`
+    pub fn accessibilityNumberOfCharacters(self: Self) objc.Integer {
+        return self.object.msgSend(objc.Integer, "accessibilityNumberOfCharacters", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityNumberOfCharacters:]`
+    pub fn setAccessibilityNumberOfCharacters(
+        self: Self,
+        accessibility_number_of_characters: objc.Integer,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityNumberOfCharacters:",
+            .{accessibility_number_of_characters},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilitySelectedText]`
+    pub fn accessibilitySelectedText(self: Self) ?foundation.String {
+        return self.object.msgSend(?foundation.String, "accessibilitySelectedText", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilitySelectedText:]`
+    pub fn setAccessibilitySelectedText(
+        self: Self,
+        accessibility_selected_text: ?foundation.String,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilitySelectedText:",
+            .{accessibility_selected_text},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilitySelectedTextRange]`
+    pub fn accessibilitySelectedTextRange(self: Self) objc.Range {
+        return self.object.msgSend(objc.Range, "accessibilitySelectedTextRange", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilitySelectedTextRange:]`
+    pub fn setAccessibilitySelectedTextRange(
+        self: Self,
+        accessibility_selected_text_range: objc.Range,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilitySelectedTextRange:",
+            .{accessibility_selected_text_range},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilitySelectedTextRanges]`
+    pub fn accessibilitySelectedTextRanges(self: Self) ?foundation.Array(objc.Object) {
+        return self.object.msgSend(
+            ?foundation.Array(objc.Object),
+            "accessibilitySelectedTextRanges",
+            .{},
+        );
+    }
+
+    /// `-[NSAccessibility setAccessibilitySelectedTextRanges:]`
+    pub fn setAccessibilitySelectedTextRanges(
+        self: Self,
+        accessibility_selected_text_ranges: ?foundation.Array(objc.Object),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilitySelectedTextRanges:",
+            .{accessibility_selected_text_ranges},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityToolbarButton]`
+    pub fn accessibilityToolbarButton(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "accessibilityToolbarButton", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityToolbarButton:]`
+    pub fn setAccessibilityToolbarButton(
+        self: Self,
+        accessibility_toolbar_button: ?objc.Object,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityToolbarButton:",
+            .{accessibility_toolbar_button},
+        );
+    }
+
+    /// `-[NSAccessibility isAccessibilityModal]`
+    pub fn isAccessibilityModal(self: Self) bool {
+        return self.object.msgSend(bool, "isAccessibilityModal", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityModal:]`
+    pub fn setAccessibilityModal(self: Self, accessibility_modal: bool) void {
+        return self.object.msgSend(void, "setAccessibilityModal:", .{accessibility_modal});
+    }
+
+    /// `-[NSAccessibility accessibilityProxy]`
+    pub fn accessibilityProxy(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "accessibilityProxy", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityProxy:]`
+    pub fn setAccessibilityProxy(self: Self, accessibility_proxy: ?objc.Object) void {
+        return self.object.msgSend(void, "setAccessibilityProxy:", .{accessibility_proxy});
+    }
+
+    /// `-[NSAccessibility isAccessibilityMain]`
+    pub fn isAccessibilityMain(self: Self) bool {
+        return self.object.msgSend(bool, "isAccessibilityMain", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityMain:]`
+    pub fn setAccessibilityMain(self: Self, accessibility_main: bool) void {
+        return self.object.msgSend(void, "setAccessibilityMain:", .{accessibility_main});
+    }
+
+    /// `-[NSAccessibility accessibilityFullScreenButton]`
+    pub fn accessibilityFullScreenButton(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "accessibilityFullScreenButton", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityFullScreenButton:]`
+    pub fn setAccessibilityFullScreenButton(
+        self: Self,
+        accessibility_full_screen_button: ?objc.Object,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityFullScreenButton:",
+            .{accessibility_full_screen_button},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityGrowArea]`
+    pub fn accessibilityGrowArea(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "accessibilityGrowArea", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityGrowArea:]`
+    pub fn setAccessibilityGrowArea(self: Self, accessibility_grow_area: ?objc.Object) void {
+        return self.object.msgSend(void, "setAccessibilityGrowArea:", .{accessibility_grow_area});
+    }
+
+    /// `-[NSAccessibility accessibilityDocument]`
+    pub fn accessibilityDocument(self: Self) ?foundation.String {
+        return self.object.msgSend(?foundation.String, "accessibilityDocument", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityDocument:]`
+    pub fn setAccessibilityDocument(self: Self, accessibility_document: ?foundation.String) void {
+        return self.object.msgSend(void, "setAccessibilityDocument:", .{accessibility_document});
+    }
+
+    /// `-[NSAccessibility accessibilityDefaultButton]`
+    pub fn accessibilityDefaultButton(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "accessibilityDefaultButton", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityDefaultButton:]`
+    pub fn setAccessibilityDefaultButton(
+        self: Self,
+        accessibility_default_button: ?objc.Object,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityDefaultButton:",
+            .{accessibility_default_button},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityCloseButton]`
+    pub fn accessibilityCloseButton(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "accessibilityCloseButton", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityCloseButton:]`
+    pub fn setAccessibilityCloseButton(self: Self, accessibility_close_button: ?objc.Object) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityCloseButton:",
+            .{accessibility_close_button},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityZoomButton]`
+    pub fn accessibilityZoomButton(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "accessibilityZoomButton", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityZoomButton:]`
+    pub fn setAccessibilityZoomButton(self: Self, accessibility_zoom_button: ?objc.Object) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityZoomButton:",
+            .{accessibility_zoom_button},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityMinimizeButton]`
+    pub fn accessibilityMinimizeButton(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "accessibilityMinimizeButton", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityMinimizeButton:]`
+    pub fn setAccessibilityMinimizeButton(
+        self: Self,
+        accessibility_minimize_button: ?objc.Object,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityMinimizeButton:",
+            .{accessibility_minimize_button},
+        );
+    }
+
+    /// `-[NSAccessibility isAccessibilityMinimized]`
+    pub fn isAccessibilityMinimized(self: Self) bool {
+        return self.object.msgSend(bool, "isAccessibilityMinimized", .{});
+    }
+
+    /// `-[NSAccessibility setAccessibilityMinimized:]`
+    pub fn setAccessibilityMinimized(self: Self, accessibility_minimized: bool) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityMinimized:",
+            .{accessibility_minimized},
+        );
+    }
+
+    /// `-[NSAccessibility accessibilityCustomActions]`
+    pub fn accessibilityCustomActions(self: Self) ?foundation.Array(AccessibilityCustomAction) {
+        return self.object.msgSend(
+            ?foundation.Array(AccessibilityCustomAction),
+            "accessibilityCustomActions",
+            .{},
+        );
+    }
+
+    /// `-[NSAccessibility setAccessibilityCustomActions:]`
+    pub fn setAccessibilityCustomActions(
+        self: Self,
+        accessibility_custom_actions: ?foundation.Array(AccessibilityCustomAction),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAccessibilityCustomActions:",
+            .{accessibility_custom_actions},
+        );
+    }
+
+    /// Each method's signature, for `objc.Subclass` to check overrides against.
+    pub const signatures = struct {
+        pub const @"-accessibilityLayoutPointForScreenPoint:" = fn (cg.Point) cg.Point;
+        pub const @"-accessibilityLayoutSizeForScreenSize:" = fn (cg.Size) cg.Size;
+        pub const @"-accessibilityScreenPointForLayoutPoint:" = fn (cg.Point) cg.Point;
+        pub const @"-accessibilityScreenSizeForLayoutSize:" = fn (cg.Size) cg.Size;
+        pub const @"-accessibilityCellForColumn:row:" = fn (
+            objc.Integer,
+            objc.Integer,
+        ) ?objc.Object;
+        pub const @"-accessibilityAttributedStringForRange:" = fn (
+            objc.Range,
+        ) ?foundation.all.AttributedString;
+        pub const @"-accessibilityRangeForLine:" = fn (objc.Integer) objc.Range;
+        pub const @"-accessibilityStringForRange:" = fn (objc.Range) ?foundation.String;
+        pub const @"-accessibilityRangeForPosition:" = fn (cg.Point) objc.Range;
+        pub const @"-accessibilityRangeForIndex:" = fn (objc.Integer) objc.Range;
+        pub const @"-accessibilityFrameForRange:" = fn (objc.Range) cg.Rect;
+        pub const @"-accessibilityRTFForRange:" = fn (objc.Range) ?foundation.Data;
+        pub const @"-accessibilityStyleRangeForIndex:" = fn (objc.Integer) objc.Range;
+        pub const @"-accessibilityLineForIndex:" = fn (objc.Integer) objc.Integer;
+        pub const @"-accessibilityPerformCancel" = fn () bool;
+        pub const @"-accessibilityPerformConfirm" = fn () bool;
+        pub const @"-accessibilityPerformDecrement" = fn () bool;
+        pub const @"-accessibilityPerformDelete" = fn () bool;
+        pub const @"-accessibilityPerformIncrement" = fn () bool;
+        pub const @"-accessibilityPerformPick" = fn () bool;
+        pub const @"-accessibilityPerformPress" = fn () bool;
+        pub const @"-accessibilityPerformRaise" = fn () bool;
+        pub const @"-accessibilityPerformShowAlternateUI" = fn () bool;
+        pub const @"-accessibilityPerformShowDefaultUI" = fn () bool;
+        pub const @"-accessibilityPerformShowMenu" = fn () bool;
+        pub const @"-isAccessibilitySelectorAllowed:" = fn (objc.Sel) bool;
+        pub const @"-isAccessibilityElement" = fn () bool;
+        pub const @"-setAccessibilityElement:" = fn (bool) void;
+        pub const @"-accessibilityFrame" = fn () cg.Rect;
+        pub const @"-setAccessibilityFrame:" = fn (cg.Rect) void;
+        pub const @"-isAccessibilityFocused" = fn () bool;
+        pub const @"-setAccessibilityFocused:" = fn (bool) void;
+        pub const @"-accessibilityActivationPoint" = fn () cg.Point;
+        pub const @"-setAccessibilityActivationPoint:" = fn (cg.Point) void;
+        pub const @"-accessibilityTopLevelUIElement" = fn () ?objc.Object;
+        pub const @"-setAccessibilityTopLevelUIElement:" = fn (?objc.Object) void;
+        pub const @"-accessibilityURL" = fn () ?foundation.Url;
+        pub const @"-setAccessibilityURL:" = fn (?foundation.Url) void;
+        pub const @"-accessibilityValue" = fn () ?objc.Object;
+        pub const @"-setAccessibilityValue:" = fn (?objc.Object) void;
+        pub const @"-accessibilityValueDescription" = fn () ?foundation.String;
+        pub const @"-setAccessibilityValueDescription:" = fn (?foundation.String) void;
+        pub const @"-accessibilityVisibleChildren" = fn () ?foundation.Array(objc.Object);
+        pub const @"-setAccessibilityVisibleChildren:" = fn (?foundation.Array(objc.Object)) void;
+        pub const @"-accessibilitySubrole" = fn () ?AccessibilitySubrole;
+        pub const @"-setAccessibilitySubrole:" = fn (?AccessibilitySubrole) void;
+        pub const @"-accessibilityTitle" = fn () ?foundation.String;
+        pub const @"-setAccessibilityTitle:" = fn (?foundation.String) void;
+        pub const @"-accessibilityTitleUIElement" = fn () ?objc.Object;
+        pub const @"-setAccessibilityTitleUIElement:" = fn (?objc.Object) void;
+        pub const @"-accessibilityNextContents" = fn () ?foundation.Array(objc.Object);
+        pub const @"-setAccessibilityNextContents:" = fn (?foundation.Array(objc.Object)) void;
+        pub const @"-accessibilityOrientation" = fn () AccessibilityOrientation;
+        pub const @"-setAccessibilityOrientation:" = fn (AccessibilityOrientation) void;
+        pub const @"-accessibilityOverflowButton" = fn () ?objc.Object;
+        pub const @"-setAccessibilityOverflowButton:" = fn (?objc.Object) void;
+        pub const @"-accessibilityParent" = fn () ?objc.Object;
+        pub const @"-setAccessibilityParent:" = fn (?objc.Object) void;
+        pub const @"-accessibilityPlaceholderValue" = fn () ?foundation.String;
+        pub const @"-setAccessibilityPlaceholderValue:" = fn (?foundation.String) void;
+        pub const @"-accessibilityPreviousContents" = fn () ?foundation.Array(objc.Object);
+        pub const @"-setAccessibilityPreviousContents:" = fn (?foundation.Array(objc.Object)) void;
+        pub const @"-accessibilityRole" = fn () ?AccessibilityRole;
+        pub const @"-setAccessibilityRole:" = fn (?AccessibilityRole) void;
+        pub const @"-accessibilityRoleDescription" = fn () ?foundation.String;
+        pub const @"-setAccessibilityRoleDescription:" = fn (?foundation.String) void;
+        pub const @"-accessibilitySearchButton" = fn () ?objc.Object;
+        pub const @"-setAccessibilitySearchButton:" = fn (?objc.Object) void;
+        pub const @"-accessibilitySearchMenu" = fn () ?objc.Object;
+        pub const @"-setAccessibilitySearchMenu:" = fn (?objc.Object) void;
+        pub const @"-isAccessibilitySelected" = fn () bool;
+        pub const @"-setAccessibilitySelected:" = fn (bool) void;
+        pub const @"-accessibilitySelectedChildren" = fn () ?foundation.Array(objc.Object);
+        pub const @"-setAccessibilitySelectedChildren:" = fn (?foundation.Array(objc.Object)) void;
+        pub const @"-accessibilityServesAsTitleForUIElements" =
+            fn () ?foundation.Array(objc.Object);
+        pub const @"-setAccessibilityServesAsTitleForUIElements:" = fn (
+            ?foundation.Array(objc.Object),
+        ) void;
+        pub const @"-accessibilityShownMenu" = fn () ?objc.Object;
+        pub const @"-setAccessibilityShownMenu:" = fn (?objc.Object) void;
+        pub const @"-accessibilityMinValue" = fn () ?objc.Object;
+        pub const @"-setAccessibilityMinValue:" = fn (?objc.Object) void;
+        pub const @"-accessibilityMaxValue" = fn () ?objc.Object;
+        pub const @"-setAccessibilityMaxValue:" = fn (?objc.Object) void;
+        pub const @"-accessibilityLinkedUIElements" = fn () ?foundation.Array(objc.Object);
+        pub const @"-setAccessibilityLinkedUIElements:" = fn (?foundation.Array(objc.Object)) void;
+        pub const @"-accessibilityWindow" = fn () ?objc.Object;
+        pub const @"-setAccessibilityWindow:" = fn (?objc.Object) void;
+        pub const @"-accessibilityIdentifier" = fn () ?foundation.String;
+        pub const @"-setAccessibilityIdentifier:" = fn (?foundation.String) void;
+        pub const @"-accessibilityHelp" = fn () ?foundation.String;
+        pub const @"-setAccessibilityHelp:" = fn (?foundation.String) void;
+        pub const @"-accessibilityFilename" = fn () ?foundation.String;
+        pub const @"-setAccessibilityFilename:" = fn (?foundation.String) void;
+        pub const @"-isAccessibilityExpanded" = fn () bool;
+        pub const @"-setAccessibilityExpanded:" = fn (bool) void;
+        pub const @"-isAccessibilityEdited" = fn () bool;
+        pub const @"-setAccessibilityEdited:" = fn (bool) void;
+        pub const @"-isAccessibilityEnabled" = fn () bool;
+        pub const @"-setAccessibilityEnabled:" = fn (bool) void;
+        pub const @"-accessibilityChildren" = fn () ?foundation.Array(objc.Object);
+        pub const @"-setAccessibilityChildren:" = fn (?foundation.Array(objc.Object)) void;
+        pub const @"-accessibilityChildrenInNavigationOrder" = fn () ?foundation.Array(objc.Object);
+        pub const @"-setAccessibilityChildrenInNavigationOrder:" = fn (
+            ?foundation.Array(objc.Object),
+        ) void;
+        pub const @"-accessibilityClearButton" = fn () ?objc.Object;
+        pub const @"-setAccessibilityClearButton:" = fn (?objc.Object) void;
+        pub const @"-accessibilityCancelButton" = fn () ?objc.Object;
+        pub const @"-setAccessibilityCancelButton:" = fn (?objc.Object) void;
+        pub const @"-isAccessibilityProtectedContent" = fn () bool;
+        pub const @"-setAccessibilityProtectedContent:" = fn (bool) void;
+        pub const @"-accessibilityContents" = fn () ?foundation.Array(objc.Object);
+        pub const @"-setAccessibilityContents:" = fn (?foundation.Array(objc.Object)) void;
+        pub const @"-accessibilityLabel" = fn () ?foundation.String;
+        pub const @"-setAccessibilityLabel:" = fn (?foundation.String) void;
+        pub const @"-isAccessibilityAlternateUIVisible" = fn () bool;
+        pub const @"-setAccessibilityAlternateUIVisible:" = fn (bool) void;
+        pub const @"-accessibilitySharedFocusElements" = fn () ?foundation.Array(objc.Object);
+        pub const @"-setAccessibilitySharedFocusElements:" = fn (
+            ?foundation.Array(objc.Object),
+        ) void;
+        pub const @"-isAccessibilityRequired" = fn () bool;
+        pub const @"-setAccessibilityRequired:" = fn (bool) void;
+        pub const @"-accessibilityCustomRotors" = fn () foundation.Array(objc.Object);
+        pub const @"-setAccessibilityCustomRotors:" = fn (foundation.Array(objc.Object)) void;
+        pub const @"-accessibilityUserInputLabels" = fn () ?foundation.Array(foundation.String);
+        pub const @"-setAccessibilityUserInputLabels:" = fn (
+            ?foundation.Array(foundation.String),
+        ) void;
+        pub const @"-accessibilityAttributedUserInputLabels" =
+            fn () ?foundation.Array(foundation.all.AttributedString);
+        pub const @"-setAccessibilityAttributedUserInputLabels:" = fn (
+            ?foundation.Array(foundation.all.AttributedString),
+        ) void;
+        pub const @"-accessibilityApplicationFocusedUIElement" = fn () ?objc.Object;
+        pub const @"-setAccessibilityApplicationFocusedUIElement:" = fn (?objc.Object) void;
+        pub const @"-accessibilityMainWindow" = fn () ?objc.Object;
+        pub const @"-setAccessibilityMainWindow:" = fn (?objc.Object) void;
+        pub const @"-isAccessibilityHidden" = fn () bool;
+        pub const @"-setAccessibilityHidden:" = fn (bool) void;
+        pub const @"-isAccessibilityFrontmost" = fn () bool;
+        pub const @"-setAccessibilityFrontmost:" = fn (bool) void;
+        pub const @"-accessibilityFocusedWindow" = fn () ?objc.Object;
+        pub const @"-setAccessibilityFocusedWindow:" = fn (?objc.Object) void;
+        pub const @"-accessibilityWindows" = fn () ?foundation.Array(objc.Object);
+        pub const @"-setAccessibilityWindows:" = fn (?foundation.Array(objc.Object)) void;
+        pub const @"-accessibilityExtrasMenuBar" = fn () ?objc.Object;
+        pub const @"-setAccessibilityExtrasMenuBar:" = fn (?objc.Object) void;
+        pub const @"-accessibilityMenuBar" = fn () ?objc.Object;
+        pub const @"-setAccessibilityMenuBar:" = fn (?objc.Object) void;
+        pub const @"-accessibilityColumnTitles" = fn () ?foundation.Array(objc.Object);
+        pub const @"-setAccessibilityColumnTitles:" = fn (?foundation.Array(objc.Object)) void;
+        pub const @"-isAccessibilityOrderedByRow" = fn () bool;
+        pub const @"-setAccessibilityOrderedByRow:" = fn (bool) void;
+        pub const @"-accessibilityHorizontalUnits" = fn () AccessibilityUnits;
+        pub const @"-setAccessibilityHorizontalUnits:" = fn (AccessibilityUnits) void;
+        pub const @"-accessibilityVerticalUnits" = fn () AccessibilityUnits;
+        pub const @"-setAccessibilityVerticalUnits:" = fn (AccessibilityUnits) void;
+        pub const @"-accessibilityHorizontalUnitDescription" = fn () ?foundation.String;
+        pub const @"-setAccessibilityHorizontalUnitDescription:" = fn (?foundation.String) void;
+        pub const @"-accessibilityVerticalUnitDescription" = fn () ?foundation.String;
+        pub const @"-setAccessibilityVerticalUnitDescription:" = fn (?foundation.String) void;
+        pub const @"-accessibilityHandles" = fn () ?foundation.Array(objc.Object);
+        pub const @"-setAccessibilityHandles:" = fn (?foundation.Array(objc.Object)) void;
+        pub const @"-accessibilityWarningValue" = fn () ?objc.Object;
+        pub const @"-setAccessibilityWarningValue:" = fn (?objc.Object) void;
+        pub const @"-accessibilityCriticalValue" = fn () ?objc.Object;
+        pub const @"-setAccessibilityCriticalValue:" = fn (?objc.Object) void;
+        pub const @"-isAccessibilityDisclosed" = fn () bool;
+        pub const @"-setAccessibilityDisclosed:" = fn (bool) void;
+        pub const @"-accessibilityDisclosedByRow" = fn () ?objc.Object;
+        pub const @"-setAccessibilityDisclosedByRow:" = fn (?objc.Object) void;
+        pub const @"-accessibilityDisclosedRows" = fn () ?objc.Object;
+        pub const @"-setAccessibilityDisclosedRows:" = fn (?objc.Object) void;
+        pub const @"-accessibilityDisclosureLevel" = fn () objc.Integer;
+        pub const @"-setAccessibilityDisclosureLevel:" = fn (objc.Integer) void;
+        pub const @"-accessibilityMarkerUIElements" = fn () ?foundation.Array(objc.Object);
+        pub const @"-setAccessibilityMarkerUIElements:" = fn (?foundation.Array(objc.Object)) void;
+        pub const @"-accessibilityMarkerValues" = fn () ?objc.Object;
+        pub const @"-setAccessibilityMarkerValues:" = fn (?objc.Object) void;
+        pub const @"-accessibilityMarkerGroupUIElement" = fn () ?objc.Object;
+        pub const @"-setAccessibilityMarkerGroupUIElement:" = fn (?objc.Object) void;
+        pub const @"-accessibilityUnits" = fn () AccessibilityUnits;
+        pub const @"-setAccessibilityUnits:" = fn (AccessibilityUnits) void;
+        pub const @"-accessibilityUnitDescription" = fn () ?foundation.String;
+        pub const @"-setAccessibilityUnitDescription:" = fn (?foundation.String) void;
+        pub const @"-accessibilityRulerMarkerType" = fn () AccessibilityRulerMarkerType;
+        pub const @"-setAccessibilityRulerMarkerType:" = fn (AccessibilityRulerMarkerType) void;
+        pub const @"-accessibilityMarkerTypeDescription" = fn () ?foundation.String;
+        pub const @"-setAccessibilityMarkerTypeDescription:" = fn (?foundation.String) void;
+        pub const @"-accessibilityHorizontalScrollBar" = fn () ?objc.Object;
+        pub const @"-setAccessibilityHorizontalScrollBar:" = fn (?objc.Object) void;
+        pub const @"-accessibilityVerticalScrollBar" = fn () ?objc.Object;
+        pub const @"-setAccessibilityVerticalScrollBar:" = fn (?objc.Object) void;
+        pub const @"-accessibilityAllowedValues" = fn () ?foundation.Array(foundation.Number);
+        pub const @"-setAccessibilityAllowedValues:" = fn (
+            ?foundation.Array(foundation.Number),
+        ) void;
+        pub const @"-accessibilityLabelUIElements" = fn () ?foundation.Array(objc.Object);
+        pub const @"-setAccessibilityLabelUIElements:" = fn (?foundation.Array(objc.Object)) void;
+        pub const @"-accessibilityLabelValue" = fn () f32;
+        pub const @"-setAccessibilityLabelValue:" = fn (f32) void;
+        pub const @"-accessibilitySplitters" = fn () ?foundation.Array(objc.Object);
+        pub const @"-setAccessibilitySplitters:" = fn (?foundation.Array(objc.Object)) void;
+        pub const @"-accessibilityDecrementButton" = fn () ?objc.Object;
+        pub const @"-setAccessibilityDecrementButton:" = fn (?objc.Object) void;
+        pub const @"-accessibilityIncrementButton" = fn () ?objc.Object;
+        pub const @"-setAccessibilityIncrementButton:" = fn (?objc.Object) void;
+        pub const @"-accessibilityTabs" = fn () ?foundation.Array(objc.Object);
+        pub const @"-setAccessibilityTabs:" = fn (?foundation.Array(objc.Object)) void;
+        pub const @"-accessibilityHeader" = fn () ?objc.Object;
+        pub const @"-setAccessibilityHeader:" = fn (?objc.Object) void;
+        pub const @"-accessibilityColumnCount" = fn () objc.Integer;
+        pub const @"-setAccessibilityColumnCount:" = fn (objc.Integer) void;
+        pub const @"-accessibilityRowCount" = fn () objc.Integer;
+        pub const @"-setAccessibilityRowCount:" = fn (objc.Integer) void;
+        pub const @"-accessibilityIndex" = fn () objc.Integer;
+        pub const @"-setAccessibilityIndex:" = fn (objc.Integer) void;
+        pub const @"-accessibilityColumns" = fn () ?foundation.Array(objc.Object);
+        pub const @"-setAccessibilityColumns:" = fn (?foundation.Array(objc.Object)) void;
+        pub const @"-accessibilityRows" = fn () ?foundation.Array(objc.Object);
+        pub const @"-setAccessibilityRows:" = fn (?foundation.Array(objc.Object)) void;
+        pub const @"-accessibilityVisibleRows" = fn () ?foundation.Array(objc.Object);
+        pub const @"-setAccessibilityVisibleRows:" = fn (?foundation.Array(objc.Object)) void;
+        pub const @"-accessibilitySelectedRows" = fn () ?foundation.Array(objc.Object);
+        pub const @"-setAccessibilitySelectedRows:" = fn (?foundation.Array(objc.Object)) void;
+        pub const @"-accessibilityVisibleColumns" = fn () ?foundation.Array(objc.Object);
+        pub const @"-setAccessibilityVisibleColumns:" = fn (?foundation.Array(objc.Object)) void;
+        pub const @"-accessibilitySelectedColumns" = fn () ?foundation.Array(objc.Object);
+        pub const @"-setAccessibilitySelectedColumns:" = fn (?foundation.Array(objc.Object)) void;
+        pub const @"-accessibilitySortDirection" = fn () AccessibilitySortDirection;
+        pub const @"-setAccessibilitySortDirection:" = fn (AccessibilitySortDirection) void;
+        pub const @"-accessibilityRowHeaderUIElements" = fn () ?foundation.Array(objc.Object);
+        pub const @"-setAccessibilityRowHeaderUIElements:" = fn (
+            ?foundation.Array(objc.Object),
+        ) void;
+        pub const @"-accessibilitySelectedCells" = fn () ?foundation.Array(objc.Object);
+        pub const @"-setAccessibilitySelectedCells:" = fn (?foundation.Array(objc.Object)) void;
+        pub const @"-accessibilityVisibleCells" = fn () ?foundation.Array(objc.Object);
+        pub const @"-setAccessibilityVisibleCells:" = fn (?foundation.Array(objc.Object)) void;
+        pub const @"-accessibilityColumnHeaderUIElements" = fn () ?foundation.Array(objc.Object);
+        pub const @"-setAccessibilityColumnHeaderUIElements:" = fn (
+            ?foundation.Array(objc.Object),
+        ) void;
+        pub const @"-accessibilityRowIndexRange" = fn () objc.Range;
+        pub const @"-setAccessibilityRowIndexRange:" = fn (objc.Range) void;
+        pub const @"-accessibilityColumnIndexRange" = fn () objc.Range;
+        pub const @"-setAccessibilityColumnIndexRange:" = fn (objc.Range) void;
+        pub const @"-accessibilityInsertionPointLineNumber" = fn () objc.Integer;
+        pub const @"-setAccessibilityInsertionPointLineNumber:" = fn (objc.Integer) void;
+        pub const @"-accessibilitySharedCharacterRange" = fn () objc.Range;
+        pub const @"-setAccessibilitySharedCharacterRange:" = fn (objc.Range) void;
+        pub const @"-accessibilitySharedTextUIElements" = fn () ?foundation.Array(objc.Object);
+        pub const @"-setAccessibilitySharedTextUIElements:" = fn (
+            ?foundation.Array(objc.Object),
+        ) void;
+        pub const @"-accessibilityVisibleCharacterRange" = fn () objc.Range;
+        pub const @"-setAccessibilityVisibleCharacterRange:" = fn (objc.Range) void;
+        pub const @"-accessibilityNumberOfCharacters" = fn () objc.Integer;
+        pub const @"-setAccessibilityNumberOfCharacters:" = fn (objc.Integer) void;
+        pub const @"-accessibilitySelectedText" = fn () ?foundation.String;
+        pub const @"-setAccessibilitySelectedText:" = fn (?foundation.String) void;
+        pub const @"-accessibilitySelectedTextRange" = fn () objc.Range;
+        pub const @"-setAccessibilitySelectedTextRange:" = fn (objc.Range) void;
+        pub const @"-accessibilitySelectedTextRanges" = fn () ?foundation.Array(objc.Object);
+        pub const @"-setAccessibilitySelectedTextRanges:" = fn (
+            ?foundation.Array(objc.Object),
+        ) void;
+        pub const @"-accessibilityToolbarButton" = fn () ?objc.Object;
+        pub const @"-setAccessibilityToolbarButton:" = fn (?objc.Object) void;
+        pub const @"-isAccessibilityModal" = fn () bool;
+        pub const @"-setAccessibilityModal:" = fn (bool) void;
+        pub const @"-accessibilityProxy" = fn () ?objc.Object;
+        pub const @"-setAccessibilityProxy:" = fn (?objc.Object) void;
+        pub const @"-isAccessibilityMain" = fn () bool;
+        pub const @"-setAccessibilityMain:" = fn (bool) void;
+        pub const @"-accessibilityFullScreenButton" = fn () ?objc.Object;
+        pub const @"-setAccessibilityFullScreenButton:" = fn (?objc.Object) void;
+        pub const @"-accessibilityGrowArea" = fn () ?objc.Object;
+        pub const @"-setAccessibilityGrowArea:" = fn (?objc.Object) void;
+        pub const @"-accessibilityDocument" = fn () ?foundation.String;
+        pub const @"-setAccessibilityDocument:" = fn (?foundation.String) void;
+        pub const @"-accessibilityDefaultButton" = fn () ?objc.Object;
+        pub const @"-setAccessibilityDefaultButton:" = fn (?objc.Object) void;
+        pub const @"-accessibilityCloseButton" = fn () ?objc.Object;
+        pub const @"-setAccessibilityCloseButton:" = fn (?objc.Object) void;
+        pub const @"-accessibilityZoomButton" = fn () ?objc.Object;
+        pub const @"-setAccessibilityZoomButton:" = fn (?objc.Object) void;
+        pub const @"-accessibilityMinimizeButton" = fn () ?objc.Object;
+        pub const @"-setAccessibilityMinimizeButton:" = fn (?objc.Object) void;
+        pub const @"-isAccessibilityMinimized" = fn () bool;
+        pub const @"-setAccessibilityMinimized:" = fn (bool) void;
+        pub const @"-accessibilityCustomActions" =
+            fn () ?foundation.Array(AccessibilityCustomAction);
+        pub const @"-setAccessibilityCustomActions:" = fn (
+            ?foundation.Array(AccessibilityCustomAction),
+        ) void;
+    };
+};
+
+/// `NSAccessibilityRole`: a string that is one of the SDK's constants, or one of your own from `from`.
+pub const AccessibilityRole = extern struct {
+    object: objc.Object,
+
+    const Self = @This();
+
+    /// A string that has no constant here.
+    pub fn from(text: foundation.String) Self {
+        return .{ .object = text.object };
+    }
+
+    pub fn string(self: Self) foundation.String {
+        return .{ .object = self.object };
+    }
+
+    /// Whether both have the same text.
+    pub fn eql(self: Self, other: Self) bool {
+        return self.string().eql(other.string());
+    }
+
+    /// `NSAccessibilityUnknownRole`.
+    pub fn unknown() Self {
+        return accessibilityUnknownRole();
+    }
+
+    /// `NSAccessibilityButtonRole`.
+    pub fn button() Self {
+        return accessibilityButtonRole();
+    }
+
+    /// `NSAccessibilityRadioButtonRole`.
+    pub fn radioButton() Self {
+        return accessibilityRadioButtonRole();
+    }
+
+    /// `NSAccessibilityCheckBoxRole`.
+    pub fn checkBox() Self {
+        return accessibilityCheckBoxRole();
+    }
+
+    /// `NSAccessibilitySliderRole`.
+    pub fn slider() Self {
+        return accessibilitySliderRole();
+    }
+
+    /// `NSAccessibilityTabGroupRole`.
+    pub fn tabGroup() Self {
+        return accessibilityTabGroupRole();
+    }
+
+    /// `NSAccessibilityTextFieldRole`.
+    pub fn textField() Self {
+        return accessibilityTextFieldRole();
+    }
+
+    /// `NSAccessibilityStaticTextRole`.
+    pub fn staticText() Self {
+        return accessibilityStaticTextRole();
+    }
+
+    /// `NSAccessibilityTextAreaRole`.
+    pub fn textArea() Self {
+        return accessibilityTextAreaRole();
+    }
+
+    /// `NSAccessibilityScrollAreaRole`.
+    pub fn scrollArea() Self {
+        return accessibilityScrollAreaRole();
+    }
+
+    /// `NSAccessibilityPopUpButtonRole`.
+    pub fn popUpButton() Self {
+        return accessibilityPopUpButtonRole();
+    }
+
+    /// `NSAccessibilityMenuButtonRole`.
+    pub fn menuButton() Self {
+        return accessibilityMenuButtonRole();
+    }
+
+    /// `NSAccessibilityTableRole`.
+    pub fn table() Self {
+        return accessibilityTableRole();
+    }
+
+    /// `NSAccessibilityApplicationRole`.
+    pub fn application() Self {
+        return accessibilityApplicationRole();
+    }
+
+    /// `NSAccessibilityGroupRole`.
+    pub fn group() Self {
+        return accessibilityGroupRole();
+    }
+
+    /// `NSAccessibilityRadioGroupRole`.
+    pub fn radioGroup() Self {
+        return accessibilityRadioGroupRole();
+    }
+
+    /// `NSAccessibilityListRole`.
+    pub fn list() Self {
+        return accessibilityListRole();
+    }
+
+    /// `NSAccessibilityScrollBarRole`.
+    pub fn scrollBar() Self {
+        return accessibilityScrollBarRole();
+    }
+
+    /// `NSAccessibilityValueIndicatorRole`.
+    pub fn valueIndicator() Self {
+        return accessibilityValueIndicatorRole();
+    }
+
+    /// `NSAccessibilityImageRole`.
+    pub fn image() Self {
+        return accessibilityImageRole();
+    }
+
+    /// `NSAccessibilityMenuBarRole`.
+    pub fn menuBar() Self {
+        return accessibilityMenuBarRole();
+    }
+
+    /// `NSAccessibilityMenuBarItemRole`.
+    pub fn menuBarItem() Self {
+        return accessibilityMenuBarItemRole();
+    }
+
+    /// `NSAccessibilityMenuRole`.
+    pub fn menu() Self {
+        return accessibilityMenuRole();
+    }
+
+    /// `NSAccessibilityMenuItemRole`.
+    pub fn menuItem() Self {
+        return accessibilityMenuItemRole();
+    }
+
+    /// `NSAccessibilityColumnRole`.
+    pub fn column() Self {
+        return accessibilityColumnRole();
+    }
+
+    /// `NSAccessibilityRowRole`.
+    pub fn row() Self {
+        return accessibilityRowRole();
+    }
+
+    /// `NSAccessibilityToolbarRole`.
+    pub fn toolbar() Self {
+        return accessibilityToolbarRole();
+    }
+
+    /// `NSAccessibilityBusyIndicatorRole`.
+    pub fn busyIndicator() Self {
+        return accessibilityBusyIndicatorRole();
+    }
+
+    /// `NSAccessibilityProgressIndicatorRole`.
+    pub fn progressIndicator() Self {
+        return accessibilityProgressIndicatorRole();
+    }
+
+    /// `NSAccessibilityWindowRole`.
+    pub fn window() Self {
+        return accessibilityWindowRole();
+    }
+
+    /// `NSAccessibilityDrawerRole`.
+    pub fn drawer() Self {
+        return accessibilityDrawerRole();
+    }
+
+    /// `NSAccessibilitySystemWideRole`.
+    pub fn systemWide() Self {
+        return accessibilitySystemWideRole();
+    }
+
+    /// `NSAccessibilityOutlineRole`.
+    pub fn outline() Self {
+        return accessibilityOutlineRole();
+    }
+
+    /// `NSAccessibilityIncrementorRole`.
+    pub fn incrementor() Self {
+        return accessibilityIncrementorRole();
+    }
+
+    /// `NSAccessibilityBrowserRole`.
+    pub fn browser() Self {
+        return accessibilityBrowserRole();
+    }
+
+    /// `NSAccessibilityComboBoxRole`.
+    pub fn comboBox() Self {
+        return accessibilityComboBoxRole();
+    }
+
+    /// `NSAccessibilitySplitGroupRole`.
+    pub fn splitGroup() Self {
+        return accessibilitySplitGroupRole();
+    }
+
+    /// `NSAccessibilitySplitterRole`.
+    pub fn splitter() Self {
+        return accessibilitySplitterRole();
+    }
+
+    /// `NSAccessibilityColorWellRole`.
+    pub fn colorWell() Self {
+        return accessibilityColorWellRole();
+    }
+
+    /// `NSAccessibilityGrowAreaRole`.
+    pub fn growArea() Self {
+        return accessibilityGrowAreaRole();
+    }
+
+    /// `NSAccessibilitySheetRole`.
+    pub fn sheet() Self {
+        return accessibilitySheetRole();
+    }
+
+    /// `NSAccessibilityHelpTagRole`.
+    pub fn helpTag() Self {
+        return accessibilityHelpTagRole();
+    }
+
+    /// `NSAccessibilityMatteRole`.
+    pub fn matte() Self {
+        return accessibilityMatteRole();
+    }
+
+    /// `NSAccessibilityRulerRole`.
+    pub fn ruler() Self {
+        return accessibilityRulerRole();
+    }
+
+    /// `NSAccessibilityRulerMarkerRole`.
+    pub fn rulerMarker() Self {
+        return accessibilityRulerMarkerRole();
+    }
+
+    /// `NSAccessibilityLinkRole`.
+    pub fn link() Self {
+        return accessibilityLinkRole();
+    }
+
+    /// `NSAccessibilityDisclosureTriangleRole`.
+    pub fn disclosureTriangle() Self {
+        return accessibilityDisclosureTriangleRole();
+    }
+
+    /// `NSAccessibilityGridRole`.
+    pub fn grid() Self {
+        return accessibilityGridRole();
+    }
+
+    /// `NSAccessibilityRelevanceIndicatorRole`.
+    pub fn relevanceIndicator() Self {
+        return accessibilityRelevanceIndicatorRole();
+    }
+
+    /// `NSAccessibilityDateTimeAreaRole`.
+    pub fn dateTimeArea() Self {
+        return accessibilityDateTimeAreaRole();
+    }
+
+    /// `NSAccessibilityLevelIndicatorRole`.
+    pub fn levelIndicator() Self {
+        return accessibilityLevelIndicatorRole();
+    }
+
+    /// `NSAccessibilityCellRole`.
+    pub fn cell() Self {
+        return accessibilityCellRole();
+    }
+
+    /// `NSAccessibilityPopoverRole`.
+    pub fn popover() Self {
+        return accessibilityPopoverRole();
+    }
+
+    /// `NSAccessibilityPageRole`.
+    pub fn page() Self {
+        return accessibilityPageRole();
+    }
+
+    /// `NSAccessibilityHeadingRole`.
+    pub fn heading() Self {
+        return accessibilityHeadingRole();
+    }
+
+    /// `NSAccessibilityListMarkerRole`.
+    pub fn listMarker() Self {
+        return accessibilityListMarkerRole();
+    }
+
+    /// `NSAccessibilityWebAreaRole`.
+    pub fn webArea() Self {
+        return accessibilityWebAreaRole();
+    }
+
+    /// `NSAccessibilityLayoutAreaRole`.
+    pub fn layoutArea() Self {
+        return accessibilityLayoutAreaRole();
+    }
+
+    /// `NSAccessibilityLayoutItemRole`.
+    pub fn layoutItem() Self {
+        return accessibilityLayoutItemRole();
+    }
+
+    /// `NSAccessibilityHandleRole`.
+    pub fn handle() Self {
+        return accessibilityHandleRole();
+    }
+
+    /// `NSAccessibilitySortButtonRole`.
+    pub fn sortButton() Self {
+        return accessibilitySortButtonRole();
+    }
+};
+
+/// `NSAccessibilitySubrole`: a string that is one of the SDK's constants, or one of your own from `from`.
+pub const AccessibilitySubrole = extern struct {
+    object: objc.Object,
+
+    const Self = @This();
+
+    /// A string that has no constant here.
+    pub fn from(text: foundation.String) Self {
+        return .{ .object = text.object };
+    }
+
+    pub fn string(self: Self) foundation.String {
+        return .{ .object = self.object };
+    }
+
+    /// Whether both have the same text.
+    pub fn eql(self: Self, other: Self) bool {
+        return self.string().eql(other.string());
+    }
+
+    /// `NSAccessibilityUnknownSubrole`.
+    pub fn unknown() Self {
+        return accessibilityUnknownSubrole();
+    }
+
+    /// `NSAccessibilityCloseButtonSubrole`.
+    pub fn closeButton() Self {
+        return accessibilityCloseButtonSubrole();
+    }
+
+    /// `NSAccessibilityZoomButtonSubrole`.
+    pub fn zoomButton() Self {
+        return accessibilityZoomButtonSubrole();
+    }
+
+    /// `NSAccessibilityMinimizeButtonSubrole`.
+    pub fn minimizeButton() Self {
+        return accessibilityMinimizeButtonSubrole();
+    }
+
+    /// `NSAccessibilityToolbarButtonSubrole`.
+    pub fn toolbarButton() Self {
+        return accessibilityToolbarButtonSubrole();
+    }
+
+    /// `NSAccessibilityTableRowSubrole`.
+    pub fn tableRow() Self {
+        return accessibilityTableRowSubrole();
+    }
+
+    /// `NSAccessibilityOutlineRowSubrole`.
+    pub fn outlineRow() Self {
+        return accessibilityOutlineRowSubrole();
+    }
+
+    /// `NSAccessibilitySecureTextFieldSubrole`.
+    pub fn secureTextField() Self {
+        return accessibilitySecureTextFieldSubrole();
+    }
+
+    /// `NSAccessibilityStandardWindowSubrole`.
+    pub fn standardWindow() Self {
+        return accessibilityStandardWindowSubrole();
+    }
+
+    /// `NSAccessibilityDialogSubrole`.
+    pub fn dialog() Self {
+        return accessibilityDialogSubrole();
+    }
+
+    /// `NSAccessibilitySystemDialogSubrole`.
+    pub fn systemDialog() Self {
+        return accessibilitySystemDialogSubrole();
+    }
+
+    /// `NSAccessibilityFloatingWindowSubrole`.
+    pub fn floatingWindow() Self {
+        return accessibilityFloatingWindowSubrole();
+    }
+
+    /// `NSAccessibilitySystemFloatingWindowSubrole`.
+    pub fn systemFloatingWindow() Self {
+        return accessibilitySystemFloatingWindowSubrole();
+    }
+
+    /// `NSAccessibilityIncrementArrowSubrole`.
+    pub fn incrementArrow() Self {
+        return accessibilityIncrementArrowSubrole();
+    }
+
+    /// `NSAccessibilityDecrementArrowSubrole`.
+    pub fn decrementArrow() Self {
+        return accessibilityDecrementArrowSubrole();
+    }
+
+    /// `NSAccessibilityIncrementPageSubrole`.
+    pub fn incrementPage() Self {
+        return accessibilityIncrementPageSubrole();
+    }
+
+    /// `NSAccessibilityDecrementPageSubrole`.
+    pub fn decrementPage() Self {
+        return accessibilityDecrementPageSubrole();
+    }
+
+    /// `NSAccessibilitySearchFieldSubrole`.
+    pub fn searchField() Self {
+        return accessibilitySearchFieldSubrole();
+    }
+
+    /// `NSAccessibilityTextAttachmentSubrole`.
+    pub fn textAttachment() Self {
+        return accessibilityTextAttachmentSubrole();
+    }
+
+    /// `NSAccessibilityTextLinkSubrole`.
+    pub fn textLink() Self {
+        return accessibilityTextLinkSubrole();
+    }
+
+    /// `NSAccessibilityTimelineSubrole`.
+    pub fn timeline() Self {
+        return accessibilityTimelineSubrole();
+    }
+
+    /// `NSAccessibilitySortButtonSubrole`.
+    pub fn sortButton() Self {
+        return accessibilitySortButtonSubrole();
+    }
+
+    /// `NSAccessibilityRatingIndicatorSubrole`.
+    pub fn ratingIndicator() Self {
+        return accessibilityRatingIndicatorSubrole();
+    }
+
+    /// `NSAccessibilityContentListSubrole`.
+    pub fn contentList() Self {
+        return accessibilityContentListSubrole();
+    }
+
+    /// `NSAccessibilityDefinitionListSubrole`.
+    pub fn definitionList() Self {
+        return accessibilityDefinitionListSubrole();
+    }
+
+    /// `NSAccessibilityFullScreenButtonSubrole`.
+    pub fn fullScreenButton() Self {
+        return accessibilityFullScreenButtonSubrole();
+    }
+
+    /// `NSAccessibilityToggleSubrole`.
+    pub fn toggle() Self {
+        return accessibilityToggleSubrole();
+    }
+
+    /// `NSAccessibilitySwitchSubrole`.
+    pub fn @"switch"() Self {
+        return accessibilitySwitchSubrole();
+    }
+
+    /// `NSAccessibilityDescriptionListSubrole`.
+    pub fn descriptionList() Self {
+        return accessibilityDescriptionListSubrole();
+    }
+
+    /// `NSAccessibilityTabButtonSubrole`.
+    pub fn tabButton() Self {
+        return accessibilityTabButtonSubrole();
+    }
+
+    /// `NSAccessibilityCollectionListSubrole`.
+    pub fn collectionList() Self {
+        return accessibilityCollectionListSubrole();
+    }
+
+    /// `NSAccessibilitySectionListSubrole`.
+    pub fn sectionList() Self {
+        return accessibilitySectionListSubrole();
+    }
+
+    /// `NSAccessibilitySuggestionSubrole`.
+    pub fn suggestion() Self {
+        return accessibilitySuggestionSubrole();
+    }
+};
+
+/// `NSAccessibilityNotificationName`: a string that is one of the SDK's constants, or one of your own from `from`.
+pub const AccessibilityNotificationName = extern struct {
+    object: objc.Object,
+
+    const Self = @This();
+
+    /// A string that has no constant here.
+    pub fn from(text: foundation.String) Self {
+        return .{ .object = text.object };
+    }
+
+    pub fn string(self: Self) foundation.String {
+        return .{ .object = self.object };
+    }
+
+    /// Whether both have the same text.
+    pub fn eql(self: Self, other: Self) bool {
+        return self.string().eql(other.string());
+    }
+
+    /// `NSAccessibilityMainWindowChangedNotification`.
+    pub fn mainWindowChanged() Self {
+        return accessibilityMainWindowChangedNotification();
+    }
+
+    /// `NSAccessibilityFocusedWindowChangedNotification`.
+    pub fn focusedWindowChanged() Self {
+        return accessibilityFocusedWindowChangedNotification();
+    }
+
+    /// `NSAccessibilityFocusedUIElementChangedNotification`.
+    pub fn focusedUIElementChanged() Self {
+        return accessibilityFocusedUIElementChangedNotification();
+    }
+
+    /// `NSAccessibilityApplicationActivatedNotification`.
+    pub fn applicationActivated() Self {
+        return accessibilityApplicationActivatedNotification();
+    }
+
+    /// `NSAccessibilityApplicationDeactivatedNotification`.
+    pub fn applicationDeactivated() Self {
+        return accessibilityApplicationDeactivatedNotification();
+    }
+
+    /// `NSAccessibilityApplicationHiddenNotification`.
+    pub fn applicationHidden() Self {
+        return accessibilityApplicationHiddenNotification();
+    }
+
+    /// `NSAccessibilityApplicationShownNotification`.
+    pub fn applicationShown() Self {
+        return accessibilityApplicationShownNotification();
+    }
+
+    /// `NSAccessibilityWindowCreatedNotification`.
+    pub fn windowCreated() Self {
+        return accessibilityWindowCreatedNotification();
+    }
+
+    /// `NSAccessibilityWindowMovedNotification`.
+    pub fn windowMoved() Self {
+        return accessibilityWindowMovedNotification();
+    }
+
+    /// `NSAccessibilityWindowResizedNotification`.
+    pub fn windowResized() Self {
+        return accessibilityWindowResizedNotification();
+    }
+
+    /// `NSAccessibilityWindowMiniaturizedNotification`.
+    pub fn windowMiniaturized() Self {
+        return accessibilityWindowMiniaturizedNotification();
+    }
+
+    /// `NSAccessibilityWindowDeminiaturizedNotification`.
+    pub fn windowDeminiaturized() Self {
+        return accessibilityWindowDeminiaturizedNotification();
+    }
+
+    /// `NSAccessibilityDrawerCreatedNotification`.
+    pub fn drawerCreated() Self {
+        return accessibilityDrawerCreatedNotification();
+    }
+
+    /// `NSAccessibilitySheetCreatedNotification`.
+    pub fn sheetCreated() Self {
+        return accessibilitySheetCreatedNotification();
+    }
+
+    /// `NSAccessibilityUIElementDestroyedNotification`.
+    pub fn uiElementDestroyed() Self {
+        return accessibilityUIElementDestroyedNotification();
+    }
+
+    /// `NSAccessibilityValueChangedNotification`.
+    pub fn valueChanged() Self {
+        return accessibilityValueChangedNotification();
+    }
+
+    /// `NSAccessibilityTitleChangedNotification`.
+    pub fn titleChanged() Self {
+        return accessibilityTitleChangedNotification();
+    }
+
+    /// `NSAccessibilityResizedNotification`.
+    pub fn resized() Self {
+        return accessibilityResizedNotification();
+    }
+
+    /// `NSAccessibilityMovedNotification`.
+    pub fn moved() Self {
+        return accessibilityMovedNotification();
+    }
+
+    /// `NSAccessibilityCreatedNotification`.
+    pub fn created() Self {
+        return accessibilityCreatedNotification();
+    }
+
+    /// `NSAccessibilityLayoutChangedNotification`.
+    pub fn layoutChanged() Self {
+        return accessibilityLayoutChangedNotification();
+    }
+
+    /// `NSAccessibilityHelpTagCreatedNotification`.
+    pub fn helpTagCreated() Self {
+        return accessibilityHelpTagCreatedNotification();
+    }
+
+    /// `NSAccessibilitySelectedTextChangedNotification`.
+    pub fn selectedTextChanged() Self {
+        return accessibilitySelectedTextChangedNotification();
+    }
+
+    /// `NSAccessibilityRowCountChangedNotification`.
+    pub fn rowCountChanged() Self {
+        return accessibilityRowCountChangedNotification();
+    }
+
+    /// `NSAccessibilitySelectedChildrenChangedNotification`.
+    pub fn selectedChildrenChanged() Self {
+        return accessibilitySelectedChildrenChangedNotification();
+    }
+
+    /// `NSAccessibilitySelectedRowsChangedNotification`.
+    pub fn selectedRowsChanged() Self {
+        return accessibilitySelectedRowsChangedNotification();
+    }
+
+    /// `NSAccessibilitySelectedColumnsChangedNotification`.
+    pub fn selectedColumnsChanged() Self {
+        return accessibilitySelectedColumnsChangedNotification();
+    }
+
+    /// `NSAccessibilityRowExpandedNotification`.
+    pub fn rowExpanded() Self {
+        return accessibilityRowExpandedNotification();
+    }
+
+    /// `NSAccessibilityRowCollapsedNotification`.
+    pub fn rowCollapsed() Self {
+        return accessibilityRowCollapsedNotification();
+    }
+
+    /// `NSAccessibilityAutocorrectionOccurredNotification`.
+    pub fn autocorrectionOccurred() Self {
+        return accessibilityAutocorrectionOccurredNotification();
+    }
+
+    /// `NSAccessibilityTextInputMarkingSessionBeganNotification`.
+    pub fn textInputMarkingSessionBegan() Self {
+        return accessibilityTextInputMarkingSessionBeganNotification();
+    }
+
+    /// `NSAccessibilityTextInputMarkingSessionEndedNotification`.
+    pub fn textInputMarkingSessionEnded() Self {
+        return accessibilityTextInputMarkingSessionEndedNotification();
+    }
+
+    /// `NSAccessibilityDraggingSourceDragBeganNotification`.
+    pub fn draggingSourceDragBegan() Self {
+        return accessibilityDraggingSourceDragBeganNotification();
+    }
+
+    /// `NSAccessibilityDraggingSourceDragEndedNotification`.
+    pub fn draggingSourceDragEnded() Self {
+        return accessibilityDraggingSourceDragEndedNotification();
+    }
+
+    /// `NSAccessibilityDraggingDestinationDropAllowedNotification`.
+    pub fn draggingDestinationDropAllowed() Self {
+        return accessibilityDraggingDestinationDropAllowedNotification();
+    }
+
+    /// `NSAccessibilityDraggingDestinationDropNotAllowedNotification`.
+    pub fn draggingDestinationDropNotAllowed() Self {
+        return accessibilityDraggingDestinationDropNotAllowedNotification();
+    }
+
+    /// `NSAccessibilityDraggingDestinationDragAcceptedNotification`.
+    pub fn draggingDestinationDragAccepted() Self {
+        return accessibilityDraggingDestinationDragAcceptedNotification();
+    }
+
+    /// `NSAccessibilityDraggingDestinationDragNotAcceptedNotification`.
+    pub fn draggingDestinationDragNotAccepted() Self {
+        return accessibilityDraggingDestinationDragNotAcceptedNotification();
+    }
+
+    /// `NSAccessibilitySelectedCellsChangedNotification`.
+    pub fn selectedCellsChanged() Self {
+        return accessibilitySelectedCellsChangedNotification();
+    }
+
+    /// `NSAccessibilityUnitsChangedNotification`.
+    pub fn unitsChanged() Self {
+        return accessibilityUnitsChangedNotification();
+    }
+
+    /// `NSAccessibilitySelectedChildrenMovedNotification`.
+    pub fn selectedChildrenMoved() Self {
+        return accessibilitySelectedChildrenMovedNotification();
+    }
+
+    /// `NSAccessibilityAnnouncementRequestedNotification`.
+    pub fn announcementRequested() Self {
+        return accessibilityAnnouncementRequestedNotification();
+    }
+};
+
+/// `NSAccessibilityAttributeName`: a string that is one of the SDK's constants, or one of your own from `from`.
+pub const AccessibilityAttributeName = extern struct {
+    object: objc.Object,
+
+    const Self = @This();
+
+    /// A string that has no constant here.
+    pub fn from(text: foundation.String) Self {
+        return .{ .object = text.object };
+    }
+
+    pub fn string(self: Self) foundation.String {
+        return .{ .object = self.object };
+    }
+
+    /// Whether both have the same text.
+    pub fn eql(self: Self, other: Self) bool {
+        return self.string().eql(other.string());
+    }
+
+    /// `NSAccessibilityRoleAttribute`.
+    pub fn role() Self {
+        return accessibilityRoleAttribute();
+    }
+
+    /// `NSAccessibilityRoleDescriptionAttribute`.
+    pub fn roleDescription() Self {
+        return accessibilityRoleDescriptionAttribute();
+    }
+
+    /// `NSAccessibilitySubroleAttribute`.
+    pub fn subrole() Self {
+        return accessibilitySubroleAttribute();
+    }
+
+    /// `NSAccessibilityHelpAttribute`.
+    pub fn help() Self {
+        return accessibilityHelpAttribute();
+    }
+
+    /// `NSAccessibilityValueAttribute`.
+    pub fn value() Self {
+        return accessibilityValueAttribute();
+    }
+
+    /// `NSAccessibilityMinValueAttribute`.
+    pub fn minValue() Self {
+        return accessibilityMinValueAttribute();
+    }
+
+    /// `NSAccessibilityMaxValueAttribute`.
+    pub fn maxValue() Self {
+        return accessibilityMaxValueAttribute();
+    }
+
+    /// `NSAccessibilityEnabledAttribute`.
+    pub fn enabled() Self {
+        return accessibilityEnabledAttribute();
+    }
+
+    /// `NSAccessibilityFocusedAttribute`.
+    pub fn focused() Self {
+        return accessibilityFocusedAttribute();
+    }
+
+    /// `NSAccessibilityParentAttribute`.
+    pub fn parent() Self {
+        return accessibilityParentAttribute();
+    }
+
+    /// `NSAccessibilityChildrenAttribute`.
+    pub fn children() Self {
+        return accessibilityChildrenAttribute();
+    }
+
+    /// `NSAccessibilityWindowAttribute`.
+    pub fn window() Self {
+        return accessibilityWindowAttribute();
+    }
+
+    /// `NSAccessibilityTopLevelUIElementAttribute`.
+    pub fn topLevelUIElement() Self {
+        return accessibilityTopLevelUIElementAttribute();
+    }
+
+    /// `NSAccessibilitySelectedChildrenAttribute`.
+    pub fn selectedChildren() Self {
+        return accessibilitySelectedChildrenAttribute();
+    }
+
+    /// `NSAccessibilityVisibleChildrenAttribute`.
+    pub fn visibleChildren() Self {
+        return accessibilityVisibleChildrenAttribute();
+    }
+
+    /// `NSAccessibilityPositionAttribute`.
+    pub fn position() Self {
+        return accessibilityPositionAttribute();
+    }
+
+    /// `NSAccessibilitySizeAttribute`.
+    pub fn size() Self {
+        return accessibilitySizeAttribute();
+    }
+
+    /// `NSAccessibilityContentsAttribute`.
+    pub fn contents() Self {
+        return accessibilityContentsAttribute();
+    }
+
+    /// `NSAccessibilityTitleAttribute`.
+    pub fn title() Self {
+        return accessibilityTitleAttribute();
+    }
+
+    /// `NSAccessibilityDescriptionAttribute`.
+    pub fn description() Self {
+        return accessibilityDescriptionAttribute();
+    }
+
+    /// `NSAccessibilityShownMenuAttribute`.
+    pub fn shownMenu() Self {
+        return accessibilityShownMenuAttribute();
+    }
+
+    /// `NSAccessibilityValueDescriptionAttribute`.
+    pub fn valueDescription() Self {
+        return accessibilityValueDescriptionAttribute();
+    }
+
+    /// `NSAccessibilitySharedFocusElementsAttribute`.
+    pub fn sharedFocusElements() Self {
+        return accessibilitySharedFocusElementsAttribute();
+    }
+
+    /// `NSAccessibilityPreviousContentsAttribute`.
+    pub fn previousContents() Self {
+        return accessibilityPreviousContentsAttribute();
+    }
+
+    /// `NSAccessibilityNextContentsAttribute`.
+    pub fn nextContents() Self {
+        return accessibilityNextContentsAttribute();
+    }
+
+    /// `NSAccessibilityHeaderAttribute`.
+    pub fn header() Self {
+        return accessibilityHeaderAttribute();
+    }
+
+    /// `NSAccessibilityEditedAttribute`.
+    pub fn edited() Self {
+        return accessibilityEditedAttribute();
+    }
+
+    /// `NSAccessibilityTabsAttribute`.
+    pub fn tabs() Self {
+        return accessibilityTabsAttribute();
+    }
+
+    /// `NSAccessibilityHorizontalScrollBarAttribute`.
+    pub fn horizontalScrollBar() Self {
+        return accessibilityHorizontalScrollBarAttribute();
+    }
+
+    /// `NSAccessibilityVerticalScrollBarAttribute`.
+    pub fn verticalScrollBar() Self {
+        return accessibilityVerticalScrollBarAttribute();
+    }
+
+    /// `NSAccessibilityOverflowButtonAttribute`.
+    pub fn overflowButton() Self {
+        return accessibilityOverflowButtonAttribute();
+    }
+
+    /// `NSAccessibilityIncrementButtonAttribute`.
+    pub fn incrementButton() Self {
+        return accessibilityIncrementButtonAttribute();
+    }
+
+    /// `NSAccessibilityDecrementButtonAttribute`.
+    pub fn decrementButton() Self {
+        return accessibilityDecrementButtonAttribute();
+    }
+
+    /// `NSAccessibilityFilenameAttribute`.
+    pub fn filename() Self {
+        return accessibilityFilenameAttribute();
+    }
+
+    /// `NSAccessibilityExpandedAttribute`.
+    pub fn expanded() Self {
+        return accessibilityExpandedAttribute();
+    }
+
+    /// `NSAccessibilitySelectedAttribute`.
+    pub fn selected() Self {
+        return accessibilitySelectedAttribute();
+    }
+
+    /// `NSAccessibilitySplittersAttribute`.
+    pub fn splitters() Self {
+        return accessibilitySplittersAttribute();
+    }
+
+    /// `NSAccessibilityDocumentAttribute`.
+    pub fn document() Self {
+        return accessibilityDocumentAttribute();
+    }
+
+    /// `NSAccessibilityActivationPointAttribute`.
+    pub fn activationPoint() Self {
+        return accessibilityActivationPointAttribute();
+    }
+
+    /// `NSAccessibilityURLAttribute`.
+    pub fn url() Self {
+        return accessibilityURLAttribute();
+    }
+
+    /// `NSAccessibilityIndexAttribute`.
+    pub fn index() Self {
+        return accessibilityIndexAttribute();
+    }
+
+    /// `NSAccessibilityRowCountAttribute`.
+    pub fn rowCount() Self {
+        return accessibilityRowCountAttribute();
+    }
+
+    /// `NSAccessibilityColumnCountAttribute`.
+    pub fn columnCount() Self {
+        return accessibilityColumnCountAttribute();
+    }
+
+    /// `NSAccessibilityOrderedByRowAttribute`.
+    pub fn orderedByRow() Self {
+        return accessibilityOrderedByRowAttribute();
+    }
+
+    /// `NSAccessibilityWarningValueAttribute`.
+    pub fn warningValue() Self {
+        return accessibilityWarningValueAttribute();
+    }
+
+    /// `NSAccessibilityCriticalValueAttribute`.
+    pub fn criticalValue() Self {
+        return accessibilityCriticalValueAttribute();
+    }
+
+    /// `NSAccessibilityPlaceholderValueAttribute`.
+    pub fn placeholderValue() Self {
+        return accessibilityPlaceholderValueAttribute();
+    }
+
+    /// `NSAccessibilityContainsProtectedContentAttribute`.
+    pub fn containsProtectedContent() Self {
+        return accessibilityContainsProtectedContentAttribute();
+    }
+
+    /// `NSAccessibilityAlternateUIVisibleAttribute`.
+    pub fn alternateUIVisible() Self {
+        return accessibilityAlternateUIVisibleAttribute();
+    }
+
+    /// `NSAccessibilityRequiredAttribute`.
+    pub fn required() Self {
+        return accessibilityRequiredAttribute();
+    }
+
+    /// `NSAccessibilityAutoInteractableAttribute`.
+    pub fn autoInteractable() Self {
+        return accessibilityAutoInteractableAttribute();
+    }
+
+    /// `NSAccessibilityDateTimeComponentsAttribute`.
+    pub fn dateTimeComponents() Self {
+        return accessibilityDateTimeComponentsAttribute();
+    }
+
+    /// `NSAccessibilityEmbeddedImageDescriptionAttribute`.
+    pub fn embeddedImageDescription() Self {
+        return accessibilityEmbeddedImageDescriptionAttribute();
+    }
+
+    /// `NSAccessibilityPathAttribute`.
+    pub fn path() Self {
+        return accessibilityPathAttribute();
+    }
+
+    /// `NSAccessibilityTextInputMarkedRangeAttribute`.
+    pub fn textInputMarkedRange() Self {
+        return accessibilityTextInputMarkedRangeAttribute();
+    }
+
+    /// `NSAccessibilityBlockQuoteLevelAttribute`.
+    pub fn blockQuoteLevel() Self {
+        return accessibilityBlockQuoteLevelAttribute();
+    }
+
+    /// `NSAccessibilityHeadingLevelAttribute`.
+    pub fn headingLevel() Self {
+        return accessibilityHeadingLevelAttribute();
+    }
+
+    /// `NSAccessibilityLanguageAttribute`.
+    pub fn language() Self {
+        return accessibilityLanguageAttribute();
+    }
+
+    /// `NSAccessibilityVisitedAttribute`.
+    pub fn visited() Self {
+        return accessibilityVisitedAttribute();
+    }
+
+    /// `NSAccessibilityTitleUIElementAttribute`.
+    pub fn titleUIElement() Self {
+        return accessibilityTitleUIElementAttribute();
+    }
+
+    /// `NSAccessibilityServesAsTitleForUIElementsAttribute`.
+    pub fn servesAsTitleForUIElements() Self {
+        return accessibilityServesAsTitleForUIElementsAttribute();
+    }
+
+    /// `NSAccessibilityLinkedUIElementsAttribute`.
+    pub fn linkedUIElements() Self {
+        return accessibilityLinkedUIElementsAttribute();
+    }
+
+    /// `NSAccessibilitySelectedTextAttribute`.
+    pub fn selectedText() Self {
+        return accessibilitySelectedTextAttribute();
+    }
+
+    /// `NSAccessibilitySelectedTextRangeAttribute`.
+    pub fn selectedTextRange() Self {
+        return accessibilitySelectedTextRangeAttribute();
+    }
+
+    /// `NSAccessibilityNumberOfCharactersAttribute`.
+    pub fn numberOfCharacters() Self {
+        return accessibilityNumberOfCharactersAttribute();
+    }
+
+    /// `NSAccessibilityVisibleCharacterRangeAttribute`.
+    pub fn visibleCharacterRange() Self {
+        return accessibilityVisibleCharacterRangeAttribute();
+    }
+
+    /// `NSAccessibilitySharedTextUIElementsAttribute`.
+    pub fn sharedTextUIElements() Self {
+        return accessibilitySharedTextUIElementsAttribute();
+    }
+
+    /// `NSAccessibilitySharedCharacterRangeAttribute`.
+    pub fn sharedCharacterRange() Self {
+        return accessibilitySharedCharacterRangeAttribute();
+    }
+
+    /// `NSAccessibilityInsertionPointLineNumberAttribute`.
+    pub fn insertionPointLineNumber() Self {
+        return accessibilityInsertionPointLineNumberAttribute();
+    }
+
+    /// `NSAccessibilitySelectedTextRangesAttribute`.
+    pub fn selectedTextRanges() Self {
+        return accessibilitySelectedTextRangesAttribute();
+    }
+
+    /// `NSAccessibilityChildrenInNavigationOrderAttribute`.
+    pub fn childrenInNavigationOrder() Self {
+        return accessibilityChildrenInNavigationOrderAttribute();
+    }
+
+    /// `NSAccessibilityMainAttribute`.
+    pub fn main() Self {
+        return accessibilityMainAttribute();
+    }
+
+    /// `NSAccessibilityMinimizedAttribute`.
+    pub fn minimized() Self {
+        return accessibilityMinimizedAttribute();
+    }
+
+    /// `NSAccessibilityCloseButtonAttribute`.
+    pub fn closeButton() Self {
+        return accessibilityCloseButtonAttribute();
+    }
+
+    /// `NSAccessibilityZoomButtonAttribute`.
+    pub fn zoomButton() Self {
+        return accessibilityZoomButtonAttribute();
+    }
+
+    /// `NSAccessibilityMinimizeButtonAttribute`.
+    pub fn minimizeButton() Self {
+        return accessibilityMinimizeButtonAttribute();
+    }
+
+    /// `NSAccessibilityToolbarButtonAttribute`.
+    pub fn toolbarButton() Self {
+        return accessibilityToolbarButtonAttribute();
+    }
+
+    /// `NSAccessibilityProxyAttribute`.
+    pub fn proxy() Self {
+        return accessibilityProxyAttribute();
+    }
+
+    /// `NSAccessibilityGrowAreaAttribute`.
+    pub fn growArea() Self {
+        return accessibilityGrowAreaAttribute();
+    }
+
+    /// `NSAccessibilityModalAttribute`.
+    pub fn modal() Self {
+        return accessibilityModalAttribute();
+    }
+
+    /// `NSAccessibilityDefaultButtonAttribute`.
+    pub fn defaultButton() Self {
+        return accessibilityDefaultButtonAttribute();
+    }
+
+    /// `NSAccessibilityCancelButtonAttribute`.
+    pub fn cancelButton() Self {
+        return accessibilityCancelButtonAttribute();
+    }
+
+    /// `NSAccessibilityFullScreenButtonAttribute`.
+    pub fn fullScreenButton() Self {
+        return accessibilityFullScreenButtonAttribute();
+    }
+
+    /// `NSAccessibilityMenuBarAttribute`.
+    pub fn menuBar() Self {
+        return accessibilityMenuBarAttribute();
+    }
+
+    /// `NSAccessibilityWindowsAttribute`.
+    pub fn windows() Self {
+        return accessibilityWindowsAttribute();
+    }
+
+    /// `NSAccessibilityFrontmostAttribute`.
+    pub fn frontmost() Self {
+        return accessibilityFrontmostAttribute();
+    }
+
+    /// `NSAccessibilityHiddenAttribute`.
+    pub fn hidden() Self {
+        return accessibilityHiddenAttribute();
+    }
+
+    /// `NSAccessibilityMainWindowAttribute`.
+    pub fn mainWindow() Self {
+        return accessibilityMainWindowAttribute();
+    }
+
+    /// `NSAccessibilityFocusedWindowAttribute`.
+    pub fn focusedWindow() Self {
+        return accessibilityFocusedWindowAttribute();
+    }
+
+    /// `NSAccessibilityFocusedUIElementAttribute`.
+    pub fn focusedUIElement() Self {
+        return accessibilityFocusedUIElementAttribute();
+    }
+
+    /// `NSAccessibilityExtrasMenuBarAttribute`.
+    pub fn extrasMenuBar() Self {
+        return accessibilityExtrasMenuBarAttribute();
+    }
+
+    /// `NSAccessibilityOrientationAttribute`.
+    pub fn orientation() Self {
+        return accessibilityOrientationAttribute();
+    }
+
+    /// `NSAccessibilityColumnTitlesAttribute`.
+    pub fn columnTitles() Self {
+        return accessibilityColumnTitlesAttribute();
+    }
+
+    /// `NSAccessibilitySearchButtonAttribute`.
+    pub fn searchButton() Self {
+        return accessibilitySearchButtonAttribute();
+    }
+
+    /// `NSAccessibilitySearchMenuAttribute`.
+    pub fn searchMenu() Self {
+        return accessibilitySearchMenuAttribute();
+    }
+
+    /// `NSAccessibilityClearButtonAttribute`.
+    pub fn clearButton() Self {
+        return accessibilityClearButtonAttribute();
+    }
+
+    /// `NSAccessibilityRowsAttribute`.
+    pub fn rows() Self {
+        return accessibilityRowsAttribute();
+    }
+
+    /// `NSAccessibilityVisibleRowsAttribute`.
+    pub fn visibleRows() Self {
+        return accessibilityVisibleRowsAttribute();
+    }
+
+    /// `NSAccessibilitySelectedRowsAttribute`.
+    pub fn selectedRows() Self {
+        return accessibilitySelectedRowsAttribute();
+    }
+
+    /// `NSAccessibilityColumnsAttribute`.
+    pub fn columns() Self {
+        return accessibilityColumnsAttribute();
+    }
+
+    /// `NSAccessibilityVisibleColumnsAttribute`.
+    pub fn visibleColumns() Self {
+        return accessibilityVisibleColumnsAttribute();
+    }
+
+    /// `NSAccessibilitySelectedColumnsAttribute`.
+    pub fn selectedColumns() Self {
+        return accessibilitySelectedColumnsAttribute();
+    }
+
+    /// `NSAccessibilitySortDirectionAttribute`.
+    pub fn sortDirection() Self {
+        return accessibilitySortDirectionAttribute();
+    }
+
+    /// `NSAccessibilitySelectedCellsAttribute`.
+    pub fn selectedCells() Self {
+        return accessibilitySelectedCellsAttribute();
+    }
+
+    /// `NSAccessibilityVisibleCellsAttribute`.
+    pub fn visibleCells() Self {
+        return accessibilityVisibleCellsAttribute();
+    }
+
+    /// `NSAccessibilityRowHeaderUIElementsAttribute`.
+    pub fn rowHeaderUIElements() Self {
+        return accessibilityRowHeaderUIElementsAttribute();
+    }
+
+    /// `NSAccessibilityColumnHeaderUIElementsAttribute`.
+    pub fn columnHeaderUIElements() Self {
+        return accessibilityColumnHeaderUIElementsAttribute();
+    }
+
+    /// `NSAccessibilityRowIndexRangeAttribute`.
+    pub fn rowIndexRange() Self {
+        return accessibilityRowIndexRangeAttribute();
+    }
+
+    /// `NSAccessibilityColumnIndexRangeAttribute`.
+    pub fn columnIndexRange() Self {
+        return accessibilityColumnIndexRangeAttribute();
+    }
+
+    /// `NSAccessibilityHorizontalUnitsAttribute`.
+    pub fn horizontalUnits() Self {
+        return accessibilityHorizontalUnitsAttribute();
+    }
+
+    /// `NSAccessibilityVerticalUnitsAttribute`.
+    pub fn verticalUnits() Self {
+        return accessibilityVerticalUnitsAttribute();
+    }
+
+    /// `NSAccessibilityHorizontalUnitDescriptionAttribute`.
+    pub fn horizontalUnitDescription() Self {
+        return accessibilityHorizontalUnitDescriptionAttribute();
+    }
+
+    /// `NSAccessibilityVerticalUnitDescriptionAttribute`.
+    pub fn verticalUnitDescription() Self {
+        return accessibilityVerticalUnitDescriptionAttribute();
+    }
+
+    /// `NSAccessibilityHandlesAttribute`.
+    pub fn handles() Self {
+        return accessibilityHandlesAttribute();
+    }
+
+    /// `NSAccessibilityDisclosingAttribute`.
+    pub fn disclosing() Self {
+        return accessibilityDisclosingAttribute();
+    }
+
+    /// `NSAccessibilityDisclosedRowsAttribute`.
+    pub fn disclosedRows() Self {
+        return accessibilityDisclosedRowsAttribute();
+    }
+
+    /// `NSAccessibilityDisclosedByRowAttribute`.
+    pub fn disclosedByRow() Self {
+        return accessibilityDisclosedByRowAttribute();
+    }
+
+    /// `NSAccessibilityDisclosureLevelAttribute`.
+    pub fn disclosureLevel() Self {
+        return accessibilityDisclosureLevelAttribute();
+    }
+
+    /// `NSAccessibilityAllowedValuesAttribute`.
+    pub fn allowedValues() Self {
+        return accessibilityAllowedValuesAttribute();
+    }
+
+    /// `NSAccessibilityLabelUIElementsAttribute`.
+    pub fn labelUIElements() Self {
+        return accessibilityLabelUIElementsAttribute();
+    }
+
+    /// `NSAccessibilityLabelValueAttribute`.
+    pub fn labelValue() Self {
+        return accessibilityLabelValueAttribute();
+    }
+
+    /// `NSAccessibilityMatteHoleAttribute`.
+    pub fn matteHole() Self {
+        return accessibilityMatteHoleAttribute();
+    }
+
+    /// `NSAccessibilityMatteContentUIElementAttribute`.
+    pub fn matteContentUIElement() Self {
+        return accessibilityMatteContentUIElementAttribute();
+    }
+
+    /// `NSAccessibilityMarkerUIElementsAttribute`.
+    pub fn markerUIElements() Self {
+        return accessibilityMarkerUIElementsAttribute();
+    }
+
+    /// `NSAccessibilityMarkerValuesAttribute`.
+    pub fn markerValues() Self {
+        return accessibilityMarkerValuesAttribute();
+    }
+
+    /// `NSAccessibilityMarkerGroupUIElementAttribute`.
+    pub fn markerGroupUIElement() Self {
+        return accessibilityMarkerGroupUIElementAttribute();
+    }
+
+    /// `NSAccessibilityUnitsAttribute`.
+    pub fn units() Self {
+        return accessibilityUnitsAttribute();
+    }
+
+    /// `NSAccessibilityUnitDescriptionAttribute`.
+    pub fn unitDescription() Self {
+        return accessibilityUnitDescriptionAttribute();
+    }
+
+    /// `NSAccessibilityMarkerTypeAttribute`.
+    pub fn markerType() Self {
+        return accessibilityMarkerTypeAttribute();
+    }
+
+    /// `NSAccessibilityMarkerTypeDescriptionAttribute`.
+    pub fn markerTypeDescription() Self {
+        return accessibilityMarkerTypeDescriptionAttribute();
+    }
+
+    /// `NSAccessibilityIdentifierAttribute`.
+    pub fn identifier() Self {
+        return accessibilityIdentifierAttribute();
+    }
+};
+
+/// `NSAccessibilityParameterizedAttributeName`: a string that is one of the SDK's constants, or one of your own from `from`.
+pub const AccessibilityParameterizedAttributeName = extern struct {
+    object: objc.Object,
+
+    const Self = @This();
+
+    /// A string that has no constant here.
+    pub fn from(text: foundation.String) Self {
+        return .{ .object = text.object };
+    }
+
+    pub fn string(self: Self) foundation.String {
+        return .{ .object = self.object };
+    }
+
+    /// Whether both have the same text.
+    pub fn eql(self: Self, other: Self) bool {
+        return self.string().eql(other.string());
+    }
+
+    /// `NSAccessibilityLineForIndexParameterizedAttribute`.
+    pub fn lineForIndex() Self {
+        return accessibilityLineForIndexParameterizedAttribute();
+    }
+
+    /// `NSAccessibilityRangeForLineParameterizedAttribute`.
+    pub fn rangeForLine() Self {
+        return accessibilityRangeForLineParameterizedAttribute();
+    }
+
+    /// `NSAccessibilityStringForRangeParameterizedAttribute`.
+    pub fn stringForRange() Self {
+        return accessibilityStringForRangeParameterizedAttribute();
+    }
+
+    /// `NSAccessibilityRangeForPositionParameterizedAttribute`.
+    pub fn rangeForPosition() Self {
+        return accessibilityRangeForPositionParameterizedAttribute();
+    }
+
+    /// `NSAccessibilityRangeForIndexParameterizedAttribute`.
+    pub fn rangeForIndex() Self {
+        return accessibilityRangeForIndexParameterizedAttribute();
+    }
+
+    /// `NSAccessibilityBoundsForRangeParameterizedAttribute`.
+    pub fn boundsForRange() Self {
+        return accessibilityBoundsForRangeParameterizedAttribute();
+    }
+
+    /// `NSAccessibilityRTFForRangeParameterizedAttribute`.
+    pub fn rtfForRange() Self {
+        return accessibilityRTFForRangeParameterizedAttribute();
+    }
+
+    /// `NSAccessibilityStyleRangeForIndexParameterizedAttribute`.
+    pub fn styleRangeForIndex() Self {
+        return accessibilityStyleRangeForIndexParameterizedAttribute();
+    }
+
+    /// `NSAccessibilityAttributedStringForRangeParameterizedAttribute`.
+    pub fn attributedStringForRange() Self {
+        return accessibilityAttributedStringForRangeParameterizedAttribute();
+    }
+
+    /// `NSAccessibilityIndexForChildUIElementAttribute`.
+    pub fn indexForChildUIElementAttribute() Self {
+        return accessibilityIndexForChildUIElementAttribute();
+    }
+
+    /// `NSAccessibilityIndexForChildUIElementInNavigationOrderAttribute`.
+    pub fn indexForChildUIElementInNavigationOrderAttribute() Self {
+        return accessibilityIndexForChildUIElementInNavigationOrderAttribute();
+    }
+
+    /// `NSAccessibilityCellForColumnAndRowParameterizedAttribute`.
+    pub fn cellForColumnAndRow() Self {
+        return accessibilityCellForColumnAndRowParameterizedAttribute();
+    }
+
+    /// `NSAccessibilityLayoutPointForScreenPointParameterizedAttribute`.
+    pub fn layoutPointForScreenPoint() Self {
+        return accessibilityLayoutPointForScreenPointParameterizedAttribute();
+    }
+
+    /// `NSAccessibilityLayoutSizeForScreenSizeParameterizedAttribute`.
+    pub fn layoutSizeForScreenSize() Self {
+        return accessibilityLayoutSizeForScreenSizeParameterizedAttribute();
+    }
+
+    /// `NSAccessibilityScreenPointForLayoutPointParameterizedAttribute`.
+    pub fn screenPointForLayoutPoint() Self {
+        return accessibilityScreenPointForLayoutPointParameterizedAttribute();
+    }
+
+    /// `NSAccessibilityScreenSizeForLayoutSizeParameterizedAttribute`.
+    pub fn screenSizeForLayoutSize() Self {
+        return accessibilityScreenSizeForLayoutSizeParameterizedAttribute();
+    }
+
+    /// `NSAccessibilityUIElementsForSearchPredicateParameterizedAttribute`.
+    pub fn uiElementsForSearchPredicate() Self {
+        return accessibilityUIElementsForSearchPredicateParameterizedAttribute();
+    }
+
+    /// `NSAccessibilityResultsForSearchPredicateParameterizedAttribute`.
+    pub fn resultsForSearchPredicate() Self {
+        return accessibilityResultsForSearchPredicateParameterizedAttribute();
+    }
+};
+
 // -- constants and functions -----------------------------------------------
 
 /// `NSCalibratedWhiteColorSpace`.
@@ -46844,717 +51090,717 @@ pub fn accessibilityErrorCodeExceptionInfo() foundation.String {
 }
 
 /// `NSAccessibilityRoleAttribute`.
-pub fn accessibilityRoleAttribute() foundation.String {
+pub fn accessibilityRoleAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityRoleAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityRoleAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityRoleDescriptionAttribute`.
-pub fn accessibilityRoleDescriptionAttribute() foundation.String {
+pub fn accessibilityRoleDescriptionAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityRoleDescriptionAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityRoleDescriptionAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilitySubroleAttribute`.
-pub fn accessibilitySubroleAttribute() foundation.String {
+pub fn accessibilitySubroleAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilitySubroleAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilitySubroleAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityHelpAttribute`.
-pub fn accessibilityHelpAttribute() foundation.String {
+pub fn accessibilityHelpAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityHelpAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityHelpAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityValueAttribute`.
-pub fn accessibilityValueAttribute() foundation.String {
+pub fn accessibilityValueAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityValueAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityValueAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityMinValueAttribute`.
-pub fn accessibilityMinValueAttribute() foundation.String {
+pub fn accessibilityMinValueAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityMinValueAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityMinValueAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityMaxValueAttribute`.
-pub fn accessibilityMaxValueAttribute() foundation.String {
+pub fn accessibilityMaxValueAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityMaxValueAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityMaxValueAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityEnabledAttribute`.
-pub fn accessibilityEnabledAttribute() foundation.String {
+pub fn accessibilityEnabledAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityEnabledAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityEnabledAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityFocusedAttribute`.
-pub fn accessibilityFocusedAttribute() foundation.String {
+pub fn accessibilityFocusedAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityFocusedAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityFocusedAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityParentAttribute`.
-pub fn accessibilityParentAttribute() foundation.String {
+pub fn accessibilityParentAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityParentAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityParentAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityChildrenAttribute`.
-pub fn accessibilityChildrenAttribute() foundation.String {
+pub fn accessibilityChildrenAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityChildrenAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityChildrenAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityWindowAttribute`.
-pub fn accessibilityWindowAttribute() foundation.String {
+pub fn accessibilityWindowAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityWindowAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityWindowAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityTopLevelUIElementAttribute`.
-pub fn accessibilityTopLevelUIElementAttribute() foundation.String {
+pub fn accessibilityTopLevelUIElementAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityTopLevelUIElementAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityTopLevelUIElementAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilitySelectedChildrenAttribute`.
-pub fn accessibilitySelectedChildrenAttribute() foundation.String {
+pub fn accessibilitySelectedChildrenAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilitySelectedChildrenAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilitySelectedChildrenAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityVisibleChildrenAttribute`.
-pub fn accessibilityVisibleChildrenAttribute() foundation.String {
+pub fn accessibilityVisibleChildrenAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityVisibleChildrenAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityVisibleChildrenAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityPositionAttribute`.
-pub fn accessibilityPositionAttribute() foundation.String {
+pub fn accessibilityPositionAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityPositionAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityPositionAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilitySizeAttribute`.
-pub fn accessibilitySizeAttribute() foundation.String {
+pub fn accessibilitySizeAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilitySizeAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilitySizeAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityContentsAttribute`.
-pub fn accessibilityContentsAttribute() foundation.String {
+pub fn accessibilityContentsAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityContentsAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityContentsAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityTitleAttribute`.
-pub fn accessibilityTitleAttribute() foundation.String {
+pub fn accessibilityTitleAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityTitleAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityTitleAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityDescriptionAttribute`.
-pub fn accessibilityDescriptionAttribute() foundation.String {
+pub fn accessibilityDescriptionAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityDescriptionAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityDescriptionAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityShownMenuAttribute`.
-pub fn accessibilityShownMenuAttribute() foundation.String {
+pub fn accessibilityShownMenuAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityShownMenuAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityShownMenuAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityValueDescriptionAttribute`.
-pub fn accessibilityValueDescriptionAttribute() foundation.String {
+pub fn accessibilityValueDescriptionAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityValueDescriptionAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityValueDescriptionAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilitySharedFocusElementsAttribute`.
-pub fn accessibilitySharedFocusElementsAttribute() foundation.String {
+pub fn accessibilitySharedFocusElementsAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilitySharedFocusElementsAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilitySharedFocusElementsAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityPreviousContentsAttribute`.
-pub fn accessibilityPreviousContentsAttribute() foundation.String {
+pub fn accessibilityPreviousContentsAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityPreviousContentsAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityPreviousContentsAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityNextContentsAttribute`.
-pub fn accessibilityNextContentsAttribute() foundation.String {
+pub fn accessibilityNextContentsAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityNextContentsAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityNextContentsAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityHeaderAttribute`.
-pub fn accessibilityHeaderAttribute() foundation.String {
+pub fn accessibilityHeaderAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityHeaderAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityHeaderAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityEditedAttribute`.
-pub fn accessibilityEditedAttribute() foundation.String {
+pub fn accessibilityEditedAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityEditedAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityEditedAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityTabsAttribute`.
-pub fn accessibilityTabsAttribute() foundation.String {
+pub fn accessibilityTabsAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityTabsAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityTabsAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityHorizontalScrollBarAttribute`.
-pub fn accessibilityHorizontalScrollBarAttribute() foundation.String {
+pub fn accessibilityHorizontalScrollBarAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityHorizontalScrollBarAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityHorizontalScrollBarAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityVerticalScrollBarAttribute`.
-pub fn accessibilityVerticalScrollBarAttribute() foundation.String {
+pub fn accessibilityVerticalScrollBarAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityVerticalScrollBarAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityVerticalScrollBarAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityOverflowButtonAttribute`.
-pub fn accessibilityOverflowButtonAttribute() foundation.String {
+pub fn accessibilityOverflowButtonAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityOverflowButtonAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityOverflowButtonAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityIncrementButtonAttribute`.
-pub fn accessibilityIncrementButtonAttribute() foundation.String {
+pub fn accessibilityIncrementButtonAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityIncrementButtonAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityIncrementButtonAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityDecrementButtonAttribute`.
-pub fn accessibilityDecrementButtonAttribute() foundation.String {
+pub fn accessibilityDecrementButtonAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityDecrementButtonAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityDecrementButtonAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityFilenameAttribute`.
-pub fn accessibilityFilenameAttribute() foundation.String {
+pub fn accessibilityFilenameAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityFilenameAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityFilenameAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityExpandedAttribute`.
-pub fn accessibilityExpandedAttribute() foundation.String {
+pub fn accessibilityExpandedAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityExpandedAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityExpandedAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilitySelectedAttribute`.
-pub fn accessibilitySelectedAttribute() foundation.String {
+pub fn accessibilitySelectedAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilitySelectedAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilitySelectedAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilitySplittersAttribute`.
-pub fn accessibilitySplittersAttribute() foundation.String {
+pub fn accessibilitySplittersAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilitySplittersAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilitySplittersAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityDocumentAttribute`.
-pub fn accessibilityDocumentAttribute() foundation.String {
+pub fn accessibilityDocumentAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityDocumentAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityDocumentAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityActivationPointAttribute`.
-pub fn accessibilityActivationPointAttribute() foundation.String {
+pub fn accessibilityActivationPointAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityActivationPointAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityActivationPointAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityURLAttribute`.
-pub fn accessibilityURLAttribute() foundation.String {
+pub fn accessibilityURLAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityURLAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityURLAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityIndexAttribute`.
-pub fn accessibilityIndexAttribute() foundation.String {
+pub fn accessibilityIndexAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityIndexAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityIndexAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityRowCountAttribute`.
-pub fn accessibilityRowCountAttribute() foundation.String {
+pub fn accessibilityRowCountAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityRowCountAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityRowCountAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityColumnCountAttribute`.
-pub fn accessibilityColumnCountAttribute() foundation.String {
+pub fn accessibilityColumnCountAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityColumnCountAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityColumnCountAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityOrderedByRowAttribute`.
-pub fn accessibilityOrderedByRowAttribute() foundation.String {
+pub fn accessibilityOrderedByRowAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityOrderedByRowAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityOrderedByRowAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityWarningValueAttribute`.
-pub fn accessibilityWarningValueAttribute() foundation.String {
+pub fn accessibilityWarningValueAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityWarningValueAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityWarningValueAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityCriticalValueAttribute`.
-pub fn accessibilityCriticalValueAttribute() foundation.String {
+pub fn accessibilityCriticalValueAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityCriticalValueAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityCriticalValueAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityPlaceholderValueAttribute`.
-pub fn accessibilityPlaceholderValueAttribute() foundation.String {
+pub fn accessibilityPlaceholderValueAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityPlaceholderValueAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityPlaceholderValueAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityContainsProtectedContentAttribute`.
-pub fn accessibilityContainsProtectedContentAttribute() foundation.String {
+pub fn accessibilityContainsProtectedContentAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityContainsProtectedContentAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityContainsProtectedContentAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityAlternateUIVisibleAttribute`.
-pub fn accessibilityAlternateUIVisibleAttribute() foundation.String {
+pub fn accessibilityAlternateUIVisibleAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityAlternateUIVisibleAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityAlternateUIVisibleAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityRequiredAttribute`.
-pub fn accessibilityRequiredAttribute() foundation.String {
+pub fn accessibilityRequiredAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityRequiredAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityRequiredAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityAutoInteractableAttribute`.
-pub fn accessibilityAutoInteractableAttribute() foundation.String {
+pub fn accessibilityAutoInteractableAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityAutoInteractableAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityAutoInteractableAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityDateTimeComponentsAttribute`.
-pub fn accessibilityDateTimeComponentsAttribute() foundation.String {
+pub fn accessibilityDateTimeComponentsAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityDateTimeComponentsAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityDateTimeComponentsAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityEmbeddedImageDescriptionAttribute`.
-pub fn accessibilityEmbeddedImageDescriptionAttribute() foundation.String {
+pub fn accessibilityEmbeddedImageDescriptionAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityEmbeddedImageDescriptionAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityEmbeddedImageDescriptionAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityPathAttribute`.
-pub fn accessibilityPathAttribute() foundation.String {
+pub fn accessibilityPathAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityPathAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityPathAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityTextInputMarkedRangeAttribute`.
-pub fn accessibilityTextInputMarkedRangeAttribute() foundation.String {
+pub fn accessibilityTextInputMarkedRangeAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityTextInputMarkedRangeAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityTextInputMarkedRangeAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityBlockQuoteLevelAttribute`.
-pub fn accessibilityBlockQuoteLevelAttribute() foundation.String {
+pub fn accessibilityBlockQuoteLevelAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityBlockQuoteLevelAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityBlockQuoteLevelAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityHeadingLevelAttribute`.
-pub fn accessibilityHeadingLevelAttribute() foundation.String {
+pub fn accessibilityHeadingLevelAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityHeadingLevelAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityHeadingLevelAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityLanguageAttribute`.
-pub fn accessibilityLanguageAttribute() foundation.String {
+pub fn accessibilityLanguageAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityLanguageAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityLanguageAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityVisitedAttribute`.
-pub fn accessibilityVisitedAttribute() foundation.String {
+pub fn accessibilityVisitedAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityVisitedAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityVisitedAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityTitleUIElementAttribute`.
-pub fn accessibilityTitleUIElementAttribute() foundation.String {
+pub fn accessibilityTitleUIElementAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityTitleUIElementAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityTitleUIElementAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityServesAsTitleForUIElementsAttribute`.
-pub fn accessibilityServesAsTitleForUIElementsAttribute() foundation.String {
+pub fn accessibilityServesAsTitleForUIElementsAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityServesAsTitleForUIElementsAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityServesAsTitleForUIElementsAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityLinkedUIElementsAttribute`.
-pub fn accessibilityLinkedUIElementsAttribute() foundation.String {
+pub fn accessibilityLinkedUIElementsAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityLinkedUIElementsAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityLinkedUIElementsAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilitySelectedTextAttribute`.
-pub fn accessibilitySelectedTextAttribute() foundation.String {
+pub fn accessibilitySelectedTextAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilitySelectedTextAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilitySelectedTextAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilitySelectedTextRangeAttribute`.
-pub fn accessibilitySelectedTextRangeAttribute() foundation.String {
+pub fn accessibilitySelectedTextRangeAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilitySelectedTextRangeAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilitySelectedTextRangeAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityNumberOfCharactersAttribute`.
-pub fn accessibilityNumberOfCharactersAttribute() foundation.String {
+pub fn accessibilityNumberOfCharactersAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityNumberOfCharactersAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityNumberOfCharactersAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityVisibleCharacterRangeAttribute`.
-pub fn accessibilityVisibleCharacterRangeAttribute() foundation.String {
+pub fn accessibilityVisibleCharacterRangeAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityVisibleCharacterRangeAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityVisibleCharacterRangeAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilitySharedTextUIElementsAttribute`.
-pub fn accessibilitySharedTextUIElementsAttribute() foundation.String {
+pub fn accessibilitySharedTextUIElementsAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilitySharedTextUIElementsAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilitySharedTextUIElementsAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilitySharedCharacterRangeAttribute`.
-pub fn accessibilitySharedCharacterRangeAttribute() foundation.String {
+pub fn accessibilitySharedCharacterRangeAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilitySharedCharacterRangeAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilitySharedCharacterRangeAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityInsertionPointLineNumberAttribute`.
-pub fn accessibilityInsertionPointLineNumberAttribute() foundation.String {
+pub fn accessibilityInsertionPointLineNumberAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityInsertionPointLineNumberAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityInsertionPointLineNumberAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilitySelectedTextRangesAttribute`.
-pub fn accessibilitySelectedTextRangesAttribute() foundation.String {
+pub fn accessibilitySelectedTextRangesAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilitySelectedTextRangesAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilitySelectedTextRangesAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityLineForIndexParameterizedAttribute`.
-pub fn accessibilityLineForIndexParameterizedAttribute() foundation.String {
+pub fn accessibilityLineForIndexParameterizedAttribute() AccessibilityParameterizedAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityParameterizedAttributeName),
         .{ .name = "NSAccessibilityLineForIndexParameterizedAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityLineForIndexParameterizedAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityParameterizedAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityRangeForLineParameterizedAttribute`.
-pub fn accessibilityRangeForLineParameterizedAttribute() foundation.String {
+pub fn accessibilityRangeForLineParameterizedAttribute() AccessibilityParameterizedAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityParameterizedAttributeName),
         .{ .name = "NSAccessibilityRangeForLineParameterizedAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityRangeForLineParameterizedAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityParameterizedAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityStringForRangeParameterizedAttribute`.
-pub fn accessibilityStringForRangeParameterizedAttribute() foundation.String {
+pub fn accessibilityStringForRangeParameterizedAttribute() AccessibilityParameterizedAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityParameterizedAttributeName),
         .{ .name = "NSAccessibilityStringForRangeParameterizedAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityStringForRangeParameterizedAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityParameterizedAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityRangeForPositionParameterizedAttribute`.
-pub fn accessibilityRangeForPositionParameterizedAttribute() foundation.String {
+pub fn accessibilityRangeForPositionParameterizedAttribute() AccessibilityParameterizedAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityParameterizedAttributeName),
         .{ .name = "NSAccessibilityRangeForPositionParameterizedAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityRangeForPositionParameterizedAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityParameterizedAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityRangeForIndexParameterizedAttribute`.
-pub fn accessibilityRangeForIndexParameterizedAttribute() foundation.String {
+pub fn accessibilityRangeForIndexParameterizedAttribute() AccessibilityParameterizedAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityParameterizedAttributeName),
         .{ .name = "NSAccessibilityRangeForIndexParameterizedAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityRangeForIndexParameterizedAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityParameterizedAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityBoundsForRangeParameterizedAttribute`.
-pub fn accessibilityBoundsForRangeParameterizedAttribute() foundation.String {
+pub fn accessibilityBoundsForRangeParameterizedAttribute() AccessibilityParameterizedAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityParameterizedAttributeName),
         .{ .name = "NSAccessibilityBoundsForRangeParameterizedAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityBoundsForRangeParameterizedAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityParameterizedAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityRTFForRangeParameterizedAttribute`.
-pub fn accessibilityRTFForRangeParameterizedAttribute() foundation.String {
+pub fn accessibilityRTFForRangeParameterizedAttribute() AccessibilityParameterizedAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityParameterizedAttributeName),
         .{ .name = "NSAccessibilityRTFForRangeParameterizedAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityRTFForRangeParameterizedAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityParameterizedAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityStyleRangeForIndexParameterizedAttribute`.
-pub fn accessibilityStyleRangeForIndexParameterizedAttribute() foundation.String {
+pub fn accessibilityStyleRangeForIndexParameterizedAttribute() AccessibilityParameterizedAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityParameterizedAttributeName),
         .{ .name = "NSAccessibilityStyleRangeForIndexParameterizedAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityStyleRangeForIndexParameterizedAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityParameterizedAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityAttributedStringForRangeParameterizedAttribute`.
-pub fn accessibilityAttributedStringForRangeParameterizedAttribute() foundation.String {
+pub fn accessibilityAttributedStringForRangeParameterizedAttribute() AccessibilityParameterizedAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityParameterizedAttributeName),
         .{
             .name = "NSAccessibilityAttributedStringForRangeParameterizedAttribute",
             .linkage = .weak,
         },
     ) orelse missing("NSAccessibilityAttributedStringForRangeParameterizedAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityParameterizedAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityFontTextAttribute`.
@@ -47693,33 +51939,33 @@ pub fn accessibilityFontItalicAttribute() foundation.String {
 }
 
 /// `NSAccessibilityChildrenInNavigationOrderAttribute`.
-pub fn accessibilityChildrenInNavigationOrderAttribute() foundation.String {
+pub fn accessibilityChildrenInNavigationOrderAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityChildrenInNavigationOrderAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityChildrenInNavigationOrderAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityIndexForChildUIElementAttribute`.
-pub fn accessibilityIndexForChildUIElementAttribute() foundation.String {
+pub fn accessibilityIndexForChildUIElementAttribute() AccessibilityParameterizedAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityParameterizedAttributeName),
         .{ .name = "NSAccessibilityIndexForChildUIElementAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityIndexForChildUIElementAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityParameterizedAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityIndexForChildUIElementInNavigationOrderAttribute`.
-pub fn accessibilityIndexForChildUIElementInNavigationOrderAttribute() foundation.String {
+pub fn accessibilityIndexForChildUIElementInNavigationOrderAttribute() AccessibilityParameterizedAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityParameterizedAttributeName),
         .{
             .name = "NSAccessibilityIndexForChildUIElementInNavigationOrderAttribute",
             .linkage = .weak,
         },
     ) orelse missing("NSAccessibilityIndexForChildUIElementInNavigationOrderAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityParameterizedAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityListItemPrefixTextAttribute`.
@@ -47867,192 +52113,192 @@ pub fn accessibilityFontSizeKey() foundation.String {
 }
 
 /// `NSAccessibilityMainAttribute`.
-pub fn accessibilityMainAttribute() foundation.String {
+pub fn accessibilityMainAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityMainAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityMainAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityMinimizedAttribute`.
-pub fn accessibilityMinimizedAttribute() foundation.String {
+pub fn accessibilityMinimizedAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityMinimizedAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityMinimizedAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityCloseButtonAttribute`.
-pub fn accessibilityCloseButtonAttribute() foundation.String {
+pub fn accessibilityCloseButtonAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityCloseButtonAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityCloseButtonAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityZoomButtonAttribute`.
-pub fn accessibilityZoomButtonAttribute() foundation.String {
+pub fn accessibilityZoomButtonAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityZoomButtonAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityZoomButtonAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityMinimizeButtonAttribute`.
-pub fn accessibilityMinimizeButtonAttribute() foundation.String {
+pub fn accessibilityMinimizeButtonAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityMinimizeButtonAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityMinimizeButtonAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityToolbarButtonAttribute`.
-pub fn accessibilityToolbarButtonAttribute() foundation.String {
+pub fn accessibilityToolbarButtonAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityToolbarButtonAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityToolbarButtonAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityProxyAttribute`.
-pub fn accessibilityProxyAttribute() foundation.String {
+pub fn accessibilityProxyAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityProxyAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityProxyAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityGrowAreaAttribute`.
-pub fn accessibilityGrowAreaAttribute() foundation.String {
+pub fn accessibilityGrowAreaAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityGrowAreaAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityGrowAreaAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityModalAttribute`.
-pub fn accessibilityModalAttribute() foundation.String {
+pub fn accessibilityModalAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityModalAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityModalAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityDefaultButtonAttribute`.
-pub fn accessibilityDefaultButtonAttribute() foundation.String {
+pub fn accessibilityDefaultButtonAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityDefaultButtonAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityDefaultButtonAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityCancelButtonAttribute`.
-pub fn accessibilityCancelButtonAttribute() foundation.String {
+pub fn accessibilityCancelButtonAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityCancelButtonAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityCancelButtonAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityFullScreenButtonAttribute`.
-pub fn accessibilityFullScreenButtonAttribute() foundation.String {
+pub fn accessibilityFullScreenButtonAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityFullScreenButtonAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityFullScreenButtonAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityMenuBarAttribute`.
-pub fn accessibilityMenuBarAttribute() foundation.String {
+pub fn accessibilityMenuBarAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityMenuBarAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityMenuBarAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityWindowsAttribute`.
-pub fn accessibilityWindowsAttribute() foundation.String {
+pub fn accessibilityWindowsAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityWindowsAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityWindowsAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityFrontmostAttribute`.
-pub fn accessibilityFrontmostAttribute() foundation.String {
+pub fn accessibilityFrontmostAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityFrontmostAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityFrontmostAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityHiddenAttribute`.
-pub fn accessibilityHiddenAttribute() foundation.String {
+pub fn accessibilityHiddenAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityHiddenAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityHiddenAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityMainWindowAttribute`.
-pub fn accessibilityMainWindowAttribute() foundation.String {
+pub fn accessibilityMainWindowAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityMainWindowAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityMainWindowAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityFocusedWindowAttribute`.
-pub fn accessibilityFocusedWindowAttribute() foundation.String {
+pub fn accessibilityFocusedWindowAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityFocusedWindowAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityFocusedWindowAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityFocusedUIElementAttribute`.
-pub fn accessibilityFocusedUIElementAttribute() foundation.String {
+pub fn accessibilityFocusedUIElementAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityFocusedUIElementAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityFocusedUIElementAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityExtrasMenuBarAttribute`.
-pub fn accessibilityExtrasMenuBarAttribute() foundation.String {
+pub fn accessibilityExtrasMenuBarAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityExtrasMenuBarAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityExtrasMenuBarAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityOrientationAttribute`.
-pub fn accessibilityOrientationAttribute() foundation.String {
+pub fn accessibilityOrientationAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityOrientationAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityOrientationAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityVerticalOrientationValue`.
@@ -48083,258 +52329,258 @@ pub fn accessibilityUnknownOrientationValue() foundation.String {
 }
 
 /// `NSAccessibilityColumnTitlesAttribute`.
-pub fn accessibilityColumnTitlesAttribute() foundation.String {
+pub fn accessibilityColumnTitlesAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityColumnTitlesAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityColumnTitlesAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilitySearchButtonAttribute`.
-pub fn accessibilitySearchButtonAttribute() foundation.String {
+pub fn accessibilitySearchButtonAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilitySearchButtonAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilitySearchButtonAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilitySearchMenuAttribute`.
-pub fn accessibilitySearchMenuAttribute() foundation.String {
+pub fn accessibilitySearchMenuAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilitySearchMenuAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilitySearchMenuAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityClearButtonAttribute`.
-pub fn accessibilityClearButtonAttribute() foundation.String {
+pub fn accessibilityClearButtonAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityClearButtonAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityClearButtonAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityRowsAttribute`.
-pub fn accessibilityRowsAttribute() foundation.String {
+pub fn accessibilityRowsAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityRowsAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityRowsAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityVisibleRowsAttribute`.
-pub fn accessibilityVisibleRowsAttribute() foundation.String {
+pub fn accessibilityVisibleRowsAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityVisibleRowsAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityVisibleRowsAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilitySelectedRowsAttribute`.
-pub fn accessibilitySelectedRowsAttribute() foundation.String {
+pub fn accessibilitySelectedRowsAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilitySelectedRowsAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilitySelectedRowsAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityColumnsAttribute`.
-pub fn accessibilityColumnsAttribute() foundation.String {
+pub fn accessibilityColumnsAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityColumnsAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityColumnsAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityVisibleColumnsAttribute`.
-pub fn accessibilityVisibleColumnsAttribute() foundation.String {
+pub fn accessibilityVisibleColumnsAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityVisibleColumnsAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityVisibleColumnsAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilitySelectedColumnsAttribute`.
-pub fn accessibilitySelectedColumnsAttribute() foundation.String {
+pub fn accessibilitySelectedColumnsAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilitySelectedColumnsAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilitySelectedColumnsAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilitySortDirectionAttribute`.
-pub fn accessibilitySortDirectionAttribute() foundation.String {
+pub fn accessibilitySortDirectionAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilitySortDirectionAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilitySortDirectionAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilitySelectedCellsAttribute`.
-pub fn accessibilitySelectedCellsAttribute() foundation.String {
+pub fn accessibilitySelectedCellsAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilitySelectedCellsAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilitySelectedCellsAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityVisibleCellsAttribute`.
-pub fn accessibilityVisibleCellsAttribute() foundation.String {
+pub fn accessibilityVisibleCellsAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityVisibleCellsAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityVisibleCellsAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityRowHeaderUIElementsAttribute`.
-pub fn accessibilityRowHeaderUIElementsAttribute() foundation.String {
+pub fn accessibilityRowHeaderUIElementsAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityRowHeaderUIElementsAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityRowHeaderUIElementsAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityColumnHeaderUIElementsAttribute`.
-pub fn accessibilityColumnHeaderUIElementsAttribute() foundation.String {
+pub fn accessibilityColumnHeaderUIElementsAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityColumnHeaderUIElementsAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityColumnHeaderUIElementsAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityCellForColumnAndRowParameterizedAttribute`.
-pub fn accessibilityCellForColumnAndRowParameterizedAttribute() foundation.String {
+pub fn accessibilityCellForColumnAndRowParameterizedAttribute() AccessibilityParameterizedAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityParameterizedAttributeName),
         .{ .name = "NSAccessibilityCellForColumnAndRowParameterizedAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityCellForColumnAndRowParameterizedAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityParameterizedAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityRowIndexRangeAttribute`.
-pub fn accessibilityRowIndexRangeAttribute() foundation.String {
+pub fn accessibilityRowIndexRangeAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityRowIndexRangeAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityRowIndexRangeAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityColumnIndexRangeAttribute`.
-pub fn accessibilityColumnIndexRangeAttribute() foundation.String {
+pub fn accessibilityColumnIndexRangeAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityColumnIndexRangeAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityColumnIndexRangeAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityHorizontalUnitsAttribute`.
-pub fn accessibilityHorizontalUnitsAttribute() foundation.String {
+pub fn accessibilityHorizontalUnitsAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityHorizontalUnitsAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityHorizontalUnitsAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityVerticalUnitsAttribute`.
-pub fn accessibilityVerticalUnitsAttribute() foundation.String {
+pub fn accessibilityVerticalUnitsAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityVerticalUnitsAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityVerticalUnitsAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityHorizontalUnitDescriptionAttribute`.
-pub fn accessibilityHorizontalUnitDescriptionAttribute() foundation.String {
+pub fn accessibilityHorizontalUnitDescriptionAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityHorizontalUnitDescriptionAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityHorizontalUnitDescriptionAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityVerticalUnitDescriptionAttribute`.
-pub fn accessibilityVerticalUnitDescriptionAttribute() foundation.String {
+pub fn accessibilityVerticalUnitDescriptionAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityVerticalUnitDescriptionAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityVerticalUnitDescriptionAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityLayoutPointForScreenPointParameterizedAttribute`.
-pub fn accessibilityLayoutPointForScreenPointParameterizedAttribute() foundation.String {
+pub fn accessibilityLayoutPointForScreenPointParameterizedAttribute() AccessibilityParameterizedAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityParameterizedAttributeName),
         .{
             .name = "NSAccessibilityLayoutPointForScreenPointParameterizedAttribute",
             .linkage = .weak,
         },
     ) orelse missing("NSAccessibilityLayoutPointForScreenPointParameterizedAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityParameterizedAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityLayoutSizeForScreenSizeParameterizedAttribute`.
-pub fn accessibilityLayoutSizeForScreenSizeParameterizedAttribute() foundation.String {
+pub fn accessibilityLayoutSizeForScreenSizeParameterizedAttribute() AccessibilityParameterizedAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityParameterizedAttributeName),
         .{
             .name = "NSAccessibilityLayoutSizeForScreenSizeParameterizedAttribute",
             .linkage = .weak,
         },
     ) orelse missing("NSAccessibilityLayoutSizeForScreenSizeParameterizedAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityParameterizedAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityScreenPointForLayoutPointParameterizedAttribute`.
-pub fn accessibilityScreenPointForLayoutPointParameterizedAttribute() foundation.String {
+pub fn accessibilityScreenPointForLayoutPointParameterizedAttribute() AccessibilityParameterizedAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityParameterizedAttributeName),
         .{
             .name = "NSAccessibilityScreenPointForLayoutPointParameterizedAttribute",
             .linkage = .weak,
         },
     ) orelse missing("NSAccessibilityScreenPointForLayoutPointParameterizedAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityParameterizedAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityScreenSizeForLayoutSizeParameterizedAttribute`.
-pub fn accessibilityScreenSizeForLayoutSizeParameterizedAttribute() foundation.String {
+pub fn accessibilityScreenSizeForLayoutSizeParameterizedAttribute() AccessibilityParameterizedAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityParameterizedAttributeName),
         .{
             .name = "NSAccessibilityScreenSizeForLayoutSizeParameterizedAttribute",
             .linkage = .weak,
         },
     ) orelse missing("NSAccessibilityScreenSizeForLayoutSizeParameterizedAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityParameterizedAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityHandlesAttribute`.
-pub fn accessibilityHandlesAttribute() foundation.String {
+pub fn accessibilityHandlesAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityHandlesAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityHandlesAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityAscendingSortDirectionValue`.
@@ -48365,156 +52611,156 @@ pub fn accessibilityUnknownSortDirectionValue() foundation.String {
 }
 
 /// `NSAccessibilityDisclosingAttribute`.
-pub fn accessibilityDisclosingAttribute() foundation.String {
+pub fn accessibilityDisclosingAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityDisclosingAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityDisclosingAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityDisclosedRowsAttribute`.
-pub fn accessibilityDisclosedRowsAttribute() foundation.String {
+pub fn accessibilityDisclosedRowsAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityDisclosedRowsAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityDisclosedRowsAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityDisclosedByRowAttribute`.
-pub fn accessibilityDisclosedByRowAttribute() foundation.String {
+pub fn accessibilityDisclosedByRowAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityDisclosedByRowAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityDisclosedByRowAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityDisclosureLevelAttribute`.
-pub fn accessibilityDisclosureLevelAttribute() foundation.String {
+pub fn accessibilityDisclosureLevelAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityDisclosureLevelAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityDisclosureLevelAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityAllowedValuesAttribute`.
-pub fn accessibilityAllowedValuesAttribute() foundation.String {
+pub fn accessibilityAllowedValuesAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityAllowedValuesAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityAllowedValuesAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityLabelUIElementsAttribute`.
-pub fn accessibilityLabelUIElementsAttribute() foundation.String {
+pub fn accessibilityLabelUIElementsAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityLabelUIElementsAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityLabelUIElementsAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityLabelValueAttribute`.
-pub fn accessibilityLabelValueAttribute() foundation.String {
+pub fn accessibilityLabelValueAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityLabelValueAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityLabelValueAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityMatteHoleAttribute`.
-pub fn accessibilityMatteHoleAttribute() foundation.String {
+pub fn accessibilityMatteHoleAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityMatteHoleAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityMatteHoleAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityMatteContentUIElementAttribute`.
-pub fn accessibilityMatteContentUIElementAttribute() foundation.String {
+pub fn accessibilityMatteContentUIElementAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityMatteContentUIElementAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityMatteContentUIElementAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityMarkerUIElementsAttribute`.
-pub fn accessibilityMarkerUIElementsAttribute() foundation.String {
+pub fn accessibilityMarkerUIElementsAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityMarkerUIElementsAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityMarkerUIElementsAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityMarkerValuesAttribute`.
-pub fn accessibilityMarkerValuesAttribute() foundation.String {
+pub fn accessibilityMarkerValuesAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityMarkerValuesAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityMarkerValuesAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityMarkerGroupUIElementAttribute`.
-pub fn accessibilityMarkerGroupUIElementAttribute() foundation.String {
+pub fn accessibilityMarkerGroupUIElementAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityMarkerGroupUIElementAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityMarkerGroupUIElementAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityUnitsAttribute`.
-pub fn accessibilityUnitsAttribute() foundation.String {
+pub fn accessibilityUnitsAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityUnitsAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityUnitsAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityUnitDescriptionAttribute`.
-pub fn accessibilityUnitDescriptionAttribute() foundation.String {
+pub fn accessibilityUnitDescriptionAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityUnitDescriptionAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityUnitDescriptionAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityMarkerTypeAttribute`.
-pub fn accessibilityMarkerTypeAttribute() foundation.String {
+pub fn accessibilityMarkerTypeAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityMarkerTypeAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityMarkerTypeAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityMarkerTypeDescriptionAttribute`.
-pub fn accessibilityMarkerTypeDescriptionAttribute() foundation.String {
+pub fn accessibilityMarkerTypeDescriptionAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityMarkerTypeDescriptionAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityMarkerTypeDescriptionAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityIdentifierAttribute`.
-pub fn accessibilityIdentifierAttribute() foundation.String {
+pub fn accessibilityIdentifierAttribute() AccessibilityAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityAttributeName),
         .{ .name = "NSAccessibilityIdentifierAttribute", .linkage = .weak },
     ) orelse missing("NSAccessibilityIdentifierAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityLeftTabStopMarkerTypeValue`.
@@ -48743,1224 +52989,1224 @@ pub fn accessibilityShowDefaultUIAction() foundation.String {
 }
 
 /// `NSAccessibilityMainWindowChangedNotification`.
-pub fn accessibilityMainWindowChangedNotification() foundation.String {
+pub fn accessibilityMainWindowChangedNotification() AccessibilityNotificationName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityNotificationName),
         .{ .name = "NSAccessibilityMainWindowChangedNotification", .linkage = .weak },
     ) orelse missing("NSAccessibilityMainWindowChangedNotification");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityNotificationName, symbol.*);
 }
 
 /// `NSAccessibilityFocusedWindowChangedNotification`.
-pub fn accessibilityFocusedWindowChangedNotification() foundation.String {
+pub fn accessibilityFocusedWindowChangedNotification() AccessibilityNotificationName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityNotificationName),
         .{ .name = "NSAccessibilityFocusedWindowChangedNotification", .linkage = .weak },
     ) orelse missing("NSAccessibilityFocusedWindowChangedNotification");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityNotificationName, symbol.*);
 }
 
 /// `NSAccessibilityFocusedUIElementChangedNotification`.
-pub fn accessibilityFocusedUIElementChangedNotification() foundation.String {
+pub fn accessibilityFocusedUIElementChangedNotification() AccessibilityNotificationName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityNotificationName),
         .{ .name = "NSAccessibilityFocusedUIElementChangedNotification", .linkage = .weak },
     ) orelse missing("NSAccessibilityFocusedUIElementChangedNotification");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityNotificationName, symbol.*);
 }
 
 /// `NSAccessibilityApplicationActivatedNotification`.
-pub fn accessibilityApplicationActivatedNotification() foundation.String {
+pub fn accessibilityApplicationActivatedNotification() AccessibilityNotificationName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityNotificationName),
         .{ .name = "NSAccessibilityApplicationActivatedNotification", .linkage = .weak },
     ) orelse missing("NSAccessibilityApplicationActivatedNotification");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityNotificationName, symbol.*);
 }
 
 /// `NSAccessibilityApplicationDeactivatedNotification`.
-pub fn accessibilityApplicationDeactivatedNotification() foundation.String {
+pub fn accessibilityApplicationDeactivatedNotification() AccessibilityNotificationName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityNotificationName),
         .{ .name = "NSAccessibilityApplicationDeactivatedNotification", .linkage = .weak },
     ) orelse missing("NSAccessibilityApplicationDeactivatedNotification");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityNotificationName, symbol.*);
 }
 
 /// `NSAccessibilityApplicationHiddenNotification`.
-pub fn accessibilityApplicationHiddenNotification() foundation.String {
+pub fn accessibilityApplicationHiddenNotification() AccessibilityNotificationName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityNotificationName),
         .{ .name = "NSAccessibilityApplicationHiddenNotification", .linkage = .weak },
     ) orelse missing("NSAccessibilityApplicationHiddenNotification");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityNotificationName, symbol.*);
 }
 
 /// `NSAccessibilityApplicationShownNotification`.
-pub fn accessibilityApplicationShownNotification() foundation.String {
+pub fn accessibilityApplicationShownNotification() AccessibilityNotificationName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityNotificationName),
         .{ .name = "NSAccessibilityApplicationShownNotification", .linkage = .weak },
     ) orelse missing("NSAccessibilityApplicationShownNotification");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityNotificationName, symbol.*);
 }
 
 /// `NSAccessibilityWindowCreatedNotification`.
-pub fn accessibilityWindowCreatedNotification() foundation.String {
+pub fn accessibilityWindowCreatedNotification() AccessibilityNotificationName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityNotificationName),
         .{ .name = "NSAccessibilityWindowCreatedNotification", .linkage = .weak },
     ) orelse missing("NSAccessibilityWindowCreatedNotification");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityNotificationName, symbol.*);
 }
 
 /// `NSAccessibilityWindowMovedNotification`.
-pub fn accessibilityWindowMovedNotification() foundation.String {
+pub fn accessibilityWindowMovedNotification() AccessibilityNotificationName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityNotificationName),
         .{ .name = "NSAccessibilityWindowMovedNotification", .linkage = .weak },
     ) orelse missing("NSAccessibilityWindowMovedNotification");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityNotificationName, symbol.*);
 }
 
 /// `NSAccessibilityWindowResizedNotification`.
-pub fn accessibilityWindowResizedNotification() foundation.String {
+pub fn accessibilityWindowResizedNotification() AccessibilityNotificationName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityNotificationName),
         .{ .name = "NSAccessibilityWindowResizedNotification", .linkage = .weak },
     ) orelse missing("NSAccessibilityWindowResizedNotification");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityNotificationName, symbol.*);
 }
 
 /// `NSAccessibilityWindowMiniaturizedNotification`.
-pub fn accessibilityWindowMiniaturizedNotification() foundation.String {
+pub fn accessibilityWindowMiniaturizedNotification() AccessibilityNotificationName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityNotificationName),
         .{ .name = "NSAccessibilityWindowMiniaturizedNotification", .linkage = .weak },
     ) orelse missing("NSAccessibilityWindowMiniaturizedNotification");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityNotificationName, symbol.*);
 }
 
 /// `NSAccessibilityWindowDeminiaturizedNotification`.
-pub fn accessibilityWindowDeminiaturizedNotification() foundation.String {
+pub fn accessibilityWindowDeminiaturizedNotification() AccessibilityNotificationName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityNotificationName),
         .{ .name = "NSAccessibilityWindowDeminiaturizedNotification", .linkage = .weak },
     ) orelse missing("NSAccessibilityWindowDeminiaturizedNotification");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityNotificationName, symbol.*);
 }
 
 /// `NSAccessibilityDrawerCreatedNotification`.
-pub fn accessibilityDrawerCreatedNotification() foundation.String {
+pub fn accessibilityDrawerCreatedNotification() AccessibilityNotificationName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityNotificationName),
         .{ .name = "NSAccessibilityDrawerCreatedNotification", .linkage = .weak },
     ) orelse missing("NSAccessibilityDrawerCreatedNotification");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityNotificationName, symbol.*);
 }
 
 /// `NSAccessibilitySheetCreatedNotification`.
-pub fn accessibilitySheetCreatedNotification() foundation.String {
+pub fn accessibilitySheetCreatedNotification() AccessibilityNotificationName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityNotificationName),
         .{ .name = "NSAccessibilitySheetCreatedNotification", .linkage = .weak },
     ) orelse missing("NSAccessibilitySheetCreatedNotification");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityNotificationName, symbol.*);
 }
 
 /// `NSAccessibilityUIElementDestroyedNotification`.
-pub fn accessibilityUIElementDestroyedNotification() foundation.String {
+pub fn accessibilityUIElementDestroyedNotification() AccessibilityNotificationName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityNotificationName),
         .{ .name = "NSAccessibilityUIElementDestroyedNotification", .linkage = .weak },
     ) orelse missing("NSAccessibilityUIElementDestroyedNotification");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityNotificationName, symbol.*);
 }
 
 /// `NSAccessibilityValueChangedNotification`.
-pub fn accessibilityValueChangedNotification() foundation.String {
+pub fn accessibilityValueChangedNotification() AccessibilityNotificationName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityNotificationName),
         .{ .name = "NSAccessibilityValueChangedNotification", .linkage = .weak },
     ) orelse missing("NSAccessibilityValueChangedNotification");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityNotificationName, symbol.*);
 }
 
 /// `NSAccessibilityTitleChangedNotification`.
-pub fn accessibilityTitleChangedNotification() foundation.String {
+pub fn accessibilityTitleChangedNotification() AccessibilityNotificationName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityNotificationName),
         .{ .name = "NSAccessibilityTitleChangedNotification", .linkage = .weak },
     ) orelse missing("NSAccessibilityTitleChangedNotification");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityNotificationName, symbol.*);
 }
 
 /// `NSAccessibilityResizedNotification`.
-pub fn accessibilityResizedNotification() foundation.String {
+pub fn accessibilityResizedNotification() AccessibilityNotificationName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityNotificationName),
         .{ .name = "NSAccessibilityResizedNotification", .linkage = .weak },
     ) orelse missing("NSAccessibilityResizedNotification");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityNotificationName, symbol.*);
 }
 
 /// `NSAccessibilityMovedNotification`.
-pub fn accessibilityMovedNotification() foundation.String {
+pub fn accessibilityMovedNotification() AccessibilityNotificationName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityNotificationName),
         .{ .name = "NSAccessibilityMovedNotification", .linkage = .weak },
     ) orelse missing("NSAccessibilityMovedNotification");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityNotificationName, symbol.*);
 }
 
 /// `NSAccessibilityCreatedNotification`.
-pub fn accessibilityCreatedNotification() foundation.String {
+pub fn accessibilityCreatedNotification() AccessibilityNotificationName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityNotificationName),
         .{ .name = "NSAccessibilityCreatedNotification", .linkage = .weak },
     ) orelse missing("NSAccessibilityCreatedNotification");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityNotificationName, symbol.*);
 }
 
 /// `NSAccessibilityLayoutChangedNotification`.
-pub fn accessibilityLayoutChangedNotification() foundation.String {
+pub fn accessibilityLayoutChangedNotification() AccessibilityNotificationName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityNotificationName),
         .{ .name = "NSAccessibilityLayoutChangedNotification", .linkage = .weak },
     ) orelse missing("NSAccessibilityLayoutChangedNotification");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityNotificationName, symbol.*);
 }
 
 /// `NSAccessibilityHelpTagCreatedNotification`.
-pub fn accessibilityHelpTagCreatedNotification() foundation.String {
+pub fn accessibilityHelpTagCreatedNotification() AccessibilityNotificationName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityNotificationName),
         .{ .name = "NSAccessibilityHelpTagCreatedNotification", .linkage = .weak },
     ) orelse missing("NSAccessibilityHelpTagCreatedNotification");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityNotificationName, symbol.*);
 }
 
 /// `NSAccessibilitySelectedTextChangedNotification`.
-pub fn accessibilitySelectedTextChangedNotification() foundation.String {
+pub fn accessibilitySelectedTextChangedNotification() AccessibilityNotificationName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityNotificationName),
         .{ .name = "NSAccessibilitySelectedTextChangedNotification", .linkage = .weak },
     ) orelse missing("NSAccessibilitySelectedTextChangedNotification");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityNotificationName, symbol.*);
 }
 
 /// `NSAccessibilityRowCountChangedNotification`.
-pub fn accessibilityRowCountChangedNotification() foundation.String {
+pub fn accessibilityRowCountChangedNotification() AccessibilityNotificationName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityNotificationName),
         .{ .name = "NSAccessibilityRowCountChangedNotification", .linkage = .weak },
     ) orelse missing("NSAccessibilityRowCountChangedNotification");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityNotificationName, symbol.*);
 }
 
 /// `NSAccessibilitySelectedChildrenChangedNotification`.
-pub fn accessibilitySelectedChildrenChangedNotification() foundation.String {
+pub fn accessibilitySelectedChildrenChangedNotification() AccessibilityNotificationName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityNotificationName),
         .{ .name = "NSAccessibilitySelectedChildrenChangedNotification", .linkage = .weak },
     ) orelse missing("NSAccessibilitySelectedChildrenChangedNotification");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityNotificationName, symbol.*);
 }
 
 /// `NSAccessibilitySelectedRowsChangedNotification`.
-pub fn accessibilitySelectedRowsChangedNotification() foundation.String {
+pub fn accessibilitySelectedRowsChangedNotification() AccessibilityNotificationName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityNotificationName),
         .{ .name = "NSAccessibilitySelectedRowsChangedNotification", .linkage = .weak },
     ) orelse missing("NSAccessibilitySelectedRowsChangedNotification");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityNotificationName, symbol.*);
 }
 
 /// `NSAccessibilitySelectedColumnsChangedNotification`.
-pub fn accessibilitySelectedColumnsChangedNotification() foundation.String {
+pub fn accessibilitySelectedColumnsChangedNotification() AccessibilityNotificationName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityNotificationName),
         .{ .name = "NSAccessibilitySelectedColumnsChangedNotification", .linkage = .weak },
     ) orelse missing("NSAccessibilitySelectedColumnsChangedNotification");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityNotificationName, symbol.*);
 }
 
 /// `NSAccessibilityRowExpandedNotification`.
-pub fn accessibilityRowExpandedNotification() foundation.String {
+pub fn accessibilityRowExpandedNotification() AccessibilityNotificationName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityNotificationName),
         .{ .name = "NSAccessibilityRowExpandedNotification", .linkage = .weak },
     ) orelse missing("NSAccessibilityRowExpandedNotification");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityNotificationName, symbol.*);
 }
 
 /// `NSAccessibilityRowCollapsedNotification`.
-pub fn accessibilityRowCollapsedNotification() foundation.String {
+pub fn accessibilityRowCollapsedNotification() AccessibilityNotificationName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityNotificationName),
         .{ .name = "NSAccessibilityRowCollapsedNotification", .linkage = .weak },
     ) orelse missing("NSAccessibilityRowCollapsedNotification");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityNotificationName, symbol.*);
 }
 
 /// `NSAccessibilityAutocorrectionOccurredNotification`.
-pub fn accessibilityAutocorrectionOccurredNotification() foundation.String {
+pub fn accessibilityAutocorrectionOccurredNotification() AccessibilityNotificationName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityNotificationName),
         .{ .name = "NSAccessibilityAutocorrectionOccurredNotification", .linkage = .weak },
     ) orelse missing("NSAccessibilityAutocorrectionOccurredNotification");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityNotificationName, symbol.*);
 }
 
 /// `NSAccessibilityTextInputMarkingSessionBeganNotification`.
-pub fn accessibilityTextInputMarkingSessionBeganNotification() foundation.String {
+pub fn accessibilityTextInputMarkingSessionBeganNotification() AccessibilityNotificationName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityNotificationName),
         .{ .name = "NSAccessibilityTextInputMarkingSessionBeganNotification", .linkage = .weak },
     ) orelse missing("NSAccessibilityTextInputMarkingSessionBeganNotification");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityNotificationName, symbol.*);
 }
 
 /// `NSAccessibilityTextInputMarkingSessionEndedNotification`.
-pub fn accessibilityTextInputMarkingSessionEndedNotification() foundation.String {
+pub fn accessibilityTextInputMarkingSessionEndedNotification() AccessibilityNotificationName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityNotificationName),
         .{ .name = "NSAccessibilityTextInputMarkingSessionEndedNotification", .linkage = .weak },
     ) orelse missing("NSAccessibilityTextInputMarkingSessionEndedNotification");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityNotificationName, symbol.*);
 }
 
 /// `NSAccessibilityDraggingSourceDragBeganNotification`.
-pub fn accessibilityDraggingSourceDragBeganNotification() foundation.String {
+pub fn accessibilityDraggingSourceDragBeganNotification() AccessibilityNotificationName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityNotificationName),
         .{ .name = "NSAccessibilityDraggingSourceDragBeganNotification", .linkage = .weak },
     ) orelse missing("NSAccessibilityDraggingSourceDragBeganNotification");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityNotificationName, symbol.*);
 }
 
 /// `NSAccessibilityDraggingSourceDragEndedNotification`.
-pub fn accessibilityDraggingSourceDragEndedNotification() foundation.String {
+pub fn accessibilityDraggingSourceDragEndedNotification() AccessibilityNotificationName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityNotificationName),
         .{ .name = "NSAccessibilityDraggingSourceDragEndedNotification", .linkage = .weak },
     ) orelse missing("NSAccessibilityDraggingSourceDragEndedNotification");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityNotificationName, symbol.*);
 }
 
 /// `NSAccessibilityDraggingDestinationDropAllowedNotification`.
-pub fn accessibilityDraggingDestinationDropAllowedNotification() foundation.String {
+pub fn accessibilityDraggingDestinationDropAllowedNotification() AccessibilityNotificationName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityNotificationName),
         .{ .name = "NSAccessibilityDraggingDestinationDropAllowedNotification", .linkage = .weak },
     ) orelse missing("NSAccessibilityDraggingDestinationDropAllowedNotification");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityNotificationName, symbol.*);
 }
 
 /// `NSAccessibilityDraggingDestinationDropNotAllowedNotification`.
-pub fn accessibilityDraggingDestinationDropNotAllowedNotification() foundation.String {
+pub fn accessibilityDraggingDestinationDropNotAllowedNotification() AccessibilityNotificationName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityNotificationName),
         .{
             .name = "NSAccessibilityDraggingDestinationDropNotAllowedNotification",
             .linkage = .weak,
         },
     ) orelse missing("NSAccessibilityDraggingDestinationDropNotAllowedNotification");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityNotificationName, symbol.*);
 }
 
 /// `NSAccessibilityDraggingDestinationDragAcceptedNotification`.
-pub fn accessibilityDraggingDestinationDragAcceptedNotification() foundation.String {
+pub fn accessibilityDraggingDestinationDragAcceptedNotification() AccessibilityNotificationName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityNotificationName),
         .{ .name = "NSAccessibilityDraggingDestinationDragAcceptedNotification", .linkage = .weak },
     ) orelse missing("NSAccessibilityDraggingDestinationDragAcceptedNotification");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityNotificationName, symbol.*);
 }
 
 /// `NSAccessibilityDraggingDestinationDragNotAcceptedNotification`.
-pub fn accessibilityDraggingDestinationDragNotAcceptedNotification() foundation.String {
+pub fn accessibilityDraggingDestinationDragNotAcceptedNotification() AccessibilityNotificationName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityNotificationName),
         .{
             .name = "NSAccessibilityDraggingDestinationDragNotAcceptedNotification",
             .linkage = .weak,
         },
     ) orelse missing("NSAccessibilityDraggingDestinationDragNotAcceptedNotification");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityNotificationName, symbol.*);
 }
 
 /// `NSAccessibilitySelectedCellsChangedNotification`.
-pub fn accessibilitySelectedCellsChangedNotification() foundation.String {
+pub fn accessibilitySelectedCellsChangedNotification() AccessibilityNotificationName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityNotificationName),
         .{ .name = "NSAccessibilitySelectedCellsChangedNotification", .linkage = .weak },
     ) orelse missing("NSAccessibilitySelectedCellsChangedNotification");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityNotificationName, symbol.*);
 }
 
 /// `NSAccessibilityUnitsChangedNotification`.
-pub fn accessibilityUnitsChangedNotification() foundation.String {
+pub fn accessibilityUnitsChangedNotification() AccessibilityNotificationName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityNotificationName),
         .{ .name = "NSAccessibilityUnitsChangedNotification", .linkage = .weak },
     ) orelse missing("NSAccessibilityUnitsChangedNotification");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityNotificationName, symbol.*);
 }
 
 /// `NSAccessibilitySelectedChildrenMovedNotification`.
-pub fn accessibilitySelectedChildrenMovedNotification() foundation.String {
+pub fn accessibilitySelectedChildrenMovedNotification() AccessibilityNotificationName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityNotificationName),
         .{ .name = "NSAccessibilitySelectedChildrenMovedNotification", .linkage = .weak },
     ) orelse missing("NSAccessibilitySelectedChildrenMovedNotification");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityNotificationName, symbol.*);
 }
 
 /// `NSAccessibilityAnnouncementRequestedNotification`.
-pub fn accessibilityAnnouncementRequestedNotification() foundation.String {
+pub fn accessibilityAnnouncementRequestedNotification() AccessibilityNotificationName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityNotificationName),
         .{ .name = "NSAccessibilityAnnouncementRequestedNotification", .linkage = .weak },
     ) orelse missing("NSAccessibilityAnnouncementRequestedNotification");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityNotificationName, symbol.*);
 }
 
 /// `NSAccessibilityUnknownRole`.
-pub fn accessibilityUnknownRole() foundation.String {
+pub fn accessibilityUnknownRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityUnknownRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityUnknownRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityButtonRole`.
-pub fn accessibilityButtonRole() foundation.String {
+pub fn accessibilityButtonRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityButtonRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityButtonRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityRadioButtonRole`.
-pub fn accessibilityRadioButtonRole() foundation.String {
+pub fn accessibilityRadioButtonRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityRadioButtonRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityRadioButtonRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityCheckBoxRole`.
-pub fn accessibilityCheckBoxRole() foundation.String {
+pub fn accessibilityCheckBoxRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityCheckBoxRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityCheckBoxRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilitySliderRole`.
-pub fn accessibilitySliderRole() foundation.String {
+pub fn accessibilitySliderRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilitySliderRole", .linkage = .weak },
     ) orelse missing("NSAccessibilitySliderRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityTabGroupRole`.
-pub fn accessibilityTabGroupRole() foundation.String {
+pub fn accessibilityTabGroupRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityTabGroupRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityTabGroupRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityTextFieldRole`.
-pub fn accessibilityTextFieldRole() foundation.String {
+pub fn accessibilityTextFieldRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityTextFieldRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityTextFieldRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityStaticTextRole`.
-pub fn accessibilityStaticTextRole() foundation.String {
+pub fn accessibilityStaticTextRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityStaticTextRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityStaticTextRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityTextAreaRole`.
-pub fn accessibilityTextAreaRole() foundation.String {
+pub fn accessibilityTextAreaRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityTextAreaRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityTextAreaRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityScrollAreaRole`.
-pub fn accessibilityScrollAreaRole() foundation.String {
+pub fn accessibilityScrollAreaRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityScrollAreaRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityScrollAreaRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityPopUpButtonRole`.
-pub fn accessibilityPopUpButtonRole() foundation.String {
+pub fn accessibilityPopUpButtonRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityPopUpButtonRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityPopUpButtonRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityMenuButtonRole`.
-pub fn accessibilityMenuButtonRole() foundation.String {
+pub fn accessibilityMenuButtonRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityMenuButtonRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityMenuButtonRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityTableRole`.
-pub fn accessibilityTableRole() foundation.String {
+pub fn accessibilityTableRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityTableRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityTableRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityApplicationRole`.
-pub fn accessibilityApplicationRole() foundation.String {
+pub fn accessibilityApplicationRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityApplicationRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityApplicationRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityGroupRole`.
-pub fn accessibilityGroupRole() foundation.String {
+pub fn accessibilityGroupRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityGroupRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityGroupRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityRadioGroupRole`.
-pub fn accessibilityRadioGroupRole() foundation.String {
+pub fn accessibilityRadioGroupRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityRadioGroupRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityRadioGroupRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityListRole`.
-pub fn accessibilityListRole() foundation.String {
+pub fn accessibilityListRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityListRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityListRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityScrollBarRole`.
-pub fn accessibilityScrollBarRole() foundation.String {
+pub fn accessibilityScrollBarRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityScrollBarRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityScrollBarRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityValueIndicatorRole`.
-pub fn accessibilityValueIndicatorRole() foundation.String {
+pub fn accessibilityValueIndicatorRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityValueIndicatorRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityValueIndicatorRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityImageRole`.
-pub fn accessibilityImageRole() foundation.String {
+pub fn accessibilityImageRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityImageRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityImageRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityMenuBarRole`.
-pub fn accessibilityMenuBarRole() foundation.String {
+pub fn accessibilityMenuBarRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityMenuBarRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityMenuBarRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityMenuBarItemRole`.
-pub fn accessibilityMenuBarItemRole() foundation.String {
+pub fn accessibilityMenuBarItemRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityMenuBarItemRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityMenuBarItemRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityMenuRole`.
-pub fn accessibilityMenuRole() foundation.String {
+pub fn accessibilityMenuRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityMenuRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityMenuRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityMenuItemRole`.
-pub fn accessibilityMenuItemRole() foundation.String {
+pub fn accessibilityMenuItemRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityMenuItemRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityMenuItemRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityColumnRole`.
-pub fn accessibilityColumnRole() foundation.String {
+pub fn accessibilityColumnRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityColumnRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityColumnRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityRowRole`.
-pub fn accessibilityRowRole() foundation.String {
+pub fn accessibilityRowRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityRowRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityRowRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityToolbarRole`.
-pub fn accessibilityToolbarRole() foundation.String {
+pub fn accessibilityToolbarRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityToolbarRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityToolbarRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityBusyIndicatorRole`.
-pub fn accessibilityBusyIndicatorRole() foundation.String {
+pub fn accessibilityBusyIndicatorRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityBusyIndicatorRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityBusyIndicatorRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityProgressIndicatorRole`.
-pub fn accessibilityProgressIndicatorRole() foundation.String {
+pub fn accessibilityProgressIndicatorRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityProgressIndicatorRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityProgressIndicatorRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityWindowRole`.
-pub fn accessibilityWindowRole() foundation.String {
+pub fn accessibilityWindowRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityWindowRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityWindowRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityDrawerRole`.
-pub fn accessibilityDrawerRole() foundation.String {
+pub fn accessibilityDrawerRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityDrawerRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityDrawerRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilitySystemWideRole`.
-pub fn accessibilitySystemWideRole() foundation.String {
+pub fn accessibilitySystemWideRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilitySystemWideRole", .linkage = .weak },
     ) orelse missing("NSAccessibilitySystemWideRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityOutlineRole`.
-pub fn accessibilityOutlineRole() foundation.String {
+pub fn accessibilityOutlineRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityOutlineRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityOutlineRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityIncrementorRole`.
-pub fn accessibilityIncrementorRole() foundation.String {
+pub fn accessibilityIncrementorRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityIncrementorRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityIncrementorRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityBrowserRole`.
-pub fn accessibilityBrowserRole() foundation.String {
+pub fn accessibilityBrowserRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityBrowserRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityBrowserRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityComboBoxRole`.
-pub fn accessibilityComboBoxRole() foundation.String {
+pub fn accessibilityComboBoxRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityComboBoxRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityComboBoxRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilitySplitGroupRole`.
-pub fn accessibilitySplitGroupRole() foundation.String {
+pub fn accessibilitySplitGroupRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilitySplitGroupRole", .linkage = .weak },
     ) orelse missing("NSAccessibilitySplitGroupRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilitySplitterRole`.
-pub fn accessibilitySplitterRole() foundation.String {
+pub fn accessibilitySplitterRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilitySplitterRole", .linkage = .weak },
     ) orelse missing("NSAccessibilitySplitterRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityColorWellRole`.
-pub fn accessibilityColorWellRole() foundation.String {
+pub fn accessibilityColorWellRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityColorWellRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityColorWellRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityGrowAreaRole`.
-pub fn accessibilityGrowAreaRole() foundation.String {
+pub fn accessibilityGrowAreaRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityGrowAreaRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityGrowAreaRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilitySheetRole`.
-pub fn accessibilitySheetRole() foundation.String {
+pub fn accessibilitySheetRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilitySheetRole", .linkage = .weak },
     ) orelse missing("NSAccessibilitySheetRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityHelpTagRole`.
-pub fn accessibilityHelpTagRole() foundation.String {
+pub fn accessibilityHelpTagRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityHelpTagRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityHelpTagRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityMatteRole`.
-pub fn accessibilityMatteRole() foundation.String {
+pub fn accessibilityMatteRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityMatteRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityMatteRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityRulerRole`.
-pub fn accessibilityRulerRole() foundation.String {
+pub fn accessibilityRulerRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityRulerRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityRulerRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityRulerMarkerRole`.
-pub fn accessibilityRulerMarkerRole() foundation.String {
+pub fn accessibilityRulerMarkerRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityRulerMarkerRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityRulerMarkerRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityLinkRole`.
-pub fn accessibilityLinkRole() foundation.String {
+pub fn accessibilityLinkRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityLinkRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityLinkRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityDisclosureTriangleRole`.
-pub fn accessibilityDisclosureTriangleRole() foundation.String {
+pub fn accessibilityDisclosureTriangleRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityDisclosureTriangleRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityDisclosureTriangleRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityGridRole`.
-pub fn accessibilityGridRole() foundation.String {
+pub fn accessibilityGridRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityGridRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityGridRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityRelevanceIndicatorRole`.
-pub fn accessibilityRelevanceIndicatorRole() foundation.String {
+pub fn accessibilityRelevanceIndicatorRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityRelevanceIndicatorRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityRelevanceIndicatorRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityDateTimeAreaRole`.
-pub fn accessibilityDateTimeAreaRole() foundation.String {
+pub fn accessibilityDateTimeAreaRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityDateTimeAreaRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityDateTimeAreaRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityLevelIndicatorRole`.
-pub fn accessibilityLevelIndicatorRole() foundation.String {
+pub fn accessibilityLevelIndicatorRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityLevelIndicatorRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityLevelIndicatorRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityCellRole`.
-pub fn accessibilityCellRole() foundation.String {
+pub fn accessibilityCellRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityCellRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityCellRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityPopoverRole`.
-pub fn accessibilityPopoverRole() foundation.String {
+pub fn accessibilityPopoverRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityPopoverRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityPopoverRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityPageRole`.
-pub fn accessibilityPageRole() foundation.String {
+pub fn accessibilityPageRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityPageRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityPageRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityHeadingRole`.
-pub fn accessibilityHeadingRole() foundation.String {
+pub fn accessibilityHeadingRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityHeadingRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityHeadingRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityListMarkerRole`.
-pub fn accessibilityListMarkerRole() foundation.String {
+pub fn accessibilityListMarkerRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityListMarkerRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityListMarkerRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityWebAreaRole`.
-pub fn accessibilityWebAreaRole() foundation.String {
+pub fn accessibilityWebAreaRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityWebAreaRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityWebAreaRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityLayoutAreaRole`.
-pub fn accessibilityLayoutAreaRole() foundation.String {
+pub fn accessibilityLayoutAreaRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityLayoutAreaRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityLayoutAreaRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityLayoutItemRole`.
-pub fn accessibilityLayoutItemRole() foundation.String {
+pub fn accessibilityLayoutItemRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityLayoutItemRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityLayoutItemRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityHandleRole`.
-pub fn accessibilityHandleRole() foundation.String {
+pub fn accessibilityHandleRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilityHandleRole", .linkage = .weak },
     ) orelse missing("NSAccessibilityHandleRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSAccessibilityUnknownSubrole`.
-pub fn accessibilityUnknownSubrole() foundation.String {
+pub fn accessibilityUnknownSubrole() AccessibilitySubrole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilitySubrole),
         .{ .name = "NSAccessibilityUnknownSubrole", .linkage = .weak },
     ) orelse missing("NSAccessibilityUnknownSubrole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilitySubrole, symbol.*);
 }
 
 /// `NSAccessibilityCloseButtonSubrole`.
-pub fn accessibilityCloseButtonSubrole() foundation.String {
+pub fn accessibilityCloseButtonSubrole() AccessibilitySubrole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilitySubrole),
         .{ .name = "NSAccessibilityCloseButtonSubrole", .linkage = .weak },
     ) orelse missing("NSAccessibilityCloseButtonSubrole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilitySubrole, symbol.*);
 }
 
 /// `NSAccessibilityZoomButtonSubrole`.
-pub fn accessibilityZoomButtonSubrole() foundation.String {
+pub fn accessibilityZoomButtonSubrole() AccessibilitySubrole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilitySubrole),
         .{ .name = "NSAccessibilityZoomButtonSubrole", .linkage = .weak },
     ) orelse missing("NSAccessibilityZoomButtonSubrole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilitySubrole, symbol.*);
 }
 
 /// `NSAccessibilityMinimizeButtonSubrole`.
-pub fn accessibilityMinimizeButtonSubrole() foundation.String {
+pub fn accessibilityMinimizeButtonSubrole() AccessibilitySubrole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilitySubrole),
         .{ .name = "NSAccessibilityMinimizeButtonSubrole", .linkage = .weak },
     ) orelse missing("NSAccessibilityMinimizeButtonSubrole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilitySubrole, symbol.*);
 }
 
 /// `NSAccessibilityToolbarButtonSubrole`.
-pub fn accessibilityToolbarButtonSubrole() foundation.String {
+pub fn accessibilityToolbarButtonSubrole() AccessibilitySubrole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilitySubrole),
         .{ .name = "NSAccessibilityToolbarButtonSubrole", .linkage = .weak },
     ) orelse missing("NSAccessibilityToolbarButtonSubrole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilitySubrole, symbol.*);
 }
 
 /// `NSAccessibilityTableRowSubrole`.
-pub fn accessibilityTableRowSubrole() foundation.String {
+pub fn accessibilityTableRowSubrole() AccessibilitySubrole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilitySubrole),
         .{ .name = "NSAccessibilityTableRowSubrole", .linkage = .weak },
     ) orelse missing("NSAccessibilityTableRowSubrole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilitySubrole, symbol.*);
 }
 
 /// `NSAccessibilityOutlineRowSubrole`.
-pub fn accessibilityOutlineRowSubrole() foundation.String {
+pub fn accessibilityOutlineRowSubrole() AccessibilitySubrole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilitySubrole),
         .{ .name = "NSAccessibilityOutlineRowSubrole", .linkage = .weak },
     ) orelse missing("NSAccessibilityOutlineRowSubrole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilitySubrole, symbol.*);
 }
 
 /// `NSAccessibilitySecureTextFieldSubrole`.
-pub fn accessibilitySecureTextFieldSubrole() foundation.String {
+pub fn accessibilitySecureTextFieldSubrole() AccessibilitySubrole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilitySubrole),
         .{ .name = "NSAccessibilitySecureTextFieldSubrole", .linkage = .weak },
     ) orelse missing("NSAccessibilitySecureTextFieldSubrole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilitySubrole, symbol.*);
 }
 
 /// `NSAccessibilityStandardWindowSubrole`.
-pub fn accessibilityStandardWindowSubrole() foundation.String {
+pub fn accessibilityStandardWindowSubrole() AccessibilitySubrole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilitySubrole),
         .{ .name = "NSAccessibilityStandardWindowSubrole", .linkage = .weak },
     ) orelse missing("NSAccessibilityStandardWindowSubrole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilitySubrole, symbol.*);
 }
 
 /// `NSAccessibilityDialogSubrole`.
-pub fn accessibilityDialogSubrole() foundation.String {
+pub fn accessibilityDialogSubrole() AccessibilitySubrole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilitySubrole),
         .{ .name = "NSAccessibilityDialogSubrole", .linkage = .weak },
     ) orelse missing("NSAccessibilityDialogSubrole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilitySubrole, symbol.*);
 }
 
 /// `NSAccessibilitySystemDialogSubrole`.
-pub fn accessibilitySystemDialogSubrole() foundation.String {
+pub fn accessibilitySystemDialogSubrole() AccessibilitySubrole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilitySubrole),
         .{ .name = "NSAccessibilitySystemDialogSubrole", .linkage = .weak },
     ) orelse missing("NSAccessibilitySystemDialogSubrole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilitySubrole, symbol.*);
 }
 
 /// `NSAccessibilityFloatingWindowSubrole`.
-pub fn accessibilityFloatingWindowSubrole() foundation.String {
+pub fn accessibilityFloatingWindowSubrole() AccessibilitySubrole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilitySubrole),
         .{ .name = "NSAccessibilityFloatingWindowSubrole", .linkage = .weak },
     ) orelse missing("NSAccessibilityFloatingWindowSubrole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilitySubrole, symbol.*);
 }
 
 /// `NSAccessibilitySystemFloatingWindowSubrole`.
-pub fn accessibilitySystemFloatingWindowSubrole() foundation.String {
+pub fn accessibilitySystemFloatingWindowSubrole() AccessibilitySubrole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilitySubrole),
         .{ .name = "NSAccessibilitySystemFloatingWindowSubrole", .linkage = .weak },
     ) orelse missing("NSAccessibilitySystemFloatingWindowSubrole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilitySubrole, symbol.*);
 }
 
 /// `NSAccessibilityIncrementArrowSubrole`.
-pub fn accessibilityIncrementArrowSubrole() foundation.String {
+pub fn accessibilityIncrementArrowSubrole() AccessibilitySubrole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilitySubrole),
         .{ .name = "NSAccessibilityIncrementArrowSubrole", .linkage = .weak },
     ) orelse missing("NSAccessibilityIncrementArrowSubrole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilitySubrole, symbol.*);
 }
 
 /// `NSAccessibilityDecrementArrowSubrole`.
-pub fn accessibilityDecrementArrowSubrole() foundation.String {
+pub fn accessibilityDecrementArrowSubrole() AccessibilitySubrole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilitySubrole),
         .{ .name = "NSAccessibilityDecrementArrowSubrole", .linkage = .weak },
     ) orelse missing("NSAccessibilityDecrementArrowSubrole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilitySubrole, symbol.*);
 }
 
 /// `NSAccessibilityIncrementPageSubrole`.
-pub fn accessibilityIncrementPageSubrole() foundation.String {
+pub fn accessibilityIncrementPageSubrole() AccessibilitySubrole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilitySubrole),
         .{ .name = "NSAccessibilityIncrementPageSubrole", .linkage = .weak },
     ) orelse missing("NSAccessibilityIncrementPageSubrole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilitySubrole, symbol.*);
 }
 
 /// `NSAccessibilityDecrementPageSubrole`.
-pub fn accessibilityDecrementPageSubrole() foundation.String {
+pub fn accessibilityDecrementPageSubrole() AccessibilitySubrole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilitySubrole),
         .{ .name = "NSAccessibilityDecrementPageSubrole", .linkage = .weak },
     ) orelse missing("NSAccessibilityDecrementPageSubrole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilitySubrole, symbol.*);
 }
 
 /// `NSAccessibilitySearchFieldSubrole`.
-pub fn accessibilitySearchFieldSubrole() foundation.String {
+pub fn accessibilitySearchFieldSubrole() AccessibilitySubrole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilitySubrole),
         .{ .name = "NSAccessibilitySearchFieldSubrole", .linkage = .weak },
     ) orelse missing("NSAccessibilitySearchFieldSubrole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilitySubrole, symbol.*);
 }
 
 /// `NSAccessibilityTextAttachmentSubrole`.
-pub fn accessibilityTextAttachmentSubrole() foundation.String {
+pub fn accessibilityTextAttachmentSubrole() AccessibilitySubrole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilitySubrole),
         .{ .name = "NSAccessibilityTextAttachmentSubrole", .linkage = .weak },
     ) orelse missing("NSAccessibilityTextAttachmentSubrole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilitySubrole, symbol.*);
 }
 
 /// `NSAccessibilityTextLinkSubrole`.
-pub fn accessibilityTextLinkSubrole() foundation.String {
+pub fn accessibilityTextLinkSubrole() AccessibilitySubrole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilitySubrole),
         .{ .name = "NSAccessibilityTextLinkSubrole", .linkage = .weak },
     ) orelse missing("NSAccessibilityTextLinkSubrole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilitySubrole, symbol.*);
 }
 
 /// `NSAccessibilityTimelineSubrole`.
-pub fn accessibilityTimelineSubrole() foundation.String {
+pub fn accessibilityTimelineSubrole() AccessibilitySubrole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilitySubrole),
         .{ .name = "NSAccessibilityTimelineSubrole", .linkage = .weak },
     ) orelse missing("NSAccessibilityTimelineSubrole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilitySubrole, symbol.*);
 }
 
 /// `NSAccessibilitySortButtonSubrole`.
-pub fn accessibilitySortButtonSubrole() foundation.String {
+pub fn accessibilitySortButtonSubrole() AccessibilitySubrole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilitySubrole),
         .{ .name = "NSAccessibilitySortButtonSubrole", .linkage = .weak },
     ) orelse missing("NSAccessibilitySortButtonSubrole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilitySubrole, symbol.*);
 }
 
 /// `NSAccessibilityRatingIndicatorSubrole`.
-pub fn accessibilityRatingIndicatorSubrole() foundation.String {
+pub fn accessibilityRatingIndicatorSubrole() AccessibilitySubrole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilitySubrole),
         .{ .name = "NSAccessibilityRatingIndicatorSubrole", .linkage = .weak },
     ) orelse missing("NSAccessibilityRatingIndicatorSubrole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilitySubrole, symbol.*);
 }
 
 /// `NSAccessibilityContentListSubrole`.
-pub fn accessibilityContentListSubrole() foundation.String {
+pub fn accessibilityContentListSubrole() AccessibilitySubrole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilitySubrole),
         .{ .name = "NSAccessibilityContentListSubrole", .linkage = .weak },
     ) orelse missing("NSAccessibilityContentListSubrole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilitySubrole, symbol.*);
 }
 
 /// `NSAccessibilityDefinitionListSubrole`.
-pub fn accessibilityDefinitionListSubrole() foundation.String {
+pub fn accessibilityDefinitionListSubrole() AccessibilitySubrole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilitySubrole),
         .{ .name = "NSAccessibilityDefinitionListSubrole", .linkage = .weak },
     ) orelse missing("NSAccessibilityDefinitionListSubrole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilitySubrole, symbol.*);
 }
 
 /// `NSAccessibilityFullScreenButtonSubrole`.
-pub fn accessibilityFullScreenButtonSubrole() foundation.String {
+pub fn accessibilityFullScreenButtonSubrole() AccessibilitySubrole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilitySubrole),
         .{ .name = "NSAccessibilityFullScreenButtonSubrole", .linkage = .weak },
     ) orelse missing("NSAccessibilityFullScreenButtonSubrole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilitySubrole, symbol.*);
 }
 
 /// `NSAccessibilityToggleSubrole`.
-pub fn accessibilityToggleSubrole() foundation.String {
+pub fn accessibilityToggleSubrole() AccessibilitySubrole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilitySubrole),
         .{ .name = "NSAccessibilityToggleSubrole", .linkage = .weak },
     ) orelse missing("NSAccessibilityToggleSubrole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilitySubrole, symbol.*);
 }
 
 /// `NSAccessibilitySwitchSubrole`.
-pub fn accessibilitySwitchSubrole() foundation.String {
+pub fn accessibilitySwitchSubrole() AccessibilitySubrole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilitySubrole),
         .{ .name = "NSAccessibilitySwitchSubrole", .linkage = .weak },
     ) orelse missing("NSAccessibilitySwitchSubrole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilitySubrole, symbol.*);
 }
 
 /// `NSAccessibilityDescriptionListSubrole`.
-pub fn accessibilityDescriptionListSubrole() foundation.String {
+pub fn accessibilityDescriptionListSubrole() AccessibilitySubrole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilitySubrole),
         .{ .name = "NSAccessibilityDescriptionListSubrole", .linkage = .weak },
     ) orelse missing("NSAccessibilityDescriptionListSubrole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilitySubrole, symbol.*);
 }
 
 /// `NSAccessibilityTabButtonSubrole`.
-pub fn accessibilityTabButtonSubrole() foundation.String {
+pub fn accessibilityTabButtonSubrole() AccessibilitySubrole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilitySubrole),
         .{ .name = "NSAccessibilityTabButtonSubrole", .linkage = .weak },
     ) orelse missing("NSAccessibilityTabButtonSubrole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilitySubrole, symbol.*);
 }
 
 /// `NSAccessibilityCollectionListSubrole`.
-pub fn accessibilityCollectionListSubrole() foundation.String {
+pub fn accessibilityCollectionListSubrole() AccessibilitySubrole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilitySubrole),
         .{ .name = "NSAccessibilityCollectionListSubrole", .linkage = .weak },
     ) orelse missing("NSAccessibilityCollectionListSubrole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilitySubrole, symbol.*);
 }
 
 /// `NSAccessibilitySectionListSubrole`.
-pub fn accessibilitySectionListSubrole() foundation.String {
+pub fn accessibilitySectionListSubrole() AccessibilitySubrole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilitySubrole),
         .{ .name = "NSAccessibilitySectionListSubrole", .linkage = .weak },
     ) orelse missing("NSAccessibilitySectionListSubrole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilitySubrole, symbol.*);
 }
 
 /// `NSAccessibilitySuggestionSubrole`.
-pub fn accessibilitySuggestionSubrole() foundation.String {
+pub fn accessibilitySuggestionSubrole() AccessibilitySubrole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilitySubrole),
         .{ .name = "NSAccessibilitySuggestionSubrole", .linkage = .weak },
     ) orelse missing("NSAccessibilitySuggestionSubrole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilitySubrole, symbol.*);
 }
 
 /// `NSAccessibilityUIElementsKey`.
@@ -49993,12 +54239,12 @@ pub fn accessibilityAnnouncementKey() foundation.String {
 /// `NSAccessibilityPostNotificationWithUserInfo`.
 pub fn accessibilityPostNotificationWithUserInfo(
     element: objc.Object,
-    notification: foundation.String,
+    notification: AccessibilityNotificationName,
     user_info: ?foundation.Dictionary(objc.Object, objc.Object),
 ) void {
     const CFunction = fn (
         objc.abi.Abi(objc.Object),
-        objc.abi.Abi(foundation.String),
+        objc.abi.Abi(AccessibilityNotificationName),
         objc.abi.Abi(?foundation.Dictionary(objc.Object, objc.Object)),
     ) callconv(.c) objc.abi.Abi(void);
     const function = @extern(
@@ -50007,33 +54253,33 @@ pub fn accessibilityPostNotificationWithUserInfo(
     ) orelse missing("NSAccessibilityPostNotificationWithUserInfo");
     return objc.abi.fromAbi(void, function(
         objc.abi.toAbi(objc.Object, element),
-        objc.abi.toAbi(foundation.String, notification),
+        objc.abi.toAbi(AccessibilityNotificationName, notification),
         objc.abi.toAbi(?foundation.Dictionary(objc.Object, objc.Object), user_info),
     ));
 }
 
 /// `NSAccessibilityUIElementsForSearchPredicateParameterizedAttribute`.
-pub fn accessibilityUIElementsForSearchPredicateParameterizedAttribute() foundation.String {
+pub fn accessibilityUIElementsForSearchPredicateParameterizedAttribute() AccessibilityParameterizedAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityParameterizedAttributeName),
         .{
             .name = "NSAccessibilityUIElementsForSearchPredicateParameterizedAttribute",
             .linkage = .weak,
         },
     ) orelse missing("NSAccessibilityUIElementsForSearchPredicateParameterizedAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityParameterizedAttributeName, symbol.*);
 }
 
 /// `NSAccessibilityResultsForSearchPredicateParameterizedAttribute`.
-pub fn accessibilityResultsForSearchPredicateParameterizedAttribute() foundation.String {
+pub fn accessibilityResultsForSearchPredicateParameterizedAttribute() AccessibilityParameterizedAttributeName {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityParameterizedAttributeName),
         .{
             .name = "NSAccessibilityResultsForSearchPredicateParameterizedAttribute",
             .linkage = .weak,
         },
     ) orelse missing("NSAccessibilityResultsForSearchPredicateParameterizedAttribute");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityParameterizedAttributeName, symbol.*);
 }
 
 /// `NSAccessibilitySearchIdentifiersKey`.
@@ -50523,12 +54769,12 @@ pub fn accessibilityVisitedLinkSearchKey() foundation.String {
 }
 
 /// `NSAccessibilitySortButtonRole`.
-pub fn accessibilitySortButtonRole() foundation.String {
+pub fn accessibilitySortButtonRole() AccessibilityRole {
     const symbol = @extern(
-        ?*const objc.abi.Abi(foundation.String),
+        ?*const objc.abi.Abi(AccessibilityRole),
         .{ .name = "NSAccessibilitySortButtonRole", .linkage = .weak },
     ) orelse missing("NSAccessibilitySortButtonRole");
-    return objc.abi.fromAbi(foundation.String, symbol.*);
+    return objc.abi.fromAbi(AccessibilityRole, symbol.*);
 }
 
 /// `NSWorkspaceDesktopImageScalingKey`.
@@ -51019,20 +55265,20 @@ pub fn accessibilitySetMayContainProtectedContent(flag: bool) bool {
 
 /// `NSAccessibilityRoleDescription`.
 pub fn accessibilityRoleDescription(
-    role: foundation.String,
-    subrole: ?foundation.String,
+    role: AccessibilityRole,
+    subrole: ?AccessibilitySubrole,
 ) ?foundation.String {
     const CFunction = fn (
-        objc.abi.Abi(foundation.String),
-        objc.abi.Abi(?foundation.String),
+        objc.abi.Abi(AccessibilityRole),
+        objc.abi.Abi(?AccessibilitySubrole),
     ) callconv(.c) objc.abi.Abi(?foundation.String);
     const function = @extern(
         ?*const CFunction,
         .{ .name = "NSAccessibilityRoleDescription", .linkage = .weak },
     ) orelse missing("NSAccessibilityRoleDescription");
     return objc.abi.fromAbi(?foundation.String, function(
-        objc.abi.toAbi(foundation.String, role),
-        objc.abi.toAbi(?foundation.String, subrole),
+        objc.abi.toAbi(AccessibilityRole, role),
+        objc.abi.toAbi(?AccessibilitySubrole, subrole),
     ));
 }
 
@@ -51063,12 +55309,12 @@ pub fn accessibilityActionDescription(action: foundation.String) ?foundation.Str
 /// `NSAccessibilityRaiseBadArgumentException`.
 pub fn accessibilityRaiseBadArgumentException(
     element: ?objc.Object,
-    attribute: ?foundation.String,
+    attribute: ?AccessibilityAttributeName,
     value: ?objc.Object,
 ) void {
     const CFunction = fn (
         objc.abi.Abi(?objc.Object),
-        objc.abi.Abi(?foundation.String),
+        objc.abi.Abi(?AccessibilityAttributeName),
         objc.abi.Abi(?objc.Object),
     ) callconv(.c) objc.abi.Abi(void);
     const function = @extern(
@@ -51077,7 +55323,7 @@ pub fn accessibilityRaiseBadArgumentException(
     ) orelse missing("NSAccessibilityRaiseBadArgumentException");
     return objc.abi.fromAbi(void, function(
         objc.abi.toAbi(?objc.Object, element),
-        objc.abi.toAbi(?foundation.String, attribute),
+        objc.abi.toAbi(?AccessibilityAttributeName, attribute),
         objc.abi.toAbi(?objc.Object, value),
     ));
 }
@@ -51135,10 +55381,13 @@ pub fn accessibilityUnignoredChildrenForOnlyChild(
 }
 
 /// `NSAccessibilityPostNotification`.
-pub fn accessibilityPostNotification(element: objc.Object, notification: foundation.String) void {
+pub fn accessibilityPostNotification(
+    element: objc.Object,
+    notification: AccessibilityNotificationName,
+) void {
     const CFunction = fn (
         objc.abi.Abi(objc.Object),
-        objc.abi.Abi(foundation.String),
+        objc.abi.Abi(AccessibilityNotificationName),
     ) callconv(.c) objc.abi.Abi(void);
     const function = @extern(
         ?*const CFunction,
@@ -51146,7 +55395,7 @@ pub fn accessibilityPostNotification(element: objc.Object, notification: foundat
     ) orelse missing("NSAccessibilityPostNotification");
     return objc.abi.fromAbi(void, function(
         objc.abi.toAbi(objc.Object, element),
-        objc.abi.toAbi(foundation.String, notification),
+        objc.abi.toAbi(AccessibilityNotificationName, notification),
     ));
 }
 

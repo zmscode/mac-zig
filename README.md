@@ -763,6 +763,36 @@ several things at once, now or in the background. What to look for is a
 `foundation.all.TextCheckingType`, and what is found a `foundation.all.TextCheckingResult`, whose
 range is in UTF-16 units.
 
+### Accessibility
+
+`appkit.Accessibility` is the whole `NSAccessibility` protocol. Every view and window has it already:
+`appkit.Accessibility.from(view.object)` asks and sets, and an `objc.Subclass` that lists it has each
+method it defines checked. A role, a subrole, a notification and an attribute each have a type, with
+a function for each of the SDK's constants. A view that draws its own controls gives an
+`appkit.AccessibilityElement` for each:
+
+```zig
+const Button = objc.Subclass(.{
+    .name = "DrawnButton",
+    .superclass = appkit.AccessibilityElement,
+    .protocols = .{ appkit.Accessibility, appkit.AccessibilityObject },
+}, struct {
+    pub fn isAccessibilityElement(_: *@This()) bool {
+        return true;
+    }
+    pub fn accessibilityRole(_: *@This()) ?appkit.AccessibilityRole {
+        return .button();
+    }
+    pub fn accessibilityPerformPress(self: *@This()) bool {
+        return self.press();
+    }
+});
+```
+
+`appkit.AccessibilityObject` holds the few methods that the SDK declares outside the protocol, such
+as `accessibilityHitTest:`. The protocol is not generated onto each class that adopts it, since it
+has about 270 methods.
+
 ### Quick Look
 
 `mac.quicklookui.PreviewPanel` is the panel that shows a file when the space bar is pressed. It
@@ -809,7 +839,9 @@ wrapper that is a straight transcription is what is wanted. Hand-made convenienc
 
 Some of the SDK's "enums" are a typedef of an integer and loose `static` constants, such as
 `NSModalResponse`. A manifest lists those as `integers`, and each becomes an enum of its constants.
-A class that another manifest generates is listed as `external`, with its wrapper's name.
+A class that another manifest generates is listed as `external`, with its wrapper's name. A typedef
+of `NSString *` whose values are constants, such as `NSAccessibilityRole`, is listed in `strings`, and
+becomes a type of its own.
 
 Constants and C functions come through too, from the frameworks each manifest names, in lower
 camel case under `all`: `foundation.all.runLoopCommonModes()`, `foundation.all.homeDirectory()`,
@@ -1163,6 +1195,7 @@ dependent can check `mac.features.imageio` rather than failing to compile.
 | `src/appkit/generated.zig`                  | The generated wrappers — do not edit                                  |
 | `src/appkit/app.zig`                        | `run`, the delegate and menu bar, `currentContext`                    |
 | `src/appkit/event.zig`                      | Mouse and keyboard events made by hand, for tests                     |
+| `src/appkit/accessibility.zig`              | What any object is asked for, that no protocol declares               |
 | `src/dispatch/dispatch.zig`                 | Grand Central Dispatch                                                |
 | `tools/objc_gen/main.zig`                   | The generator behind `zig build generate`                             |
 | `tools/objc_gen/templates.zig`              | The fixed text of a generated file                                    |

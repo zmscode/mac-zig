@@ -167,3 +167,38 @@ pub const class =
     \\    }}
     \\
 ;
+
+/// A type for one kind of string, up to its constants.
+pub const named_string =
+    \\
+    \\/// `{s}`: a string that is one of the SDK's constants, or one of your own from `from`.
+    \\pub const {s} = extern struct {{
+    \\    object: objc.Object,
+    \\
+    \\    const Self = @This();
+    \\
+    \\    /// A string that has no constant here.
+    \\    pub fn from(text: foundation.String) Self {{
+    \\        return .{{ .object = text.object }};
+    \\    }}
+    \\
+    \\    pub fn string(self: Self) foundation.String {{
+    \\        return .{{ .object = self.object }};
+    \\    }}
+    \\
+    \\    /// Whether both have the same text.
+    \\    pub fn eql(self: Self, other: Self) bool {{
+    \\        return self.string().eql(other.string());
+    \\    }}
+    \\
+;
+
+/// One of its constants: the C name, the short one, and the name of the function at file scope.
+pub const named_constant =
+    \\
+    \\    /// `{s}`.
+    \\    pub fn {f}() Self {{
+    \\        return {f}();
+    \\    }}
+    \\
+;

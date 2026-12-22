@@ -329,6 +329,24 @@ const Record = struct {
 
 const Constant = struct { name: []const u8, value: i128 };
 
+/// A typedef of `NSString *` from a manifest `strings` entry.
+const NamedString = struct {
+    typedef: []const u8,
+    /// What a constant's name has before and after its own part.
+    prefix: []const u8,
+    suffix: []const u8,
+
+    /// `Button`, of `NSAccessibilityButtonRole`. A constant that is named another way keeps the end
+    /// that it has.
+    fn ownPart(self: NamedString, constant: []const u8) []const u8 {
+        assert(constant.len > 0);
+        var name = constant;
+        if (std.mem.startsWith(u8, name, self.prefix)) name = name[self.prefix.len..];
+        if (std.mem.endsWith(u8, name, self.suffix)) name = name[0 .. name.len - self.suffix.len];
+        return if (name.len == 0) constant else name;
+    }
+};
+
 const Enum = struct {
     name: []const u8,
     underlying: ?TypeRef,
@@ -377,6 +395,15 @@ const Model = struct {
     fn wantsInteger(name: []const u8) bool {
         for (manifest.integers) |i| if (std.mem.eql(u8, i, name)) return true;
         return false;
+    }
+
+    /// What the manifest says of a typedef of `NSString *` whose values are constants.
+    fn namedString(name: []const u8) ?NamedString {
+        for (manifest.strings) |entry| {
+            if (!std.mem.eql(u8, entry[0], name)) continue;
+            return .{ .typedef = entry[0], .prefix = entry[1], .suffix = entry[2] };
+        }
+        return null;
     }
 
     /// The wrapper of a class that another manifest generates.
@@ -872,7 +899,38 @@ const Model = struct {
             };
             try self.emitClass(w, protocol);
         }
+        for (manifest.strings) |entry| {
+            const s = namedString(entry[0]).?; // It is in the manifest.
+            try self.emitNamedString(w, s);
+        }
         try self.emitGlobals(w);
+    }
+
+    /// A type for one kind of string, with the SDK's constants of that type.
+    fn emitNamedString(self: *Model, w: *std.Io.Writer, s: NamedString) !void {
+        assert(s.typedef.len > 0);
+        const zig_name = stripPrefix(s.typedef);
+        try w.print(templates.named_string, .{ s.typedef, zig_name });
+        var names: std.ArrayList([]const u8) = .empty;
+        // What the template declares, and calls its parameters.
+        try names.appendSlice(
+            self.arena,
+            &.{ "from", "string", "eql", "object", "text", "self", "other" },
+        );
+        const own = names.items.len;
+        for (self.globals.values()) |g| {
+            if (g.params != null) continue;
+            const cleaned = try clean(self.arena, g.type.qual);
+            if (!std.mem.eql(u8, stripPointers(cleaned.text).base, s.typedef)) continue;
+            const short = try globalName(self.arena, s.ownPart(g.name));
+            const name = try self.unusedName(short, &.{}, names.items);
+            try names.append(self.arena, name);
+            const global_name = self.global_names.get(g.name).?; // `nameGlobals` names them all.
+            try w.print(templates.named_constant, .{ g.name, ident(name), ident(global_name) });
+        }
+        // Each is listed for its constants, so the manifest is wrong if there are none.
+        if (names.items.len == own) return error.UnexpectedDump;
+        try w.writeAll("};\n");
     }
 
     fn nameGlobals(self: *Model) !void {
@@ -1544,6 +1602,7 @@ const Model = struct {
         if (scalar(base)) |s| return s;
         // Before the typedefs, which would make a plain number of one.
         if (externalClass(base)) |wrapper| return wrapper;
+        if (namedString(base)) |s| return try self.maybeOptional(stripPrefix(s.typedef), optional);
         if (wantsInteger(base) and self.enums.contains(base)) return stripPrefix(base);
         if (self.typedefs.get(base)) |target| {
             // Inside a block's parameters, where clang did not
@@ -2633,4 +2692,46 @@ test "a class gets the listed protocols it adopts, once each, after its own meth
     // Listed, adopted, and in no header: the manifest is wrong.
     model.adopted.clearRetainingCapacity();
     try std.testing.expectError(error.UnexpectedDump, model.adopt());
+}
+
+test "a listed string typedef is a type of its own, with each constant under its short name" {
+    var arena_state: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var model: Model = .{ .arena = arena };
+    var class: Class = .{ .name = "NSObject" };
+    try std.testing.expectEqualStrings(
+        "?AccessibilityRole",
+        (try model.spell(&class, "NSAccessibilityRole _Nullable", .param)).?,
+    );
+    try std.testing.expectEqualStrings(
+        "AccessibilityRole",
+        (try model.spell(&class, "NSAccessibilityRole _Nonnull", .param)).?,
+    );
+
+    const role = Model.namedString("NSAccessibilityRole").?;
+    try std.testing.expectEqual(null, Model.namedString("NSAccessibilityLoadingToken"));
+    try std.testing.expectEqualStrings("Button", role.ownPart("NSAccessibilityButtonRole"));
+    // One named another way, and one that would have nothing left.
+    try std.testing.expectEqualStrings("Button", role.ownPart("NSAccessibilityButton"));
+    try std.testing.expectEqualStrings("NSAccessibilityRole", role.ownPart("NSAccessibilityRole"));
+    // None of its constants was read, so the manifest is wrong.
+    var out: std.Io.Writer.Allocating = .init(arena);
+    try std.testing.expectError(
+        error.UnexpectedDump,
+        model.emitNamedString(&out.writer, role),
+    );
+    for ([_][]const u8{ "NSAccessibilitySwitchRole", "NSAccessibilityFromRole" }) |name| {
+        try model.globals.put(arena, name, .{
+            .name = name,
+            .type = .{ .qual = "NSAccessibilityRole _Nonnull const" },
+            .params = null,
+        });
+    }
+    try model.nameGlobals();
+    try model.emitNamedString(&out.writer, role);
+    // A word of Zig's is quoted, and what the type declares itself is not declared again.
+    const written = out.written();
+    try std.testing.expect(std.mem.indexOf(u8, written, "pub fn @\"switch\"() Self") != null);
+    try std.testing.expect(std.mem.indexOf(u8, written, "pub fn from_() Self") != null);
 }

@@ -57,6 +57,8 @@ pub const classes = [_][]const u8{
     "NSFilePromiseProvider",
     "NSFilePromiseReceiver",
     "NSSpellChecker",
+    "NSAccessibilityElement",
+    "NSAccessibilityCustomAction",
 };
 
 /// Protocols whose methods go to every listed class that adopts them. Listed, not taken whole,
@@ -175,6 +177,11 @@ pub const enums = [_][]const u8{
     "NSBackgroundStyle",
     "NSCorrectionResponse",
     "NSCorrectionIndicatorType",
+    "NSAccessibilityOrientation",
+    "NSAccessibilitySortDirection",
+    "NSAccessibilityRulerMarkerType",
+    "NSAccessibilityUnits",
+    "NSAccessibilityPriorityLevel",
     // Foundation's, which AppKit's methods take.
     "NSComparisonResult",
 };
@@ -202,6 +209,7 @@ pub const protocols = [_][]const u8{
     "NSPasteboardItemDataProvider",
     "NSHapticFeedbackPerformer",
     "NSSoundDelegate",
+    "NSAccessibility",
 };
 
 /// Typedefs of integers whose values are `static` constants, not an enum, such as
@@ -209,6 +217,17 @@ pub const protocols = [_][]const u8{
 pub const integers = [_][]const u8{
     "NSModalResponse",
     "NSControlStateValue",
+};
+
+/// Typedefs of `NSString *` whose values are constants, such as `NSAccessibilityRole`: the typedef,
+/// and what each constant's name has before and after its own part. Each is generated as a type of
+/// its own, with a function for each constant.
+pub const strings = [_][3][]const u8{
+    .{ "NSAccessibilityRole", "NSAccessibility", "Role" },
+    .{ "NSAccessibilitySubrole", "NSAccessibility", "Subrole" },
+    .{ "NSAccessibilityNotificationName", "NSAccessibility", "Notification" },
+    .{ "NSAccessibilityAttributeName", "NSAccessibility", "Attribute" },
+    .{ "NSAccessibilityParameterizedAttributeName", "NSAccessibility", "ParameterizedAttribute" },
 };
 
 /// Classes and enums that another manifest generates, and how to spell their wrappers in this

@@ -169,6 +169,11 @@ pub const enums = [_][]const u8{
 /// `NSModalResponse`. Each is generated as an enum of those constants.
 pub const integers = [_][]const u8{};
 
+/// Typedefs of `NSString *` whose values are constants, such as `NSAccessibilityRole`: the typedef,
+/// and what each constant's name has before and after its own part. Each is generated as a type of
+/// its own, with a function for each constant.
+pub const strings = [_][3][]const u8{};
+
 /// Classes that another manifest generates, and how to spell their wrappers in this one's file.
 pub const external = [_][2][]const u8{};
 
