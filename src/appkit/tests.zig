@@ -632,3 +632,23 @@ test "events made by hand carry what they were given, and defaults for the rest"
     try std.testing.expectEqual(appkit.EventType.mouse_exited, left.type());
     try std.testing.expectEqual(5, left.trackingNumber());
 }
+
+test "a pasteboard gives back a string, and counts its changes" {
+    const pool = objc.AutoreleasePool.init();
+    defer pool.deinit();
+    // One of the test's own: writing to the general one would lose what the user copied.
+    const board = appkit.Pasteboard.pasteboardWithUniqueName();
+    defer board.releaseGlobally();
+    const text_type = appkit.all.pasteboardTypeString();
+    try std.testing.expectEqual(null, board.stringForType(text_type));
+
+    const before = board.changeCount();
+    const cleared = board.clearContents();
+    try std.testing.expect(cleared > before);
+    try std.testing.expect(board.setStringForType(.literal("mac-zig \u{1f600}"), text_type));
+    const text = board.stringForType(text_type).?; // It was just written.
+    try std.testing.expect(text.eql(.literal("mac-zig \u{1f600}")));
+    try std.testing.expectEqual(cleared, board.changeCount()); // Clearing counts, not writing.
+
+    try std.testing.expect(appkit.Pasteboard.generalPasteboard().changeCount() >= 0);
+}

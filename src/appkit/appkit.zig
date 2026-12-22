@@ -111,6 +111,7 @@ pub const TrackingArea = generated.TrackingArea;
 // macOS 26 and later: ask `GlassEffectView.classExists()` before using either.
 pub const GlassEffectView = generated.GlassEffectView;
 pub const GlassEffectContainerView = generated.GlassEffectContainerView;
+pub const Pasteboard = generated.Pasteboard;
 
 pub const EdgeInsets = generated.EdgeInsets;
 

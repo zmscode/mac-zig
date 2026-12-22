@@ -883,6 +883,21 @@ pub const GlassEffectViewStyle = enum(objc.Integer) {
     _,
 };
 
+/// `NSPasteboardContentsOptions`.
+pub const PasteboardContentsOptions = packed struct(u64) {
+    current_host_only: bool = false,
+    _1: u63 = 0,
+};
+
+/// `NSPasteboardAccessBehavior`.
+pub const PasteboardAccessBehavior = enum(objc.Integer) {
+    default = 0,
+    ask = 1,
+    always_allow = 2,
+    always_deny = 3,
+    _,
+};
+
 /// `NSViewExclusiveGestureBehavior`.
 pub const ViewExclusiveGestureBehavior = enum(objc.Integer) {
     inherit = 0,
@@ -4915,7 +4930,7 @@ pub const Window = extern struct {
         base_location: cg.Point,
         initial_offset: cg.Size,
         event: Event,
-        pboard: objc.Object,
+        pboard: Pasteboard,
         source_obj: objc.Object,
         slide_flag: bool,
     ) void {
@@ -6092,7 +6107,7 @@ pub const Window = extern struct {
             cg.Point,
             cg.Size,
             Event,
-            objc.Object,
+            Pasteboard,
             objc.Object,
             bool,
         ) void;
@@ -7324,7 +7339,7 @@ pub const View = extern struct {
     }
 
     /// `-[NSView writeEPSInsideRect:toPasteboard:]`
-    pub fn writeEPSInsideRectToPasteboard(self: Self, rect: cg.Rect, pasteboard: objc.Object) void {
+    pub fn writeEPSInsideRectToPasteboard(self: Self, rect: cg.Rect, pasteboard: Pasteboard) void {
         return self.object.msgSend(void, "writeEPSInsideRect:toPasteboard:", .{ rect, pasteboard });
     }
 
@@ -7334,7 +7349,7 @@ pub const View = extern struct {
     }
 
     /// `-[NSView writePDFInsideRect:toPasteboard:]`
-    pub fn writePDFInsideRectToPasteboard(self: Self, rect: cg.Rect, pasteboard: objc.Object) void {
+    pub fn writePDFInsideRectToPasteboard(self: Self, rect: cg.Rect, pasteboard: Pasteboard) void {
         return self.object.msgSend(void, "writePDFInsideRect:toPasteboard:", .{ rect, pasteboard });
     }
 
@@ -7747,7 +7762,7 @@ pub const View = extern struct {
         view_location: cg.Point,
         initial_offset: cg.Size,
         event: Event,
-        pboard: objc.Object,
+        pboard: Pasteboard,
         source_obj: objc.Object,
         slide_flag: bool,
     ) void {
@@ -8988,9 +9003,9 @@ pub const View = extern struct {
         pub const @"-setFocusRingType:" = fn (FocusRingType) void;
         pub const @"+defaultFocusRingType" = fn () FocusRingType;
         pub const @"-focusRingMaskBounds" = fn () cg.Rect;
-        pub const @"-writeEPSInsideRect:toPasteboard:" = fn (cg.Rect, objc.Object) void;
+        pub const @"-writeEPSInsideRect:toPasteboard:" = fn (cg.Rect, Pasteboard) void;
         pub const @"-dataWithEPSInsideRect:" = fn (cg.Rect) foundation.Data;
-        pub const @"-writePDFInsideRect:toPasteboard:" = fn (cg.Rect, objc.Object) void;
+        pub const @"-writePDFInsideRect:toPasteboard:" = fn (cg.Rect, Pasteboard) void;
         pub const @"-dataWithPDFInsideRect:" = fn (cg.Rect) foundation.Data;
         pub const @"-print:" = fn (?objc.Object) void;
         pub const @"-knowsPageRange:" = fn (?*objc.Range) bool;
@@ -9089,7 +9104,7 @@ pub const View = extern struct {
             cg.Point,
             cg.Size,
             Event,
-            objc.Object,
+            Pasteboard,
             objc.Object,
             bool,
         ) void;
@@ -9911,12 +9926,12 @@ pub const Color = extern struct {
     }
 
     /// `+[NSColor colorFromPasteboard:]`
-    pub fn colorFromPasteboard(paste_board: objc.Object) ?Color {
+    pub fn colorFromPasteboard(paste_board: Pasteboard) ?Color {
         return class().msgSend(?Color, "colorFromPasteboard:", .{paste_board});
     }
 
     /// `-[NSColor writeToPasteboard:]`
-    pub fn writeToPasteboard(self: Self, paste_board: objc.Object) void {
+    pub fn writeToPasteboard(self: Self, paste_board: Pasteboard) void {
         return self.object.msgSend(void, "writeToPasteboard:", .{paste_board});
     }
 
@@ -10640,8 +10655,8 @@ pub const Color = extern struct {
             ?*cg.Float,
         ) void;
         pub const @"-getComponents:" = fn (?*cg.Float) void;
-        pub const @"+colorFromPasteboard:" = fn (objc.Object) ?Color;
-        pub const @"-writeToPasteboard:" = fn (objc.Object) void;
+        pub const @"+colorFromPasteboard:" = fn (Pasteboard) ?Color;
+        pub const @"-writeToPasteboard:" = fn (Pasteboard) void;
         pub const @"-drawSwatchInRect:" = fn (cg.Rect) void;
         pub const @"+colorWithCGColor:" = fn (cg.Color) ?Color;
         pub const @"-type" = fn () ColorType;
@@ -12861,7 +12876,7 @@ pub const Image = extern struct {
     }
 
     /// `-[NSImage initWithPasteboard:]`
-    pub fn initWithPasteboard(self: Self, pasteboard: objc.Object) ?Image {
+    pub fn initWithPasteboard(self: Self, pasteboard: Pasteboard) ?Image {
         return self.object.msgSend(?Image, "initWithPasteboard:", .{pasteboard});
     }
 
@@ -12991,7 +13006,7 @@ pub const Image = extern struct {
     }
 
     /// `+[NSImage canInitWithPasteboard:]`
-    pub fn canInitWithPasteboard(pasteboard: objc.Object) bool {
+    pub fn canInitWithPasteboard(pasteboard: Pasteboard) bool {
         return class().msgSend(bool, "canInitWithPasteboard:", .{pasteboard});
     }
 
@@ -13284,7 +13299,7 @@ pub const Image = extern struct {
         pub const @"-initWithContentsOfURL:" = fn (foundation.Url) ?Image;
         pub const @"-initByReferencingFile:" = fn (foundation.String) ?Image;
         pub const @"-initByReferencingURL:" = fn (foundation.Url) Image;
-        pub const @"-initWithPasteboard:" = fn (objc.Object) ?Image;
+        pub const @"-initWithPasteboard:" = fn (Pasteboard) ?Image;
         pub const @"-initWithDataIgnoringOrientation:" = fn (foundation.Data) ?Image;
         pub const @"+imageWithSize:flipped:drawingHandler:" = fn (
             cg.Size,
@@ -13323,7 +13338,7 @@ pub const Image = extern struct {
         pub const @"-addRepresentations:" = fn (foundation.Array(ImageRep)) void;
         pub const @"-addRepresentation:" = fn (ImageRep) void;
         pub const @"-removeRepresentation:" = fn (ImageRep) void;
-        pub const @"+canInitWithPasteboard:" = fn (objc.Object) bool;
+        pub const @"+canInitWithPasteboard:" = fn (Pasteboard) bool;
         pub const @"-initWithCGImage:size:" = fn (cg.Image, cg.Size) Image;
         pub const @"-CGImageForProposedRect:context:hints:" = fn (
             ?*cg.Rect,
@@ -14145,7 +14160,7 @@ pub const ImageRep = extern struct {
     }
 
     /// `+[NSImageRep canInitWithPasteboard:]`
-    pub fn canInitWithPasteboard(pasteboard: objc.Object) bool {
+    pub fn canInitWithPasteboard(pasteboard: Pasteboard) bool {
         return class().msgSend(bool, "canInitWithPasteboard:", .{pasteboard});
     }
 
@@ -14178,7 +14193,7 @@ pub const ImageRep = extern struct {
     }
 
     /// `+[NSImageRep imageRepsWithPasteboard:]`
-    pub fn imageRepsWithPasteboard(pasteboard: objc.Object) ?foundation.Array(ImageRep) {
+    pub fn imageRepsWithPasteboard(pasteboard: Pasteboard) ?foundation.Array(ImageRep) {
         return class().msgSend(
             ?foundation.Array(ImageRep),
             "imageRepsWithPasteboard:",
@@ -14187,7 +14202,7 @@ pub const ImageRep = extern struct {
     }
 
     /// `+[NSImageRep imageRepWithPasteboard:]`
-    pub fn imageRepWithPasteboard(pasteboard: objc.Object) ?ImageRep {
+    pub fn imageRepWithPasteboard(pasteboard: Pasteboard) ?ImageRep {
         return class().msgSend(?ImageRep, "imageRepWithPasteboard:", .{pasteboard});
     }
 
@@ -14326,15 +14341,15 @@ pub const ImageRep = extern struct {
         pub const @"+imageUnfilteredPasteboardTypes" = fn () foundation.Array(objc.Object);
         pub const @"+imageFileTypes" = fn () foundation.Array(foundation.String);
         pub const @"+imagePasteboardTypes" = fn () foundation.Array(objc.Object);
-        pub const @"+canInitWithPasteboard:" = fn (objc.Object) bool;
+        pub const @"+canInitWithPasteboard:" = fn (Pasteboard) bool;
         pub const @"+imageRepsWithContentsOfFile:" = fn (
             foundation.String,
         ) ?foundation.Array(ImageRep);
         pub const @"+imageRepWithContentsOfFile:" = fn (foundation.String) ?ImageRep;
         pub const @"+imageRepsWithContentsOfURL:" = fn (foundation.Url) ?foundation.Array(ImageRep);
         pub const @"+imageRepWithContentsOfURL:" = fn (foundation.Url) ?ImageRep;
-        pub const @"+imageRepsWithPasteboard:" = fn (objc.Object) ?foundation.Array(ImageRep);
-        pub const @"+imageRepWithPasteboard:" = fn (objc.Object) ?ImageRep;
+        pub const @"+imageRepsWithPasteboard:" = fn (Pasteboard) ?foundation.Array(ImageRep);
+        pub const @"+imageRepWithPasteboard:" = fn (Pasteboard) ?ImageRep;
         pub const @"-CGImageForProposedRect:context:hints:" = fn (
             ?*cg.Rect,
             ?GraphicsContext,
@@ -14867,7 +14882,7 @@ pub const BitmapImageRep = extern struct {
     }
 
     /// `+[NSImageRep canInitWithPasteboard:]`
-    pub fn canInitWithPasteboard(pasteboard: objc.Object) bool {
+    pub fn canInitWithPasteboard(pasteboard: Pasteboard) bool {
         return class().msgSend(bool, "canInitWithPasteboard:", .{pasteboard});
     }
 
@@ -14900,7 +14915,7 @@ pub const BitmapImageRep = extern struct {
     }
 
     /// `+[NSImageRep imageRepsWithPasteboard:]`
-    pub fn imageRepsWithPasteboard(pasteboard: objc.Object) ?foundation.Array(ImageRep) {
+    pub fn imageRepsWithPasteboard(pasteboard: Pasteboard) ?foundation.Array(ImageRep) {
         return class().msgSend(
             ?foundation.Array(ImageRep),
             "imageRepsWithPasteboard:",
@@ -14909,7 +14924,7 @@ pub const BitmapImageRep = extern struct {
     }
 
     /// `+[NSImageRep imageRepWithPasteboard:]`
-    pub fn imageRepWithPasteboard(pasteboard: objc.Object) ?ImageRep {
+    pub fn imageRepWithPasteboard(pasteboard: Pasteboard) ?ImageRep {
         return class().msgSend(?ImageRep, "imageRepWithPasteboard:", .{pasteboard});
     }
 
@@ -16566,7 +16581,7 @@ pub const GlassEffectView = extern struct {
     }
 
     /// `-[NSView writeEPSInsideRect:toPasteboard:]`
-    pub fn writeEPSInsideRectToPasteboard(self: Self, rect: cg.Rect, pasteboard: objc.Object) void {
+    pub fn writeEPSInsideRectToPasteboard(self: Self, rect: cg.Rect, pasteboard: Pasteboard) void {
         return self.object.msgSend(void, "writeEPSInsideRect:toPasteboard:", .{ rect, pasteboard });
     }
 
@@ -16576,7 +16591,7 @@ pub const GlassEffectView = extern struct {
     }
 
     /// `-[NSView writePDFInsideRect:toPasteboard:]`
-    pub fn writePDFInsideRectToPasteboard(self: Self, rect: cg.Rect, pasteboard: objc.Object) void {
+    pub fn writePDFInsideRectToPasteboard(self: Self, rect: cg.Rect, pasteboard: Pasteboard) void {
         return self.object.msgSend(void, "writePDFInsideRect:toPasteboard:", .{ rect, pasteboard });
     }
 
@@ -16989,7 +17004,7 @@ pub const GlassEffectView = extern struct {
         view_location: cg.Point,
         initial_offset: cg.Size,
         event: Event,
-        pboard: objc.Object,
+        pboard: Pasteboard,
         source_obj: objc.Object,
         slide_flag: bool,
     ) void {
@@ -19211,7 +19226,7 @@ pub const GlassEffectContainerView = extern struct {
     }
 
     /// `-[NSView writeEPSInsideRect:toPasteboard:]`
-    pub fn writeEPSInsideRectToPasteboard(self: Self, rect: cg.Rect, pasteboard: objc.Object) void {
+    pub fn writeEPSInsideRectToPasteboard(self: Self, rect: cg.Rect, pasteboard: Pasteboard) void {
         return self.object.msgSend(void, "writeEPSInsideRect:toPasteboard:", .{ rect, pasteboard });
     }
 
@@ -19221,7 +19236,7 @@ pub const GlassEffectContainerView = extern struct {
     }
 
     /// `-[NSView writePDFInsideRect:toPasteboard:]`
-    pub fn writePDFInsideRectToPasteboard(self: Self, rect: cg.Rect, pasteboard: objc.Object) void {
+    pub fn writePDFInsideRectToPasteboard(self: Self, rect: cg.Rect, pasteboard: Pasteboard) void {
         return self.object.msgSend(void, "writePDFInsideRect:toPasteboard:", .{ rect, pasteboard });
     }
 
@@ -19634,7 +19649,7 @@ pub const GlassEffectContainerView = extern struct {
         view_location: cg.Point,
         initial_offset: cg.Size,
         event: Event,
-        pboard: objc.Object,
+        pboard: Pasteboard,
         source_obj: objc.Object,
         slide_flag: bool,
     ) void {
@@ -20680,6 +20695,372 @@ pub const GlassEffectContainerView = extern struct {
     };
 };
 
+/// `NSPasteboard`, a subclass of `NSObject`.
+pub const Pasteboard = extern struct {
+    object: objc.Object,
+
+    const Self = @This();
+    pub const Super = objc.Object;
+    pub const class_name = "NSPasteboard";
+
+    pub fn class() objc.Class {
+        return lookUp(class_name);
+    }
+
+    /// Whether the running macOS has this class. Without it, `class`
+    /// panics, and so does everything that makes an instance.
+    pub fn classExists() bool {
+        return objc.getClass(class_name) != null;
+    }
+
+    /// An uninitialised instance, for an `init...` method. Yours.
+    pub fn alloc() Self {
+        return class().msgSend(Self, "alloc", .{});
+    }
+
+    /// `[[NSPasteboard alloc] init]`. Yours.
+    pub fn new() Self {
+        return class().msgSend(Self, "new", .{});
+    }
+
+    /// An object that came from elsewhere, taken to be a
+    /// `NSPasteboard`.
+    pub fn from(object: objc.Object) Self {
+        return .{ .object = object };
+    }
+
+    /// This object as a superclass's wrapper, or `objc.Object`.
+    pub fn into(self: Self, comptime T: type) T {
+        if (!comptime inherits(Self, T)) {
+            @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        }
+        return objc.abi.wrap(T, self.object);
+    }
+
+    pub fn retain(self: Self) Self {
+        return .{ .object = self.object.retain() };
+    }
+
+    pub fn release(self: Self) void {
+        self.object.release();
+    }
+
+    pub fn autorelease(self: Self) Self {
+        return .{ .object = self.object.autorelease() };
+    }
+
+    /// `+[NSPasteboard pasteboardWithName:]`
+    pub fn pasteboardWithName(name_: foundation.String) Pasteboard {
+        return class().msgSend(Pasteboard, "pasteboardWithName:", .{name_});
+    }
+
+    /// `+[NSPasteboard pasteboardWithUniqueName]`
+    pub fn pasteboardWithUniqueName() Pasteboard {
+        return class().msgSend(Pasteboard, "pasteboardWithUniqueName", .{});
+    }
+
+    /// `-[NSPasteboard releaseGlobally]`
+    pub fn releaseGlobally(self: Self) void {
+        return self.object.msgSend(void, "releaseGlobally", .{});
+    }
+
+    /// `-[NSPasteboard prepareForNewContentsWithOptions:]`
+    pub fn prepareForNewContentsWithOptions(
+        self: Self,
+        options: PasteboardContentsOptions,
+    ) objc.Integer {
+        return self.object.msgSend(objc.Integer, "prepareForNewContentsWithOptions:", .{options});
+    }
+
+    /// `-[NSPasteboard clearContents]`
+    pub fn clearContents(self: Self) objc.Integer {
+        return self.object.msgSend(objc.Integer, "clearContents", .{});
+    }
+
+    /// `-[NSPasteboard writeObjects:]`
+    pub fn writeObjects(self: Self, objects: foundation.Array(objc.Object)) bool {
+        return self.object.msgSend(bool, "writeObjects:", .{objects});
+    }
+
+    /// `-[NSPasteboard readObjectsForClasses:options:]`
+    pub fn readObjectsForClassesOptions(
+        self: Self,
+        class_array: foundation.Array(objc.Object),
+        options: ?foundation.Dictionary(objc.Object, objc.Object),
+    ) ?foundation.Array(objc.Object) {
+        return self.object.msgSend(
+            ?foundation.Array(objc.Object),
+            "readObjectsForClasses:options:",
+            .{ class_array, options },
+        );
+    }
+
+    /// `-[NSPasteboard indexOfPasteboardItem:]`
+    pub fn indexOfPasteboardItem(self: Self, pasteboard_item: objc.Object) objc.UInteger {
+        return self.object.msgSend(objc.UInteger, "indexOfPasteboardItem:", .{pasteboard_item});
+    }
+
+    /// `-[NSPasteboard canReadItemWithDataConformingToTypes:]`
+    pub fn canReadItemWithDataConformingToTypes(
+        self: Self,
+        types_: foundation.Array(foundation.String),
+    ) bool {
+        return self.object.msgSend(bool, "canReadItemWithDataConformingToTypes:", .{types_});
+    }
+
+    /// `-[NSPasteboard canReadObjectForClasses:options:]`
+    pub fn canReadObjectForClassesOptions(
+        self: Self,
+        class_array: foundation.Array(objc.Object),
+        options: ?foundation.Dictionary(objc.Object, objc.Object),
+    ) bool {
+        return self.object.msgSend(
+            bool,
+            "canReadObjectForClasses:options:",
+            .{ class_array, options },
+        );
+    }
+
+    /// `-[NSPasteboard declareTypes:owner:]`
+    pub fn declareTypesOwner(
+        self: Self,
+        new_types: foundation.Array(objc.Object),
+        new_owner: ?objc.Object,
+    ) objc.Integer {
+        return self.object.msgSend(objc.Integer, "declareTypes:owner:", .{ new_types, new_owner });
+    }
+
+    /// `-[NSPasteboard addTypes:owner:]`
+    pub fn addTypesOwner(
+        self: Self,
+        new_types: foundation.Array(objc.Object),
+        new_owner: ?objc.Object,
+    ) objc.Integer {
+        return self.object.msgSend(objc.Integer, "addTypes:owner:", .{ new_types, new_owner });
+    }
+
+    /// `-[NSPasteboard availableTypeFromArray:]`
+    pub fn availableTypeFromArray(
+        self: Self,
+        types_: foundation.Array(objc.Object),
+    ) ?foundation.String {
+        return self.object.msgSend(?foundation.String, "availableTypeFromArray:", .{types_});
+    }
+
+    /// `-[NSPasteboard setData:forType:]`
+    pub fn setDataForType(self: Self, data: ?foundation.Data, data_type: foundation.String) bool {
+        return self.object.msgSend(bool, "setData:forType:", .{ data, data_type });
+    }
+
+    /// `-[NSPasteboard setPropertyList:forType:]`
+    pub fn setPropertyListForType(
+        self: Self,
+        plist: objc.Object,
+        data_type: foundation.String,
+    ) bool {
+        return self.object.msgSend(bool, "setPropertyList:forType:", .{ plist, data_type });
+    }
+
+    /// `-[NSPasteboard setString:forType:]`
+    pub fn setStringForType(
+        self: Self,
+        string: foundation.String,
+        data_type: foundation.String,
+    ) bool {
+        return self.object.msgSend(bool, "setString:forType:", .{ string, data_type });
+    }
+
+    /// `-[NSPasteboard dataForType:]`
+    pub fn dataForType(self: Self, data_type: foundation.String) ?foundation.Data {
+        return self.object.msgSend(?foundation.Data, "dataForType:", .{data_type});
+    }
+
+    /// `-[NSPasteboard propertyListForType:]`
+    pub fn propertyListForType(self: Self, data_type: foundation.String) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "propertyListForType:", .{data_type});
+    }
+
+    /// `-[NSPasteboard stringForType:]`
+    pub fn stringForType(self: Self, data_type: foundation.String) ?foundation.String {
+        return self.object.msgSend(?foundation.String, "stringForType:", .{data_type});
+    }
+
+    /// `-[NSPasteboard detectPatternsForPatterns:completionHandler:]`
+    pub fn detectPatternsForPatternsCompletionHandler(
+        self: Self,
+        patterns: objc.Object,
+        completion_handler: objc.BlockRef(fn (?objc.Object, ?foundation.ErrorObject) void),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "detectPatternsForPatterns:completionHandler:",
+            .{ patterns, completion_handler },
+        );
+    }
+
+    /// `-[NSPasteboard detectValuesForPatterns:completionHandler:]`
+    pub fn detectValuesForPatternsCompletionHandler(
+        self: Self,
+        patterns: objc.Object,
+        completion_handler: objc.BlockRef(fn (
+            ?foundation.Dictionary(objc.Object, objc.Object),
+            ?foundation.ErrorObject,
+        ) void),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "detectValuesForPatterns:completionHandler:",
+            .{ patterns, completion_handler },
+        );
+    }
+
+    /// `-[NSPasteboard detectMetadataForTypes:completionHandler:]`
+    pub fn detectMetadataForTypesCompletionHandler(
+        self: Self,
+        types_: objc.Object,
+        completion_handler: objc.BlockRef(fn (
+            ?foundation.Dictionary(objc.Object, objc.Object),
+            ?foundation.ErrorObject,
+        ) void),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "detectMetadataForTypes:completionHandler:",
+            .{ types_, completion_handler },
+        );
+    }
+
+    /// `+[NSPasteboard generalPasteboard]`
+    pub fn generalPasteboard() Pasteboard {
+        return class().msgSend(Pasteboard, "generalPasteboard", .{});
+    }
+
+    /// `-[NSPasteboard name]`
+    pub fn name(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "name", .{});
+    }
+
+    /// `-[NSPasteboard changeCount]`
+    pub fn changeCount(self: Self) objc.Integer {
+        return self.object.msgSend(objc.Integer, "changeCount", .{});
+    }
+
+    /// `-[NSPasteboard accessBehavior]`
+    pub fn accessBehavior(self: Self) PasteboardAccessBehavior {
+        return self.object.msgSend(PasteboardAccessBehavior, "accessBehavior", .{});
+    }
+
+    /// `-[NSPasteboard pasteboardItems]`
+    pub fn pasteboardItems(self: Self) ?foundation.Array(objc.Object) {
+        return self.object.msgSend(?foundation.Array(objc.Object), "pasteboardItems", .{});
+    }
+
+    /// `-[NSPasteboard types]`
+    pub fn types(self: Self) ?foundation.Array(objc.Object) {
+        return self.object.msgSend(?foundation.Array(objc.Object), "types", .{});
+    }
+
+    /// `-[NSPasteboard writeFileContents:]`
+    pub fn writeFileContents(self: Self, filename: foundation.String) bool {
+        return self.object.msgSend(bool, "writeFileContents:", .{filename});
+    }
+
+    /// `-[NSPasteboard readFileContentsType:toFile:]`
+    pub fn readFileContentsTypeToFile(
+        self: Self,
+        @"type": ?foundation.String,
+        filename: foundation.String,
+    ) ?foundation.String {
+        return self.object.msgSend(
+            ?foundation.String,
+            "readFileContentsType:toFile:",
+            .{ @"type", filename },
+        );
+    }
+
+    /// `-[NSPasteboard writeFileWrapper:]`
+    pub fn writeFileWrapper(self: Self, wrapper: objc.Object) bool {
+        return self.object.msgSend(bool, "writeFileWrapper:", .{wrapper});
+    }
+
+    /// `-[NSPasteboard readFileWrapper]`
+    pub fn readFileWrapper(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "readFileWrapper", .{});
+    }
+
+    /// Each method's signature, for `objc.Subclass` to check overrides against.
+    pub const signatures = struct {
+        pub const @"+pasteboardWithName:" = fn (foundation.String) Pasteboard;
+        pub const @"+pasteboardWithUniqueName" = fn () Pasteboard;
+        pub const @"-releaseGlobally" = fn () void;
+        pub const @"-prepareForNewContentsWithOptions:" = fn (
+            PasteboardContentsOptions,
+        ) objc.Integer;
+        pub const @"-clearContents" = fn () objc.Integer;
+        pub const @"-writeObjects:" = fn (foundation.Array(objc.Object)) bool;
+        pub const @"-readObjectsForClasses:options:" = fn (
+            foundation.Array(objc.Object),
+            ?foundation.Dictionary(objc.Object, objc.Object),
+        ) ?foundation.Array(objc.Object);
+        pub const @"-indexOfPasteboardItem:" = fn (objc.Object) objc.UInteger;
+        pub const @"-canReadItemWithDataConformingToTypes:" = fn (
+            foundation.Array(foundation.String),
+        ) bool;
+        pub const @"-canReadObjectForClasses:options:" = fn (
+            foundation.Array(objc.Object),
+            ?foundation.Dictionary(objc.Object, objc.Object),
+        ) bool;
+        pub const @"-declareTypes:owner:" = fn (
+            foundation.Array(objc.Object),
+            ?objc.Object,
+        ) objc.Integer;
+        pub const @"-addTypes:owner:" = fn (
+            foundation.Array(objc.Object),
+            ?objc.Object,
+        ) objc.Integer;
+        pub const @"-availableTypeFromArray:" = fn (
+            foundation.Array(objc.Object),
+        ) ?foundation.String;
+        pub const @"-setData:forType:" = fn (?foundation.Data, foundation.String) bool;
+        pub const @"-setPropertyList:forType:" = fn (objc.Object, foundation.String) bool;
+        pub const @"-setString:forType:" = fn (foundation.String, foundation.String) bool;
+        pub const @"-dataForType:" = fn (foundation.String) ?foundation.Data;
+        pub const @"-propertyListForType:" = fn (foundation.String) ?objc.Object;
+        pub const @"-stringForType:" = fn (foundation.String) ?foundation.String;
+        pub const @"-detectPatternsForPatterns:completionHandler:" = fn (
+            objc.Object,
+            objc.BlockRef(fn (?objc.Object, ?foundation.ErrorObject) void),
+        ) void;
+        pub const @"-detectValuesForPatterns:completionHandler:" = fn (
+            objc.Object,
+            objc.BlockRef(fn (
+                ?foundation.Dictionary(objc.Object, objc.Object),
+                ?foundation.ErrorObject,
+            ) void),
+        ) void;
+        pub const @"-detectMetadataForTypes:completionHandler:" = fn (
+            objc.Object,
+            objc.BlockRef(fn (
+                ?foundation.Dictionary(objc.Object, objc.Object),
+                ?foundation.ErrorObject,
+            ) void),
+        ) void;
+        pub const @"+generalPasteboard" = fn () Pasteboard;
+        pub const @"-name" = fn () foundation.String;
+        pub const @"-changeCount" = fn () objc.Integer;
+        pub const @"-accessBehavior" = fn () PasteboardAccessBehavior;
+        pub const @"-pasteboardItems" = fn () ?foundation.Array(objc.Object);
+        pub const @"-types" = fn () ?foundation.Array(objc.Object);
+        pub const @"-writeFileContents:" = fn (foundation.String) bool;
+        pub const @"-readFileContentsType:toFile:" = fn (
+            ?foundation.String,
+            foundation.String,
+        ) ?foundation.String;
+        pub const @"-writeFileWrapper:" = fn (objc.Object) bool;
+        pub const @"-readFileWrapper" = fn () ?objc.Object;
+    };
+};
+
 /// An object conforming to `NSApplicationDelegate`.
 /// As an `objc.Subclass` protocol, each method the class implements is
 /// checked against it.
@@ -21298,7 +21679,7 @@ pub const WindowDelegate = extern struct {
         window: Window,
         event: Event,
         drag_image_location: cg.Point,
-        pasteboard: objc.Object,
+        pasteboard: Pasteboard,
     ) bool {
         return self.object.msgSend(
             bool,
@@ -21623,7 +22004,7 @@ pub const WindowDelegate = extern struct {
             Window,
             Event,
             cg.Point,
-            objc.Object,
+            Pasteboard,
         ) bool;
         pub const @"-window:willUseFullScreenContentSize:" = fn (Window, cg.Size) cg.Size;
         pub const @"-window:willUseFullScreenPresentationOptions:" = fn (
@@ -29894,10 +30275,10 @@ pub fn updateDynamicServices() void {
 }
 
 /// `NSPerformService`.
-pub fn performService(item_name: foundation.String, pboard: ?objc.Object) bool {
+pub fn performService(item_name: foundation.String, pboard: ?Pasteboard) bool {
     const CFunction = fn (
         objc.abi.Abi(foundation.String),
-        objc.abi.Abi(?objc.Object),
+        objc.abi.Abi(?Pasteboard),
     ) callconv(.c) objc.abi.Abi(bool);
     const function = @extern(
         ?*const CFunction,
@@ -29905,7 +30286,7 @@ pub fn performService(item_name: foundation.String, pboard: ?objc.Object) bool {
     ) orelse missing("NSPerformService");
     return objc.abi.fromAbi(bool, function(
         objc.abi.toAbi(foundation.String, item_name),
-        objc.abi.toAbi(?objc.Object, pboard),
+        objc.abi.toAbi(?Pasteboard, pboard),
     ));
 }
 
