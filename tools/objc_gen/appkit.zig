@@ -56,6 +56,7 @@ pub const classes = [_][]const u8{
     "NSDraggingImageComponent",
     "NSFilePromiseProvider",
     "NSFilePromiseReceiver",
+    "NSSpellChecker",
 };
 
 /// Protocols whose methods go to every listed class that adopts them. Listed, not taken whole,
@@ -172,6 +173,8 @@ pub const enums = [_][]const u8{
     "NSVisualEffectBlendingMode",
     "NSVisualEffectState",
     "NSBackgroundStyle",
+    "NSCorrectionResponse",
+    "NSCorrectionIndicatorType",
     // Foundation's, which AppKit's methods take.
     "NSComparisonResult",
 };
@@ -208,11 +211,16 @@ pub const integers = [_][]const u8{
     "NSControlStateValue",
 };
 
-/// Classes that another manifest generates, and how to spell their wrappers in this one's file.
+/// Classes and enums that another manifest generates, and how to spell their wrappers in this
+/// one's file.
 pub const external = [_][2][]const u8{
     .{ "UTType", "uniform_types.Type" },
     .{ "NSNotificationCenter", "foundation.all.NotificationCenter" },
     .{ "NSOperationQueue", "foundation.all.OperationQueue" },
+    .{ "NSTextCheckingResult", "foundation.all.TextCheckingResult" },
+    .{ "NSOrthography", "foundation.all.Orthography" },
+    // An integer in the SDK, whose bits are the constants of this one.
+    .{ "NSTextCheckingTypes", "foundation.all.TextCheckingType" },
 };
 
 /// Categories of listed classes whose own names no prefix covers, which clang has to be asked for.

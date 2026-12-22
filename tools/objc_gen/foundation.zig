@@ -68,6 +68,8 @@ pub const classes = [_][]const u8{
     "NSURLSessionDataTask",
     "NSURLSessionDownloadTask",
     "NSURLSessionUploadTask",
+    "NSTextCheckingResult",
+    "NSOrthography",
 };
 
 pub const protocols = [_][]const u8{
@@ -134,6 +136,7 @@ pub const enums = [_][]const u8{
     "NSLinguisticTaggerOptions",
     "NSFileManagerUploadLocalVersionConflictPolicy",
     "NSFileManagerResumeSyncBehavior",
+    "NSTextCheckingType",
 };
 
 pub const structs = [_][]const u8{

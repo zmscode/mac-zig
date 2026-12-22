@@ -130,6 +130,7 @@ pub const DraggingSession = generated.DraggingSession;
 pub const DraggingItem = generated.DraggingItem;
 pub const FilePromiseProvider = generated.FilePromiseProvider;
 pub const FilePromiseReceiver = generated.FilePromiseReceiver;
+pub const SpellChecker = generated.SpellChecker;
 
 pub const EdgeInsets = generated.EdgeInsets;
 
@@ -181,6 +182,7 @@ test {
     _ = @import("prompt_tests.zig");
     _ = @import("service_tests.zig");
     _ = @import("dragging_tests.zig");
+    _ = @import("spelling_tests.zig");
     _ = app;
     _ = event;
 }

@@ -596,6 +596,24 @@ pub const FileManagerResumeSyncBehavior = enum(objc.Integer) {
     _,
 };
 
+/// `NSTextCheckingType`.
+pub const TextCheckingType = packed struct(u64) {
+    orthography: bool = false,
+    spelling: bool = false,
+    grammar: bool = false,
+    date: bool = false,
+    address: bool = false,
+    link: bool = false,
+    quote: bool = false,
+    dash: bool = false,
+    replacement: bool = false,
+    correction: bool = false,
+    regular_expression: bool = false,
+    phone_number: bool = false,
+    transit_information: bool = false,
+    _13: u51 = 0,
+};
+
 /// `NSString`, a subclass of `NSObject`.
 pub const String = extern struct {
     object: objc.Object,
@@ -1930,7 +1948,7 @@ pub const String = extern struct {
         range: objc.Range,
         scheme: foundation.String,
         options: LinguisticTaggerOptions,
-        orthography: ?objc.Object,
+        orthography: ?Orthography,
         token_ranges: ?*objc.abi.Id,
     ) foundation.Array(objc.Object) {
         return self.object.msgSend(
@@ -1946,7 +1964,7 @@ pub const String = extern struct {
         range: objc.Range,
         scheme: foundation.String,
         options: LinguisticTaggerOptions,
-        orthography: ?objc.Object,
+        orthography: ?Orthography,
         block: objc.BlockRef(fn (?foundation.String, objc.Range, objc.Range, ?*bool) void),
     ) void {
         return self.object.msgSend(
@@ -2321,14 +2339,14 @@ pub const String = extern struct {
             objc.Range,
             foundation.String,
             LinguisticTaggerOptions,
-            ?objc.Object,
+            ?Orthography,
             ?*objc.abi.Id,
         ) foundation.Array(objc.Object);
         pub const @"-enumerateLinguisticTagsInRange:scheme:options:orthography:usingBlock:" = fn (
             objc.Range,
             foundation.String,
             LinguisticTaggerOptions,
-            ?objc.Object,
+            ?Orthography,
             objc.BlockRef(fn (?foundation.String, objc.Range, objc.Range, ?*bool) void),
         ) void;
     };
@@ -3775,7 +3793,7 @@ pub const MutableString = extern struct {
         range: objc.Range,
         scheme: foundation.String,
         options: LinguisticTaggerOptions,
-        orthography: ?objc.Object,
+        orthography: ?Orthography,
         token_ranges: ?*objc.abi.Id,
     ) foundation.Array(objc.Object) {
         return self.object.msgSend(
@@ -3791,7 +3809,7 @@ pub const MutableString = extern struct {
         range: objc.Range,
         scheme: foundation.String,
         options: LinguisticTaggerOptions,
-        orthography: ?objc.Object,
+        orthography: ?Orthography,
         block: objc.BlockRef(fn (?foundation.String, objc.Range, objc.Range, ?*bool) void),
     ) void {
         return self.object.msgSend(
@@ -21399,6 +21417,578 @@ pub const URLSessionUploadTask = extern struct {
         pub const @"-cancelByProducingResumeData:" = fn (
             objc.BlockRef(fn (?foundation.Data) void),
         ) void;
+    };
+};
+
+/// `NSTextCheckingResult`, a subclass of `NSObject`.
+pub const TextCheckingResult = extern struct {
+    object: objc.Object,
+
+    const Self = @This();
+    pub const Super = objc.Object;
+    pub const class_name = "NSTextCheckingResult";
+
+    pub fn class() objc.Class {
+        return lookUp(class_name);
+    }
+
+    /// Whether the running macOS has this class. Without it, `class`
+    /// panics, and so does everything that makes an instance.
+    pub fn classExists() bool {
+        return objc.getClass(class_name) != null;
+    }
+
+    /// An uninitialised instance, for an `init...` method. Yours.
+    pub fn alloc() Self {
+        return class().msgSend(Self, "alloc", .{});
+    }
+
+    /// `[[NSTextCheckingResult alloc] init]`. Yours.
+    pub fn new() Self {
+        return class().msgSend(Self, "new", .{});
+    }
+
+    /// An object that came from elsewhere, taken to be a
+    /// `NSTextCheckingResult`.
+    pub fn from(object: objc.Object) Self {
+        return .{ .object = object };
+    }
+
+    /// This object as a superclass's wrapper, or `objc.Object`.
+    pub fn into(self: Self, comptime T: type) T {
+        if (!comptime inherits(Self, T)) {
+            @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        }
+        return objc.abi.wrap(T, self.object);
+    }
+
+    pub fn retain(self: Self) Self {
+        return .{ .object = self.object.retain() };
+    }
+
+    pub fn release(self: Self) void {
+        self.object.release();
+    }
+
+    pub fn autorelease(self: Self) Self {
+        return .{ .object = self.object.autorelease() };
+    }
+
+    /// `-[NSTextCheckingResult resultType]`
+    pub fn resultType(self: Self) TextCheckingType {
+        return self.object.msgSend(TextCheckingType, "resultType", .{});
+    }
+
+    /// `-[NSTextCheckingResult range]`
+    pub fn range(self: Self) objc.Range {
+        return self.object.msgSend(objc.Range, "range", .{});
+    }
+
+    /// `-[NSTextCheckingResult rangeAtIndex:]`
+    pub fn rangeAtIndex(self: Self, idx: objc.UInteger) objc.Range {
+        return self.object.msgSend(objc.Range, "rangeAtIndex:", .{idx});
+    }
+
+    /// `-[NSTextCheckingResult rangeWithName:]`
+    pub fn rangeWithName(self: Self, name: foundation.String) objc.Range {
+        return self.object.msgSend(objc.Range, "rangeWithName:", .{name});
+    }
+
+    /// `-[NSTextCheckingResult resultByAdjustingRangesWithOffset:]`
+    pub fn resultByAdjustingRangesWithOffset(self: Self, offset: objc.Integer) TextCheckingResult {
+        return self.object.msgSend(
+            TextCheckingResult,
+            "resultByAdjustingRangesWithOffset:",
+            .{offset},
+        );
+    }
+
+    /// `-[NSTextCheckingResult orthography]`
+    pub fn orthography(self: Self) ?Orthography {
+        return self.object.msgSend(?Orthography, "orthography", .{});
+    }
+
+    /// `-[NSTextCheckingResult grammarDetails]`
+    pub fn grammarDetails(self: Self) ?foundation.Array(objc.Object) {
+        return self.object.msgSend(?foundation.Array(objc.Object), "grammarDetails", .{});
+    }
+
+    /// `-[NSTextCheckingResult date]`
+    pub fn date(self: Self) ?Date {
+        return self.object.msgSend(?Date, "date", .{});
+    }
+
+    /// `-[NSTextCheckingResult timeZone]`
+    pub fn timeZone(self: Self) ?TimeZone {
+        return self.object.msgSend(?TimeZone, "timeZone", .{});
+    }
+
+    /// `-[NSTextCheckingResult duration]`
+    pub fn duration(self: Self) f64 {
+        return self.object.msgSend(f64, "duration", .{});
+    }
+
+    /// `-[NSTextCheckingResult components]`
+    pub fn components(self: Self) ?foundation.Dictionary(objc.Object, foundation.String) {
+        return self.object.msgSend(
+            ?foundation.Dictionary(objc.Object, foundation.String),
+            "components",
+            .{},
+        );
+    }
+
+    /// `-[NSTextCheckingResult URL]`
+    pub fn url(self: Self) ?foundation.Url {
+        return self.object.msgSend(?foundation.Url, "URL", .{});
+    }
+
+    /// `-[NSTextCheckingResult replacementString]`
+    pub fn replacementString(self: Self) ?foundation.String {
+        return self.object.msgSend(?foundation.String, "replacementString", .{});
+    }
+
+    /// `-[NSTextCheckingResult alternativeStrings]`
+    pub fn alternativeStrings(self: Self) ?foundation.Array(foundation.String) {
+        return self.object.msgSend(?foundation.Array(foundation.String), "alternativeStrings", .{});
+    }
+
+    /// `-[NSTextCheckingResult regularExpression]`
+    pub fn regularExpression(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "regularExpression", .{});
+    }
+
+    /// `-[NSTextCheckingResult phoneNumber]`
+    pub fn phoneNumber(self: Self) ?foundation.String {
+        return self.object.msgSend(?foundation.String, "phoneNumber", .{});
+    }
+
+    /// `-[NSTextCheckingResult numberOfRanges]`
+    pub fn numberOfRanges(self: Self) objc.UInteger {
+        return self.object.msgSend(objc.UInteger, "numberOfRanges", .{});
+    }
+
+    /// `-[NSTextCheckingResult addressComponents]`
+    pub fn addressComponents(self: Self) ?foundation.Dictionary(objc.Object, foundation.String) {
+        return self.object.msgSend(
+            ?foundation.Dictionary(objc.Object, foundation.String),
+            "addressComponents",
+            .{},
+        );
+    }
+
+    /// `+[NSTextCheckingResult orthographyCheckingResultWithRange:orthography:]`
+    pub fn orthographyCheckingResultWithRangeOrthography(
+        range_: objc.Range,
+        orthography_: Orthography,
+    ) TextCheckingResult {
+        return class().msgSend(
+            TextCheckingResult,
+            "orthographyCheckingResultWithRange:orthography:",
+            .{ range_, orthography_ },
+        );
+    }
+
+    /// `+[NSTextCheckingResult spellCheckingResultWithRange:]`
+    pub fn spellCheckingResultWithRange(range_: objc.Range) TextCheckingResult {
+        return class().msgSend(TextCheckingResult, "spellCheckingResultWithRange:", .{range_});
+    }
+
+    /// `+[NSTextCheckingResult grammarCheckingResultWithRange:details:]`
+    pub fn grammarCheckingResultWithRangeDetails(
+        range_: objc.Range,
+        details: foundation.Array(objc.Object),
+    ) TextCheckingResult {
+        return class().msgSend(
+            TextCheckingResult,
+            "grammarCheckingResultWithRange:details:",
+            .{ range_, details },
+        );
+    }
+
+    /// `+[NSTextCheckingResult dateCheckingResultWithRange:date:]`
+    pub fn dateCheckingResultWithRangeDate(range_: objc.Range, date_: Date) TextCheckingResult {
+        return class().msgSend(
+            TextCheckingResult,
+            "dateCheckingResultWithRange:date:",
+            .{ range_, date_ },
+        );
+    }
+
+    /// `+[NSTextCheckingResult dateCheckingResultWithRange:date:timeZone:duration:]`
+    pub fn dateCheckingResultWithRangeDateTimeZoneDuration(
+        range_: objc.Range,
+        date_: Date,
+        time_zone: TimeZone,
+        duration_: f64,
+    ) TextCheckingResult {
+        return class().msgSend(
+            TextCheckingResult,
+            "dateCheckingResultWithRange:date:timeZone:duration:",
+            .{ range_, date_, time_zone, duration_ },
+        );
+    }
+
+    /// `+[NSTextCheckingResult addressCheckingResultWithRange:components:]`
+    pub fn addressCheckingResultWithRangeComponents(
+        range_: objc.Range,
+        components_: foundation.Dictionary(objc.Object, foundation.String),
+    ) TextCheckingResult {
+        return class().msgSend(
+            TextCheckingResult,
+            "addressCheckingResultWithRange:components:",
+            .{ range_, components_ },
+        );
+    }
+
+    /// `+[NSTextCheckingResult linkCheckingResultWithRange:URL:]`
+    pub fn linkCheckingResultWithRangeURL(
+        range_: objc.Range,
+        url_: foundation.Url,
+    ) TextCheckingResult {
+        return class().msgSend(
+            TextCheckingResult,
+            "linkCheckingResultWithRange:URL:",
+            .{ range_, url_ },
+        );
+    }
+
+    /// `+[NSTextCheckingResult quoteCheckingResultWithRange:replacementString:]`
+    pub fn quoteCheckingResultWithRangeReplacementString(
+        range_: objc.Range,
+        replacement_string: foundation.String,
+    ) TextCheckingResult {
+        return class().msgSend(
+            TextCheckingResult,
+            "quoteCheckingResultWithRange:replacementString:",
+            .{ range_, replacement_string },
+        );
+    }
+
+    /// `+[NSTextCheckingResult dashCheckingResultWithRange:replacementString:]`
+    pub fn dashCheckingResultWithRangeReplacementString(
+        range_: objc.Range,
+        replacement_string: foundation.String,
+    ) TextCheckingResult {
+        return class().msgSend(
+            TextCheckingResult,
+            "dashCheckingResultWithRange:replacementString:",
+            .{ range_, replacement_string },
+        );
+    }
+
+    /// `+[NSTextCheckingResult replacementCheckingResultWithRange:replacementString:]`
+    pub fn replacementCheckingResultWithRangeReplacementString(
+        range_: objc.Range,
+        replacement_string: foundation.String,
+    ) TextCheckingResult {
+        return class().msgSend(
+            TextCheckingResult,
+            "replacementCheckingResultWithRange:replacementString:",
+            .{ range_, replacement_string },
+        );
+    }
+
+    /// `+[NSTextCheckingResult correctionCheckingResultWithRange:replacementString:]`
+    pub fn correctionCheckingResultWithRangeReplacementString(
+        range_: objc.Range,
+        replacement_string: foundation.String,
+    ) TextCheckingResult {
+        return class().msgSend(
+            TextCheckingResult,
+            "correctionCheckingResultWithRange:replacementString:",
+            .{ range_, replacement_string },
+        );
+    }
+
+    /// +[NSTextCheckingResult correctionCheckingResultWithRange:replacementString:
+    /// alternativeStrings:]
+    pub fn correctionCheckingResultWithRangeReplacementStringAlternativeStrings(
+        range_: objc.Range,
+        replacement_string: foundation.String,
+        alternative_strings: foundation.Array(foundation.String),
+    ) TextCheckingResult {
+        return class().msgSend(
+            TextCheckingResult,
+            "correctionCheckingResultWithRange:replacementString:alternativeStrings:",
+            .{ range_, replacement_string, alternative_strings },
+        );
+    }
+
+    /// `+[NSTextCheckingResult regularExpressionCheckingResultWithRanges:count:regularExpression:]`
+    pub fn regularExpressionCheckingResultWithRangesCountRegularExpression(
+        ranges: ?*objc.Range,
+        count: objc.UInteger,
+        regular_expression: objc.Object,
+    ) TextCheckingResult {
+        return class().msgSend(
+            TextCheckingResult,
+            "regularExpressionCheckingResultWithRanges:count:regularExpression:",
+            .{ ranges, count, regular_expression },
+        );
+    }
+
+    /// `+[NSTextCheckingResult phoneNumberCheckingResultWithRange:phoneNumber:]`
+    pub fn phoneNumberCheckingResultWithRangePhoneNumber(
+        range_: objc.Range,
+        phone_number: foundation.String,
+    ) TextCheckingResult {
+        return class().msgSend(
+            TextCheckingResult,
+            "phoneNumberCheckingResultWithRange:phoneNumber:",
+            .{ range_, phone_number },
+        );
+    }
+
+    /// `+[NSTextCheckingResult transitInformationCheckingResultWithRange:components:]`
+    pub fn transitInformationCheckingResultWithRangeComponents(
+        range_: objc.Range,
+        components_: foundation.Dictionary(objc.Object, foundation.String),
+    ) TextCheckingResult {
+        return class().msgSend(
+            TextCheckingResult,
+            "transitInformationCheckingResultWithRange:components:",
+            .{ range_, components_ },
+        );
+    }
+
+    /// Each method's signature, for `objc.Subclass` to check overrides against.
+    pub const signatures = struct {
+        pub const @"-resultType" = fn () TextCheckingType;
+        pub const @"-range" = fn () objc.Range;
+        pub const @"-rangeAtIndex:" = fn (objc.UInteger) objc.Range;
+        pub const @"-rangeWithName:" = fn (foundation.String) objc.Range;
+        pub const @"-resultByAdjustingRangesWithOffset:" = fn (objc.Integer) TextCheckingResult;
+        pub const @"-orthography" = fn () ?Orthography;
+        pub const @"-grammarDetails" = fn () ?foundation.Array(objc.Object);
+        pub const @"-date" = fn () ?Date;
+        pub const @"-timeZone" = fn () ?TimeZone;
+        pub const @"-duration" = fn () f64;
+        pub const @"-components" = fn () ?foundation.Dictionary(objc.Object, foundation.String);
+        pub const @"-URL" = fn () ?foundation.Url;
+        pub const @"-replacementString" = fn () ?foundation.String;
+        pub const @"-alternativeStrings" = fn () ?foundation.Array(foundation.String);
+        pub const @"-regularExpression" = fn () ?objc.Object;
+        pub const @"-phoneNumber" = fn () ?foundation.String;
+        pub const @"-numberOfRanges" = fn () objc.UInteger;
+        pub const @"-addressComponents" =
+            fn () ?foundation.Dictionary(objc.Object, foundation.String);
+        pub const @"+orthographyCheckingResultWithRange:orthography:" = fn (
+            objc.Range,
+            Orthography,
+        ) TextCheckingResult;
+        pub const @"+spellCheckingResultWithRange:" = fn (objc.Range) TextCheckingResult;
+        pub const @"+grammarCheckingResultWithRange:details:" = fn (
+            objc.Range,
+            foundation.Array(objc.Object),
+        ) TextCheckingResult;
+        pub const @"+dateCheckingResultWithRange:date:" = fn (objc.Range, Date) TextCheckingResult;
+        pub const @"+dateCheckingResultWithRange:date:timeZone:duration:" = fn (
+            objc.Range,
+            Date,
+            TimeZone,
+            f64,
+        ) TextCheckingResult;
+        pub const @"+addressCheckingResultWithRange:components:" = fn (
+            objc.Range,
+            foundation.Dictionary(objc.Object, foundation.String),
+        ) TextCheckingResult;
+        pub const @"+linkCheckingResultWithRange:URL:" = fn (
+            objc.Range,
+            foundation.Url,
+        ) TextCheckingResult;
+        pub const @"+quoteCheckingResultWithRange:replacementString:" = fn (
+            objc.Range,
+            foundation.String,
+        ) TextCheckingResult;
+        pub const @"+dashCheckingResultWithRange:replacementString:" = fn (
+            objc.Range,
+            foundation.String,
+        ) TextCheckingResult;
+        pub const @"+replacementCheckingResultWithRange:replacementString:" = fn (
+            objc.Range,
+            foundation.String,
+        ) TextCheckingResult;
+        pub const @"+correctionCheckingResultWithRange:replacementString:" = fn (
+            objc.Range,
+            foundation.String,
+        ) TextCheckingResult;
+        pub const @"+correctionCheckingResultWithRange:replacementString:alternativeStrings:" = fn (
+            objc.Range,
+            foundation.String,
+            foundation.Array(foundation.String),
+        ) TextCheckingResult;
+        pub const @"+regularExpressionCheckingResultWithRanges:count:regularExpression:" = fn (
+            ?*objc.Range,
+            objc.UInteger,
+            objc.Object,
+        ) TextCheckingResult;
+        pub const @"+phoneNumberCheckingResultWithRange:phoneNumber:" = fn (
+            objc.Range,
+            foundation.String,
+        ) TextCheckingResult;
+        pub const @"+transitInformationCheckingResultWithRange:components:" = fn (
+            objc.Range,
+            foundation.Dictionary(objc.Object, foundation.String),
+        ) TextCheckingResult;
+    };
+};
+
+/// `NSOrthography`, a subclass of `NSObject`.
+pub const Orthography = extern struct {
+    object: objc.Object,
+
+    const Self = @This();
+    pub const Super = objc.Object;
+    pub const class_name = "NSOrthography";
+
+    pub fn class() objc.Class {
+        return lookUp(class_name);
+    }
+
+    /// Whether the running macOS has this class. Without it, `class`
+    /// panics, and so does everything that makes an instance.
+    pub fn classExists() bool {
+        return objc.getClass(class_name) != null;
+    }
+
+    /// An uninitialised instance, for an `init...` method. Yours.
+    pub fn alloc() Self {
+        return class().msgSend(Self, "alloc", .{});
+    }
+
+    /// `[[NSOrthography alloc] init]`. Yours.
+    pub fn new() Self {
+        return class().msgSend(Self, "new", .{});
+    }
+
+    /// An object that came from elsewhere, taken to be a
+    /// `NSOrthography`.
+    pub fn from(object: objc.Object) Self {
+        return .{ .object = object };
+    }
+
+    /// This object as a superclass's wrapper, or `objc.Object`.
+    pub fn into(self: Self, comptime T: type) T {
+        if (!comptime inherits(Self, T)) {
+            @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        }
+        return objc.abi.wrap(T, self.object);
+    }
+
+    pub fn retain(self: Self) Self {
+        return .{ .object = self.object.retain() };
+    }
+
+    pub fn release(self: Self) void {
+        self.object.release();
+    }
+
+    pub fn autorelease(self: Self) Self {
+        return .{ .object = self.object.autorelease() };
+    }
+
+    /// `-[NSOrthography initWithDominantScript:languageMap:]`
+    pub fn initWithDominantScriptLanguageMap(
+        self: Self,
+        script: foundation.String,
+        map: foundation.Dictionary(foundation.String, objc.Object),
+    ) Orthography {
+        return self.object.msgSend(
+            Orthography,
+            "initWithDominantScript:languageMap:",
+            .{ script, map },
+        );
+    }
+
+    /// `-[NSOrthography initWithCoder:]`
+    pub fn initWithCoder(self: Self, coder: objc.Object) ?Orthography {
+        return self.object.msgSend(?Orthography, "initWithCoder:", .{coder});
+    }
+
+    /// `-[NSOrthography dominantScript]`
+    pub fn dominantScript(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "dominantScript", .{});
+    }
+
+    /// `-[NSOrthography languageMap]`
+    pub fn languageMap(self: Self) foundation.Dictionary(foundation.String, objc.Object) {
+        return self.object.msgSend(
+            foundation.Dictionary(foundation.String, objc.Object),
+            "languageMap",
+            .{},
+        );
+    }
+
+    /// `-[NSOrthography languagesForScript:]`
+    pub fn languagesForScript(
+        self: Self,
+        script: foundation.String,
+    ) ?foundation.Array(foundation.String) {
+        return self.object.msgSend(
+            ?foundation.Array(foundation.String),
+            "languagesForScript:",
+            .{script},
+        );
+    }
+
+    /// `-[NSOrthography dominantLanguageForScript:]`
+    pub fn dominantLanguageForScript(self: Self, script: foundation.String) ?foundation.String {
+        return self.object.msgSend(?foundation.String, "dominantLanguageForScript:", .{script});
+    }
+
+    /// `+[NSOrthography defaultOrthographyForLanguage:]`
+    pub fn defaultOrthographyForLanguage(language: foundation.String) Orthography {
+        return class().msgSend(Orthography, "defaultOrthographyForLanguage:", .{language});
+    }
+
+    /// `-[NSOrthography dominantLanguage]`
+    pub fn dominantLanguage(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "dominantLanguage", .{});
+    }
+
+    /// `-[NSOrthography allScripts]`
+    pub fn allScripts(self: Self) foundation.Array(foundation.String) {
+        return self.object.msgSend(foundation.Array(foundation.String), "allScripts", .{});
+    }
+
+    /// `-[NSOrthography allLanguages]`
+    pub fn allLanguages(self: Self) foundation.Array(foundation.String) {
+        return self.object.msgSend(foundation.Array(foundation.String), "allLanguages", .{});
+    }
+
+    /// `+[NSOrthography orthographyWithDominantScript:languageMap:]`
+    pub fn orthographyWithDominantScriptLanguageMap(
+        script: foundation.String,
+        map: foundation.Dictionary(foundation.String, objc.Object),
+    ) Orthography {
+        return class().msgSend(
+            Orthography,
+            "orthographyWithDominantScript:languageMap:",
+            .{ script, map },
+        );
+    }
+
+    /// Each method's signature, for `objc.Subclass` to check overrides against.
+    pub const signatures = struct {
+        pub const @"-initWithDominantScript:languageMap:" = fn (
+            foundation.String,
+            foundation.Dictionary(foundation.String, objc.Object),
+        ) Orthography;
+        pub const @"-initWithCoder:" = fn (objc.Object) ?Orthography;
+        pub const @"-dominantScript" = fn () foundation.String;
+        pub const @"-languageMap" = fn () foundation.Dictionary(foundation.String, objc.Object);
+        pub const @"-languagesForScript:" = fn (
+            foundation.String,
+        ) ?foundation.Array(foundation.String);
+        pub const @"-dominantLanguageForScript:" = fn (foundation.String) ?foundation.String;
+        pub const @"+defaultOrthographyForLanguage:" = fn (foundation.String) Orthography;
+        pub const @"-dominantLanguage" = fn () foundation.String;
+        pub const @"-allScripts" = fn () foundation.Array(foundation.String);
+        pub const @"-allLanguages" = fn () foundation.Array(foundation.String);
+        pub const @"+orthographyWithDominantScript:languageMap:" = fn (
+            foundation.String,
+            foundation.Dictionary(foundation.String, objc.Object),
+        ) Orthography;
     };
 };
 

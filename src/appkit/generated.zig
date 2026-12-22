@@ -1246,6 +1246,25 @@ pub const BackgroundStyle = enum(objc.Integer) {
     _,
 };
 
+/// `NSCorrectionResponse`.
+pub const CorrectionResponse = enum(objc.Integer) {
+    none = 0,
+    accepted = 1,
+    rejected = 2,
+    ignored = 3,
+    edited = 4,
+    reverted = 5,
+    _,
+};
+
+/// `NSCorrectionIndicatorType`.
+pub const CorrectionIndicatorType = enum(objc.Integer) {
+    default = 0,
+    reversion = 1,
+    guesses = 2,
+    _,
+};
+
 /// `NSComparisonResult`.
 pub const ComparisonResult = enum(objc.Integer) {
     ascending = -1,
@@ -42584,6 +42603,797 @@ pub const FilePromiseReceiver = extern struct {
         pub const @"+readableDraggedTypes" = fn () foundation.Array(foundation.String);
         pub const @"-fileTypes" = fn () foundation.Array(foundation.String);
         pub const @"-fileNames" = fn () foundation.Array(foundation.String);
+    };
+};
+
+/// `NSSpellChecker`, a subclass of `NSObject`.
+pub const SpellChecker = extern struct {
+    object: objc.Object,
+
+    const Self = @This();
+    pub const Super = objc.Object;
+    pub const class_name = "NSSpellChecker";
+
+    pub fn class() objc.Class {
+        return lookUp(class_name);
+    }
+
+    /// Whether the running macOS has this class. Without it, `class`
+    /// panics, and so does everything that makes an instance.
+    pub fn classExists() bool {
+        return objc.getClass(class_name) != null;
+    }
+
+    /// An uninitialised instance, for an `init...` method. Yours.
+    pub fn alloc() Self {
+        return class().msgSend(Self, "alloc", .{});
+    }
+
+    /// `[[NSSpellChecker alloc] init]`. Yours.
+    pub fn new() Self {
+        return class().msgSend(Self, "new", .{});
+    }
+
+    /// An object that came from elsewhere, taken to be a
+    /// `NSSpellChecker`.
+    pub fn from(object: objc.Object) Self {
+        return .{ .object = object };
+    }
+
+    /// This object as a superclass's wrapper, or `objc.Object`.
+    pub fn into(self: Self, comptime T: type) T {
+        if (!comptime inherits(Self, T)) {
+            @compileError(class_name ++ " does not inherit from " ++ @typeName(T));
+        }
+        return objc.abi.wrap(T, self.object);
+    }
+
+    pub fn retain(self: Self) Self {
+        return .{ .object = self.object.retain() };
+    }
+
+    pub fn release(self: Self) void {
+        self.object.release();
+    }
+
+    pub fn autorelease(self: Self) Self {
+        return .{ .object = self.object.autorelease() };
+    }
+
+    /// `+[NSSpellChecker uniqueSpellDocumentTag]`
+    pub fn uniqueSpellDocumentTag() objc.Integer {
+        return class().msgSend(objc.Integer, "uniqueSpellDocumentTag", .{});
+    }
+
+    /// -[NSSpellChecker checkSpellingOfString:startingAt:language:wrap:inSpellDocumentWithTag:
+    /// wordCount:]
+    pub fn checkSpellingOfStringStartingAtLanguageWrapInSpellDocumentWithTagWordCount(
+        self: Self,
+        string_to_check: foundation.String,
+        starting_offset: objc.Integer,
+        language_: ?foundation.String,
+        wrap_flag: bool,
+        tag: objc.Integer,
+        word_count: ?*objc.Integer,
+    ) objc.Range {
+        return self.object.msgSend(
+            objc.Range,
+            "checkSpellingOfString:startingAt:language:wrap:inSpellDocumentWithTag:wordCount:",
+            .{ string_to_check, starting_offset, language_, wrap_flag, tag, word_count },
+        );
+    }
+
+    /// `-[NSSpellChecker checkSpellingOfString:startingAt:]`
+    pub fn checkSpellingOfStringStartingAt(
+        self: Self,
+        string_to_check: foundation.String,
+        starting_offset: objc.Integer,
+    ) objc.Range {
+        return self.object.msgSend(
+            objc.Range,
+            "checkSpellingOfString:startingAt:",
+            .{ string_to_check, starting_offset },
+        );
+    }
+
+    /// `-[NSSpellChecker countWordsInString:language:]`
+    pub fn countWordsInStringLanguage(
+        self: Self,
+        string_to_count: foundation.String,
+        language_: ?foundation.String,
+    ) objc.Integer {
+        return self.object.msgSend(
+            objc.Integer,
+            "countWordsInString:language:",
+            .{ string_to_count, language_ },
+        );
+    }
+
+    /// -[NSSpellChecker checkGrammarOfString:startingAt:language:wrap:inSpellDocumentWithTag:
+    /// details:]
+    pub fn checkGrammarOfStringStartingAtLanguageWrapInSpellDocumentWithTagDetails(
+        self: Self,
+        string_to_check: foundation.String,
+        starting_offset: objc.Integer,
+        language_: ?foundation.String,
+        wrap_flag: bool,
+        tag: objc.Integer,
+        details: ?*objc.abi.Id,
+    ) objc.Range {
+        return self.object.msgSend(
+            objc.Range,
+            "checkGrammarOfString:startingAt:language:wrap:inSpellDocumentWithTag:details:",
+            .{ string_to_check, starting_offset, language_, wrap_flag, tag, details },
+        );
+    }
+
+    /// -[NSSpellChecker checkString:range:types:options:inSpellDocumentWithTag:orthography:
+    /// wordCount:]
+    pub fn checkStringRangeTypesOptionsInSpellDocumentWithTagOrthographyWordCount(
+        self: Self,
+        string_to_check: foundation.String,
+        range: objc.Range,
+        checking_types: foundation.all.TextCheckingType,
+        options: ?foundation.Dictionary(objc.Object, objc.Object),
+        tag: objc.Integer,
+        orthography: ?*objc.abi.Id,
+        word_count: ?*objc.Integer,
+    ) foundation.Array(foundation.all.TextCheckingResult) {
+        return self.object.msgSend(
+            foundation.Array(foundation.all.TextCheckingResult),
+            "checkString:range:types:options:inSpellDocumentWithTag:orthography:wordCount:",
+            .{ string_to_check, range, checking_types, options, tag, orthography, word_count },
+        );
+    }
+
+    /// -[NSSpellChecker requestCheckingOfString:range:types:options:inSpellDocumentWithTag:
+    /// completionHandler:]
+    pub fn requestCheckingOfStringRangeTypesOptionsInSpellDocumentWithTagCompletionHandler(
+        self: Self,
+        string_to_check: foundation.String,
+        range: objc.Range,
+        checking_types: foundation.all.TextCheckingType,
+        options: ?foundation.Dictionary(objc.Object, objc.Object),
+        tag: objc.Integer,
+        completion_handler: ?objc.BlockRef(fn (
+            objc.Integer,
+            foundation.Array(foundation.all.TextCheckingResult),
+            foundation.all.Orthography,
+            objc.Integer,
+        ) void),
+    ) objc.Integer {
+        return self.object.msgSend(
+            objc.Integer,
+            "requestCheckingOfString:range:types:options:inSpellDocumentWithTag:completionHandler:",
+            .{ string_to_check, range, checking_types, options, tag, completion_handler },
+        );
+    }
+
+    /// -[NSSpellChecker requestCandidatesForSelectedRange:inString:types:options:
+    /// inSpellDocumentWithTag:completionHandler:]
+    pub fn requestCandidatesForSelectedRangeInStringTypesOptionsInSpellDocumentWithTagCompletionHandler(
+        self: Self,
+        selected_range: objc.Range,
+        string_to_check: foundation.String,
+        checking_types: foundation.all.TextCheckingType,
+        options: ?foundation.Dictionary(objc.Object, objc.Object),
+        tag: objc.Integer,
+        completion_handler: ?objc.BlockRef(fn (
+            objc.Integer,
+            foundation.Array(foundation.all.TextCheckingResult),
+        ) void),
+    ) objc.Integer {
+        return self.object.msgSend(
+            objc.Integer,
+            "requestCandidatesForSelectedRange:inString:types:options:inSpellDocumentWithTag:completionHandler:",
+            .{ selected_range, string_to_check, checking_types, options, tag, completion_handler },
+        );
+    }
+
+    /// `-[NSSpellChecker menuForResult:string:options:atLocation:inView:]`
+    pub fn menuForResultStringOptionsAtLocationInView(
+        self: Self,
+        result: foundation.all.TextCheckingResult,
+        checked_string: foundation.String,
+        options: ?foundation.Dictionary(objc.Object, objc.Object),
+        location: cg.Point,
+        view: View,
+    ) ?Menu {
+        return self.object.msgSend(
+            ?Menu,
+            "menuForResult:string:options:atLocation:inView:",
+            .{ result, checked_string, options, location, view },
+        );
+    }
+
+    /// `-[NSSpellChecker userQuotesArrayForLanguage:]`
+    pub fn userQuotesArrayForLanguage(
+        self: Self,
+        language_: foundation.String,
+    ) foundation.Array(foundation.String) {
+        return self.object.msgSend(
+            foundation.Array(foundation.String),
+            "userQuotesArrayForLanguage:",
+            .{language_},
+        );
+    }
+
+    /// `-[NSSpellChecker updateSpellingPanelWithMisspelledWord:]`
+    pub fn updateSpellingPanelWithMisspelledWord(self: Self, word: foundation.String) void {
+        return self.object.msgSend(void, "updateSpellingPanelWithMisspelledWord:", .{word});
+    }
+
+    /// `-[NSSpellChecker updateSpellingPanelWithGrammarString:detail:]`
+    pub fn updateSpellingPanelWithGrammarStringDetail(
+        self: Self,
+        string: foundation.String,
+        detail: foundation.Dictionary(foundation.String, objc.Object),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "updateSpellingPanelWithGrammarString:detail:",
+            .{ string, detail },
+        );
+    }
+
+    /// `-[NSSpellChecker updatePanels]`
+    pub fn updatePanels(self: Self) void {
+        return self.object.msgSend(void, "updatePanels", .{});
+    }
+
+    /// `-[NSSpellChecker ignoreWord:inSpellDocumentWithTag:]`
+    pub fn ignoreWordInSpellDocumentWithTag(
+        self: Self,
+        word_to_ignore: foundation.String,
+        tag: objc.Integer,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "ignoreWord:inSpellDocumentWithTag:",
+            .{ word_to_ignore, tag },
+        );
+    }
+
+    /// `-[NSSpellChecker ignoredWordsInSpellDocumentWithTag:]`
+    pub fn ignoredWordsInSpellDocumentWithTag(
+        self: Self,
+        tag: objc.Integer,
+    ) ?foundation.Array(foundation.String) {
+        return self.object.msgSend(
+            ?foundation.Array(foundation.String),
+            "ignoredWordsInSpellDocumentWithTag:",
+            .{tag},
+        );
+    }
+
+    /// `-[NSSpellChecker setIgnoredWords:inSpellDocumentWithTag:]`
+    pub fn setIgnoredWordsInSpellDocumentWithTag(
+        self: Self,
+        words: foundation.Array(foundation.String),
+        tag: objc.Integer,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setIgnoredWords:inSpellDocumentWithTag:",
+            .{ words, tag },
+        );
+    }
+
+    /// `-[NSSpellChecker ignoreGrammarRange:inSentence:inSpellDocumentWithTag:]`
+    pub fn ignoreGrammarRangeInSentenceInSpellDocumentWithTag(
+        self: Self,
+        grammar_range: objc.Range,
+        sentence: foundation.String,
+        tag: objc.Integer,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "ignoreGrammarRange:inSentence:inSpellDocumentWithTag:",
+            .{ grammar_range, sentence, tag },
+        );
+    }
+
+    /// `-[NSSpellChecker guessesForWordRange:inString:language:inSpellDocumentWithTag:]`
+    pub fn guessesForWordRangeInStringLanguageInSpellDocumentWithTag(
+        self: Self,
+        range: objc.Range,
+        string: foundation.String,
+        language_: ?foundation.String,
+        tag: objc.Integer,
+    ) ?foundation.Array(foundation.String) {
+        return self.object.msgSend(
+            ?foundation.Array(foundation.String),
+            "guessesForWordRange:inString:language:inSpellDocumentWithTag:",
+            .{ range, string, language_, tag },
+        );
+    }
+
+    /// `-[NSSpellChecker correctionForWordRange:inString:language:inSpellDocumentWithTag:]`
+    pub fn correctionForWordRangeInStringLanguageInSpellDocumentWithTag(
+        self: Self,
+        range: objc.Range,
+        string: foundation.String,
+        language_: foundation.String,
+        tag: objc.Integer,
+    ) ?foundation.String {
+        return self.object.msgSend(
+            ?foundation.String,
+            "correctionForWordRange:inString:language:inSpellDocumentWithTag:",
+            .{ range, string, language_, tag },
+        );
+    }
+
+    /// `-[NSSpellChecker completionsForPartialWordRange:inString:language:inSpellDocumentWithTag:]`
+    pub fn completionsForPartialWordRangeInStringLanguageInSpellDocumentWithTag(
+        self: Self,
+        range: objc.Range,
+        string: foundation.String,
+        language_: ?foundation.String,
+        tag: objc.Integer,
+    ) ?foundation.Array(foundation.String) {
+        return self.object.msgSend(
+            ?foundation.Array(foundation.String),
+            "completionsForPartialWordRange:inString:language:inSpellDocumentWithTag:",
+            .{ range, string, language_, tag },
+        );
+    }
+
+    /// `-[NSSpellChecker languageForWordRange:inString:orthography:]`
+    pub fn languageForWordRangeInStringOrthography(
+        self: Self,
+        range: objc.Range,
+        string: foundation.String,
+        orthography: ?foundation.all.Orthography,
+    ) ?foundation.String {
+        return self.object.msgSend(
+            ?foundation.String,
+            "languageForWordRange:inString:orthography:",
+            .{ range, string, orthography },
+        );
+    }
+
+    /// `-[NSSpellChecker closeSpellDocumentWithTag:]`
+    pub fn closeSpellDocumentWithTag(self: Self, tag: objc.Integer) void {
+        return self.object.msgSend(void, "closeSpellDocumentWithTag:", .{tag});
+    }
+
+    /// `-[NSSpellChecker recordResponse:toCorrection:forWord:language:inSpellDocumentWithTag:]`
+    pub fn recordResponseToCorrectionForWordLanguageInSpellDocumentWithTag(
+        self: Self,
+        response: CorrectionResponse,
+        correction: foundation.String,
+        word: foundation.String,
+        language_: ?foundation.String,
+        tag: objc.Integer,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "recordResponse:toCorrection:forWord:language:inSpellDocumentWithTag:",
+            .{ response, correction, word, language_, tag },
+        );
+    }
+
+    /// -[NSSpellChecker showCorrectionIndicatorOfType:primaryString:alternativeStrings:
+    /// forStringInRect:view:completionHandler:]
+    pub fn showCorrectionIndicatorOfTypePrimaryStringAlternativeStringsForStringInRectViewCompletionHandler(
+        self: Self,
+        @"type": CorrectionIndicatorType,
+        primary_string: foundation.String,
+        alternative_strings: foundation.Array(foundation.String),
+        rect_of_typed_string: cg.Rect,
+        view: View,
+        completion_block: ?objc.BlockRef(fn (?foundation.String) void),
+    ) void {
+        return self.object.msgSend(
+            void,
+            "showCorrectionIndicatorOfType:primaryString:alternativeStrings:forStringInRect:view:completionHandler:",
+            .{
+                @"type",
+                primary_string,
+                alternative_strings,
+                rect_of_typed_string,
+                view,
+                completion_block,
+            },
+        );
+    }
+
+    /// `-[NSSpellChecker dismissCorrectionIndicatorForView:]`
+    pub fn dismissCorrectionIndicatorForView(self: Self, view: View) void {
+        return self.object.msgSend(void, "dismissCorrectionIndicatorForView:", .{view});
+    }
+
+    /// `-[NSSpellChecker showInlinePredictionForCandidates:client:]`
+    pub fn showInlinePredictionForCandidatesClient(
+        self: Self,
+        candidates: foundation.Array(foundation.all.TextCheckingResult),
+        client: TextInputClient,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "showInlinePredictionForCandidates:client:",
+            .{ candidates, client },
+        );
+    }
+
+    /// `-[NSSpellChecker preventsAutocorrectionBeforeString:language:]`
+    pub fn preventsAutocorrectionBeforeStringLanguage(
+        self: Self,
+        string: foundation.String,
+        language_: ?foundation.String,
+    ) bool {
+        return self.object.msgSend(
+            bool,
+            "preventsAutocorrectionBeforeString:language:",
+            .{ string, language_ },
+        );
+    }
+
+    /// `-[NSSpellChecker deletesAutospaceBetweenString:andString:language:]`
+    pub fn deletesAutospaceBetweenStringAndStringLanguage(
+        self: Self,
+        preceding_string: foundation.String,
+        following_string: foundation.String,
+        language_: ?foundation.String,
+    ) bool {
+        return self.object.msgSend(
+            bool,
+            "deletesAutospaceBetweenString:andString:language:",
+            .{ preceding_string, following_string, language_ },
+        );
+    }
+
+    /// `-[NSSpellChecker setWordFieldStringValue:]`
+    pub fn setWordFieldStringValue(self: Self, string: foundation.String) void {
+        return self.object.msgSend(void, "setWordFieldStringValue:", .{string});
+    }
+
+    /// `-[NSSpellChecker learnWord:]`
+    pub fn learnWord(self: Self, word: foundation.String) void {
+        return self.object.msgSend(void, "learnWord:", .{word});
+    }
+
+    /// `-[NSSpellChecker hasLearnedWord:]`
+    pub fn hasLearnedWord(self: Self, word: foundation.String) bool {
+        return self.object.msgSend(bool, "hasLearnedWord:", .{word});
+    }
+
+    /// `-[NSSpellChecker unlearnWord:]`
+    pub fn unlearnWord(self: Self, word: foundation.String) void {
+        return self.object.msgSend(void, "unlearnWord:", .{word});
+    }
+
+    /// `-[NSSpellChecker language]`
+    pub fn language(self: Self) foundation.String {
+        return self.object.msgSend(foundation.String, "language", .{});
+    }
+
+    /// `-[NSSpellChecker setLanguage:]`
+    pub fn setLanguage(self: Self, language_: foundation.String) bool {
+        return self.object.msgSend(bool, "setLanguage:", .{language_});
+    }
+
+    /// `+[NSSpellChecker sharedSpellChecker]`
+    pub fn sharedSpellChecker() SpellChecker {
+        return class().msgSend(SpellChecker, "sharedSpellChecker", .{});
+    }
+
+    /// `+[NSSpellChecker sharedSpellCheckerExists]`
+    pub fn sharedSpellCheckerExists() bool {
+        return class().msgSend(bool, "sharedSpellCheckerExists", .{});
+    }
+
+    /// `-[NSSpellChecker userReplacementsDictionary]`
+    pub fn userReplacementsDictionary(
+        self: Self,
+    ) foundation.Dictionary(foundation.String, foundation.String) {
+        return self.object.msgSend(
+            foundation.Dictionary(foundation.String, foundation.String),
+            "userReplacementsDictionary",
+            .{},
+        );
+    }
+
+    /// `-[NSSpellChecker spellingPanel]`
+    pub fn spellingPanel(self: Self) Panel {
+        return self.object.msgSend(Panel, "spellingPanel", .{});
+    }
+
+    /// `-[NSSpellChecker accessoryView]`
+    pub fn accessoryView(self: Self) ?View {
+        return self.object.msgSend(?View, "accessoryView", .{});
+    }
+
+    /// `-[NSSpellChecker setAccessoryView:]`
+    pub fn setAccessoryView(self: Self, accessory_view: ?View) void {
+        return self.object.msgSend(void, "setAccessoryView:", .{accessory_view});
+    }
+
+    /// `-[NSSpellChecker substitutionsPanel]`
+    pub fn substitutionsPanel(self: Self) Panel {
+        return self.object.msgSend(Panel, "substitutionsPanel", .{});
+    }
+
+    /// `-[NSSpellChecker substitutionsPanelAccessoryViewController]`
+    pub fn substitutionsPanelAccessoryViewController(self: Self) ?objc.Object {
+        return self.object.msgSend(?objc.Object, "substitutionsPanelAccessoryViewController", .{});
+    }
+
+    /// `-[NSSpellChecker setSubstitutionsPanelAccessoryViewController:]`
+    pub fn setSubstitutionsPanelAccessoryViewController(
+        self: Self,
+        substitutions_panel_accessory_view_controller: ?objc.Object,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setSubstitutionsPanelAccessoryViewController:",
+            .{substitutions_panel_accessory_view_controller},
+        );
+    }
+
+    /// `-[NSSpellChecker availableLanguages]`
+    pub fn availableLanguages(self: Self) foundation.Array(foundation.String) {
+        return self.object.msgSend(foundation.Array(foundation.String), "availableLanguages", .{});
+    }
+
+    /// `-[NSSpellChecker userPreferredLanguages]`
+    pub fn userPreferredLanguages(self: Self) foundation.Array(foundation.String) {
+        return self.object.msgSend(
+            foundation.Array(foundation.String),
+            "userPreferredLanguages",
+            .{},
+        );
+    }
+
+    /// `-[NSSpellChecker automaticallyIdentifiesLanguages]`
+    pub fn automaticallyIdentifiesLanguages(self: Self) bool {
+        return self.object.msgSend(bool, "automaticallyIdentifiesLanguages", .{});
+    }
+
+    /// `-[NSSpellChecker setAutomaticallyIdentifiesLanguages:]`
+    pub fn setAutomaticallyIdentifiesLanguages(
+        self: Self,
+        automatically_identifies_languages: bool,
+    ) void {
+        return self.object.msgSend(
+            void,
+            "setAutomaticallyIdentifiesLanguages:",
+            .{automatically_identifies_languages},
+        );
+    }
+
+    /// `+[NSSpellChecker isAutomaticTextReplacementEnabled]`
+    pub fn isAutomaticTextReplacementEnabled() bool {
+        return class().msgSend(bool, "isAutomaticTextReplacementEnabled", .{});
+    }
+
+    /// `+[NSSpellChecker isAutomaticSpellingCorrectionEnabled]`
+    pub fn isAutomaticSpellingCorrectionEnabled() bool {
+        return class().msgSend(bool, "isAutomaticSpellingCorrectionEnabled", .{});
+    }
+
+    /// `+[NSSpellChecker isAutomaticQuoteSubstitutionEnabled]`
+    pub fn isAutomaticQuoteSubstitutionEnabled() bool {
+        return class().msgSend(bool, "isAutomaticQuoteSubstitutionEnabled", .{});
+    }
+
+    /// `+[NSSpellChecker isAutomaticDashSubstitutionEnabled]`
+    pub fn isAutomaticDashSubstitutionEnabled() bool {
+        return class().msgSend(bool, "isAutomaticDashSubstitutionEnabled", .{});
+    }
+
+    /// `+[NSSpellChecker isAutomaticCapitalizationEnabled]`
+    pub fn isAutomaticCapitalizationEnabled() bool {
+        return class().msgSend(bool, "isAutomaticCapitalizationEnabled", .{});
+    }
+
+    /// `+[NSSpellChecker isAutomaticPeriodSubstitutionEnabled]`
+    pub fn isAutomaticPeriodSubstitutionEnabled() bool {
+        return class().msgSend(bool, "isAutomaticPeriodSubstitutionEnabled", .{});
+    }
+
+    /// `+[NSSpellChecker isAutomaticTextCompletionEnabled]`
+    pub fn isAutomaticTextCompletionEnabled() bool {
+        return class().msgSend(bool, "isAutomaticTextCompletionEnabled", .{});
+    }
+
+    /// `+[NSSpellChecker isAutomaticInlinePredictionEnabled]`
+    pub fn isAutomaticInlinePredictionEnabled() bool {
+        return class().msgSend(bool, "isAutomaticInlinePredictionEnabled", .{});
+    }
+
+    /// `-[NSSpellChecker guessesForWord:]`
+    pub fn guessesForWord(self: Self, word: ?foundation.String) ?foundation.Array(objc.Object) {
+        return self.object.msgSend(?foundation.Array(objc.Object), "guessesForWord:", .{word});
+    }
+
+    /// `-[NSSpellChecker forgetWord:]`
+    pub fn forgetWord(self: Self, word: ?foundation.String) void {
+        return self.object.msgSend(void, "forgetWord:", .{word});
+    }
+
+    /// Each method's signature, for `objc.Subclass` to check overrides against.
+    pub const signatures = struct {
+        pub const @"+uniqueSpellDocumentTag" = fn () objc.Integer;
+        pub const @"-checkSpellingOfString:startingAt:language:wrap:inSpellDocumentWithTag:wordCount:" =
+            fn (
+                foundation.String,
+                objc.Integer,
+                ?foundation.String,
+                bool,
+                objc.Integer,
+                ?*objc.Integer,
+            ) objc.Range;
+        pub const @"-checkSpellingOfString:startingAt:" = fn (
+            foundation.String,
+            objc.Integer,
+        ) objc.Range;
+        pub const @"-countWordsInString:language:" = fn (
+            foundation.String,
+            ?foundation.String,
+        ) objc.Integer;
+        pub const @"-checkGrammarOfString:startingAt:language:wrap:inSpellDocumentWithTag:details:" =
+            fn (
+                foundation.String,
+                objc.Integer,
+                ?foundation.String,
+                bool,
+                objc.Integer,
+                ?*objc.abi.Id,
+            ) objc.Range;
+        pub const @"-checkString:range:types:options:inSpellDocumentWithTag:orthography:wordCount:" =
+            fn (
+                foundation.String,
+                objc.Range,
+                foundation.all.TextCheckingType,
+                ?foundation.Dictionary(objc.Object, objc.Object),
+                objc.Integer,
+                ?*objc.abi.Id,
+                ?*objc.Integer,
+            ) foundation.Array(foundation.all.TextCheckingResult);
+        pub const @"-requestCheckingOfString:range:types:options:inSpellDocumentWithTag:completionHandler:" =
+            fn (
+                foundation.String,
+                objc.Range,
+                foundation.all.TextCheckingType,
+                ?foundation.Dictionary(objc.Object, objc.Object),
+                objc.Integer,
+                ?objc.BlockRef(fn (
+                    objc.Integer,
+                    foundation.Array(foundation.all.TextCheckingResult),
+                    foundation.all.Orthography,
+                    objc.Integer,
+                ) void),
+            ) objc.Integer;
+        pub const @"-requestCandidatesForSelectedRange:inString:types:options:inSpellDocumentWithTag:completionHandler:" =
+            fn (
+                objc.Range,
+                foundation.String,
+                foundation.all.TextCheckingType,
+                ?foundation.Dictionary(objc.Object, objc.Object),
+                objc.Integer,
+                ?objc.BlockRef(fn (
+                    objc.Integer,
+                    foundation.Array(foundation.all.TextCheckingResult),
+                ) void),
+            ) objc.Integer;
+        pub const @"-menuForResult:string:options:atLocation:inView:" = fn (
+            foundation.all.TextCheckingResult,
+            foundation.String,
+            ?foundation.Dictionary(objc.Object, objc.Object),
+            cg.Point,
+            View,
+        ) ?Menu;
+        pub const @"-userQuotesArrayForLanguage:" = fn (
+            foundation.String,
+        ) foundation.Array(foundation.String);
+        pub const @"-updateSpellingPanelWithMisspelledWord:" = fn (foundation.String) void;
+        pub const @"-updateSpellingPanelWithGrammarString:detail:" = fn (
+            foundation.String,
+            foundation.Dictionary(foundation.String, objc.Object),
+        ) void;
+        pub const @"-updatePanels" = fn () void;
+        pub const @"-ignoreWord:inSpellDocumentWithTag:" = fn (
+            foundation.String,
+            objc.Integer,
+        ) void;
+        pub const @"-ignoredWordsInSpellDocumentWithTag:" = fn (
+            objc.Integer,
+        ) ?foundation.Array(foundation.String);
+        pub const @"-setIgnoredWords:inSpellDocumentWithTag:" = fn (
+            foundation.Array(foundation.String),
+            objc.Integer,
+        ) void;
+        pub const @"-ignoreGrammarRange:inSentence:inSpellDocumentWithTag:" = fn (
+            objc.Range,
+            foundation.String,
+            objc.Integer,
+        ) void;
+        pub const @"-guessesForWordRange:inString:language:inSpellDocumentWithTag:" = fn (
+            objc.Range,
+            foundation.String,
+            ?foundation.String,
+            objc.Integer,
+        ) ?foundation.Array(foundation.String);
+        pub const @"-correctionForWordRange:inString:language:inSpellDocumentWithTag:" = fn (
+            objc.Range,
+            foundation.String,
+            foundation.String,
+            objc.Integer,
+        ) ?foundation.String;
+        pub const @"-completionsForPartialWordRange:inString:language:inSpellDocumentWithTag:" =
+            fn (
+                objc.Range,
+                foundation.String,
+                ?foundation.String,
+                objc.Integer,
+            ) ?foundation.Array(foundation.String);
+        pub const @"-languageForWordRange:inString:orthography:" = fn (
+            objc.Range,
+            foundation.String,
+            ?foundation.all.Orthography,
+        ) ?foundation.String;
+        pub const @"-closeSpellDocumentWithTag:" = fn (objc.Integer) void;
+        pub const @"-recordResponse:toCorrection:forWord:language:inSpellDocumentWithTag:" = fn (
+            CorrectionResponse,
+            foundation.String,
+            foundation.String,
+            ?foundation.String,
+            objc.Integer,
+        ) void;
+        pub const @"-showCorrectionIndicatorOfType:primaryString:alternativeStrings:forStringInRect:view:completionHandler:" =
+            fn (
+                CorrectionIndicatorType,
+                foundation.String,
+                foundation.Array(foundation.String),
+                cg.Rect,
+                View,
+                ?objc.BlockRef(fn (?foundation.String) void),
+            ) void;
+        pub const @"-dismissCorrectionIndicatorForView:" = fn (View) void;
+        pub const @"-showInlinePredictionForCandidates:client:" = fn (
+            foundation.Array(foundation.all.TextCheckingResult),
+            TextInputClient,
+        ) void;
+        pub const @"-preventsAutocorrectionBeforeString:language:" = fn (
+            foundation.String,
+            ?foundation.String,
+        ) bool;
+        pub const @"-deletesAutospaceBetweenString:andString:language:" = fn (
+            foundation.String,
+            foundation.String,
+            ?foundation.String,
+        ) bool;
+        pub const @"-setWordFieldStringValue:" = fn (foundation.String) void;
+        pub const @"-learnWord:" = fn (foundation.String) void;
+        pub const @"-hasLearnedWord:" = fn (foundation.String) bool;
+        pub const @"-unlearnWord:" = fn (foundation.String) void;
+        pub const @"-language" = fn () foundation.String;
+        pub const @"-setLanguage:" = fn (foundation.String) bool;
+        pub const @"+sharedSpellChecker" = fn () SpellChecker;
+        pub const @"+sharedSpellCheckerExists" = fn () bool;
+        pub const @"-userReplacementsDictionary" =
+            fn () foundation.Dictionary(foundation.String, foundation.String);
+        pub const @"-spellingPanel" = fn () Panel;
+        pub const @"-accessoryView" = fn () ?View;
+        pub const @"-setAccessoryView:" = fn (?View) void;
+        pub const @"-substitutionsPanel" = fn () Panel;
+        pub const @"-substitutionsPanelAccessoryViewController" = fn () ?objc.Object;
+        pub const @"-setSubstitutionsPanelAccessoryViewController:" = fn (?objc.Object) void;
+        pub const @"-availableLanguages" = fn () foundation.Array(foundation.String);
+        pub const @"-userPreferredLanguages" = fn () foundation.Array(foundation.String);
+        pub const @"-automaticallyIdentifiesLanguages" = fn () bool;
+        pub const @"-setAutomaticallyIdentifiesLanguages:" = fn (bool) void;
+        pub const @"+isAutomaticTextReplacementEnabled" = fn () bool;
+        pub const @"+isAutomaticSpellingCorrectionEnabled" = fn () bool;
+        pub const @"+isAutomaticQuoteSubstitutionEnabled" = fn () bool;
+        pub const @"+isAutomaticDashSubstitutionEnabled" = fn () bool;
+        pub const @"+isAutomaticCapitalizationEnabled" = fn () bool;
+        pub const @"+isAutomaticPeriodSubstitutionEnabled" = fn () bool;
+        pub const @"+isAutomaticTextCompletionEnabled" = fn () bool;
+        pub const @"+isAutomaticInlinePredictionEnabled" = fn () bool;
+        pub const @"-guessesForWord:" = fn (?foundation.String) ?foundation.Array(objc.Object);
+        pub const @"-forgetWord:" = fn (?foundation.String) void;
     };
 };
 

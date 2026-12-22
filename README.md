@@ -756,6 +756,13 @@ const token = workspace.notificationCenter().addObserverForNameObjectQueueUsingB
 
 `appkit.Sound`, `HapticFeedbackManager`, `VisualEffectView` and `ColorSampler` are wrapped too.
 
+### Spelling
+
+`appkit.SpellChecker` finds misspelled words, guesses and completes them, and checks a text for
+several things at once, now or in the background. What to look for is a
+`foundation.all.TextCheckingType`, and what is found a `foundation.all.TextCheckingResult`, whose
+range is in UTF-16 units.
+
 ### Quick Look
 
 `mac.quicklookui.PreviewPanel` is the panel that shows a file when the space bar is pressed. It

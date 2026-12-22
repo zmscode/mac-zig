@@ -1543,6 +1543,7 @@ const Model = struct {
             return try self.maybeOptional("objc.Class", optional);
         if (scalar(base)) |s| return s;
         // Before the typedefs, which would make a plain number of one.
+        if (externalClass(base)) |wrapper| return wrapper;
         if (wantsInteger(base) and self.enums.contains(base)) return stripPrefix(base);
         if (self.typedefs.get(base)) |target| {
             // Inside a block's parameters, where clang did not

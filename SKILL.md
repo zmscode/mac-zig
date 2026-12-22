@@ -634,6 +634,11 @@ appkit.app.run(.{}, &app, App);                      // menu bar, delegate, even
   true } }, context, callback)`. The callback runs on the queue, and its paths are gone when it
   returns. After `deinit`, `queue.sync` before the context goes. Compare paths with links followed
   (`/tmp` is `/private/tmp`), and look at the file: flags of close changes are put together.
+- Spelling: `appkit.SpellChecker.sharedSpellChecker()`, with a tag for each document from
+  `uniqueSpellDocumentTag()` and `closeSpellDocumentWithTag` at its end. A check of several kinds
+  takes a `foundation.all.TextCheckingType` (`.{ .spelling = true, .grammar = true }`) and answers
+  `foundation.all.TextCheckingResult`s. The one in the background may answer on any thread. Ranges
+  are in UTF-16. `learnWord` changes the user's dictionary for every program.
 - Override `acceptsFirstResponder` for keys, `acceptsFirstMouse:` to get the activating click.
 - Quit programmatically with `appkit.app.requestQuit()` (asks `shouldQuit`) or `stop()`.
 - Off the main thread: `dispatch.Queue.global(.utility).async(ptr, f)`, back with
