@@ -23,7 +23,7 @@ Today that is:
 | `mac.quicklookui`            | QuickLookUI            | the panel that previews files without opening them — generated from the SDK, under `-Dquicklookui`                                |
 | `mac.fsevents`               | FSEvents               | what changed in a directory and everything in it, told on a dispatch queue, under `-Dfsevents`                                    |
 | `mac.dispatch`               | libdispatch            | Grand Central Dispatch: the main queue, global and private queues, semaphores                                                     |
-| `mac.cf`                     | CoreFoundation         | just enough to work the frameworks above it                                                                                       |
+| `mac.cf`                     | CoreFoundation         | just enough to work the frameworks above it, and `FileDescriptor`, which wakes the main run loop                                  |
 
 Everything links what macOS already ships, so there is nothing to fetch and nothing to build.
 
@@ -700,6 +700,24 @@ dispatch.Queue.global(.utility).async(state, struct {
 that outlives the caller; `Semaphore` waits for it. The context is always a pointer — the work
 runs later, and a value on the caller's stack would be gone.
 
+### Waking the main run loop
+
+A thread that has only a file descriptor to signal with, such as the write end of a pipe, wakes the
+main thread through `mac.cf.FileDescriptor`:
+
+```zig
+const woken = try mac.cf.FileDescriptor.init(pipe_read_end, app, App.wake); // fn (*App) void
+defer woken.deinit();
+try woken.addToMainRunLoop();
+woken.listen();
+```
+
+The handler runs on the main thread, also while a window is resized or a menu is open. It is called
+once for each `listen`, so it has to read what is there and call `listen` again. `deinit` belongs to
+the main thread; the handler is never called after it, and the descriptor is still open and still
+yours to close. Use this and not `NSFileHandle`'s notifications, which can crash, or tell of data
+that is not there.
+
 ### Prompts
 
 Alerts and panels come from AppKit as they are, with their answers typed:
@@ -1161,7 +1179,7 @@ dependent can check `mac.features.imageio` rather than failing to compile.
 | `src/errors.zig`                            | The `Error` set, shared by every framework                            |
 | `src/cast.zig`                              | The pointer casts at the boundary with C, in one place                |
 | `src/compile_test.zig`                      | Makes the compiler check every wrapper, called or not                 |
-| `src/cf.zig`                                | Just enough CoreFoundation to work the rest                           |
+| `src/cf.zig`                                | Just enough CoreFoundation to work the rest, and `FileDescriptor`     |
 | `src/cg/cg.zig`                             | CoreGraphics namespace root and re-exports                            |
 | `src/cg/geometry.zig`                       | `Point`, `Size`, `Rect`, `AffineTransform`                            |
 | `src/cg/color.zig`                          | `ColorSpace`, `Color`, `Rgba`                                         |

@@ -3,7 +3,8 @@
 //! This is not a CoreFoundation binding. It covers the types that appear in
 //! CoreGraphics signatures -- strings for colour space and font names, data
 //! for image bytes, dictionaries for the options bags, arrays and numbers
-//! for the window list -- and stops there. Anything else is in `cg.raw`.
+//! for the window list -- and stops there, but for `FileDescriptor`, which
+//! wakes the main run loop. Anything else is in `cg.raw`.
 //!
 //! ## The one rule
 //!
@@ -28,6 +29,7 @@ const std = @import("std");
 const raw = @import("mac_raw");
 const errors = @import("errors.zig");
 const cast = @import("cast.zig");
+const dispatch = @import("dispatch/dispatch.zig");
 
 const Error = errors.Error;
 const CopyError = errors.CopyError;
@@ -631,6 +633,112 @@ pub const Url = struct {
         return self.handle;
     }
 };
+
+/// Tells the main thread that a file descriptor has something to read, such
+/// as a pipe that a background thread writes a byte to:
+///
+/// ```zig
+/// const woken = try cf.FileDescriptor.init(pipe_read_end, app, wake);
+/// defer woken.deinit();
+/// try woken.addToMainRunLoop();
+/// woken.listen();
+///
+/// fn wake(app: *App) void {
+///     app.readWhatIsThere();
+///     app.woken.listen(); // Each `listen` is good for one call.
+/// }
+/// ```
+///
+/// The descriptor stays yours: nothing here reads from it or closes it.
+pub const FileDescriptor = struct {
+    handle: *raw.struct___CFFileDescriptor,
+
+    /// Watches `fd`, which has to be open, and calls `onReadable(context)` on
+    /// the main thread when it can be read. Nothing is called before both
+    /// `addToMainRunLoop` and `listen`, in either order.
+    ///
+    /// `context` is a pointer to one item, which has to live until `deinit`.
+    /// So does `fd`: close it after `deinit`, not before.
+    // R8 exception: the context MAY be `anytype`, because the caller's state can be any type. It
+    // MUST be a pointer to one item, which `cast.checkPointer` checks.
+    pub fn init(
+        fd: std.posix.fd_t,
+        context: anytype,
+        comptime onReadable: fn (@TypeOf(context)) void,
+    ) Error!FileDescriptor {
+        std.debug.assert(fd >= 0);
+        const close_on_invalidate = 0;
+        const descriptor_context: raw.CFFileDescriptorContext = .{ .info = cast.erase(context) };
+        const created = raw.CFFileDescriptorCreate(
+            default_allocator,
+            fd,
+            close_on_invalidate,
+            ReadableTrampoline(@TypeOf(context), onReadable).call,
+            &descriptor_context,
+        );
+        const handle = try errors.checkPtr(created);
+        std.debug.assert(raw.CFFileDescriptorGetNativeDescriptor(handle) == fd);
+        return .{ .handle = handle };
+    }
+
+    /// Stops watching, and leaves the descriptor open. Call it on the main
+    /// thread. The handler is never called afterwards, even if there was
+    /// something to read, so `context` can go and the descriptor can be closed.
+    /// The handler can call this itself.
+    pub fn deinit(self: FileDescriptor) void {
+        // Elsewhere, the handler could be running at this moment.
+        std.debug.assert(dispatch.isMainThread());
+        raw.CFFileDescriptorInvalidate(self.handle);
+        std.debug.assert(raw.CFFileDescriptorIsValid(self.handle) == 0);
+        raw.CFRelease(self.handle);
+    }
+
+    pub inline fn toRaw(self: FileDescriptor) raw.CFFileDescriptorRef {
+        return self.handle;
+    }
+
+    /// Has the main run loop call the handler, in the common modes: also
+    /// while a window is resized or a menu is open. Call it once.
+    pub fn addToMainRunLoop(self: FileDescriptor) Error!void {
+        std.debug.assert(raw.CFFileDescriptorIsValid(self.handle) != 0);
+        const order = 0;
+        const source = try errors.checkPtr(raw.CFFileDescriptorCreateRunLoopSource(
+            default_allocator,
+            self.handle,
+            order,
+        ));
+        defer raw.CFRelease(source); // The run loop keeps it, until `deinit`.
+        raw.CFRunLoopAddSource(raw.CFRunLoopGetMain(), source, raw.kCFRunLoopCommonModes);
+    }
+
+    /// Asks for one call of the handler, when there is something to read, or
+    /// at once if there already is. CoreFoundation's callbacks fire once: the
+    /// handler has to read what is there and call this again to hear of more.
+    /// If it leaves something unread, it is called again for that.
+    pub fn listen(self: FileDescriptor) void {
+        std.debug.assert(raw.CFFileDescriptorIsValid(self.handle) != 0);
+        raw.CFFileDescriptorEnableCallBacks(self.handle, raw.kCFFileDescriptorReadCallBack);
+    }
+};
+
+fn ReadableTrampoline(comptime Context: type, comptime onReadable: fn (Context) void) type {
+    return struct {
+        fn call(
+            _: raw.CFFileDescriptorRef,
+            kinds: raw.CFOptionFlags,
+            context: cast.Context,
+        ) callconv(.c) void {
+            // `listen` asks for no other kind, and only the main run loop has the source.
+            std.debug.assert(kinds == raw.kCFFileDescriptorReadCallBack);
+            std.debug.assert(dispatch.isMainThread());
+            onReadable(cast.restore(Context, context));
+        }
+    };
+}
+
+test {
+    _ = @import("cf_tests.zig");
+}
 
 test "a string survives a round trip through CoreFoundation" {
     const text = try String.init("hello, τ world");

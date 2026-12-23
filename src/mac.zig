@@ -42,7 +42,8 @@
 //!   display link; `coremedia` -- the sample buffers frames arrive in.
 //! - `screencapturekit` -- capturing the screen, a window or an app.
 //! - `dispatch` -- Grand Central Dispatch: queues and the main thread.
-//! - `cf` -- just enough CoreFoundation to work the rest.
+//! - `cf` -- just enough CoreFoundation to work the rest, and to wake the
+//!   main run loop when a file descriptor can be read.
 
 // R8 exception: the feature flags MAY choose what is compiled, because a dependent links only
 // the frameworks it asks for. Each flag MUST also be listed in README's "Build options".
@@ -56,7 +57,8 @@ pub const raw = @import("mac_raw");
 pub const errors = @import("errors.zig");
 
 /// Just enough CoreFoundation to work the frameworks above it: strings,
-/// data, numbers, arrays, dictionaries and URLs.
+/// data, numbers, arrays, dictionaries and URLs. Also file descriptors that
+/// wake the main run loop.
 pub const cf = @import("cf.zig");
 
 /// CoreGraphics: contexts, paths, colours, images, gradients, PDF,

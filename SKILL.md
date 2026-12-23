@@ -22,7 +22,7 @@ One package, a namespace per framework:
 | `mac.fsevents`               | FSEvents: changes to files, under `-Dfsevents`                       |
 | `mac.iosurface`              | IOSurface, shared pixel buffers, under `-Diosurface`                 |
 | `mac.dispatch`               | Grand Central Dispatch                                               |
-| `mac.cf`                     | CoreFoundation                                                       |
+| `mac.cf`                     | CoreFoundation, and `FileDescriptor` to wake the main run loop       |
 
 Use the idiomatic namespaces by default. Reach for `mac.raw` only when a wrapper does not
 cover a call.
@@ -637,6 +637,10 @@ appkit.app.run(.{}, &app, App);                      // menu bar, delegate, even
   true } }, context, callback)`. The callback runs on the queue, and its paths are gone when it
   returns. After `deinit`, `queue.sync` before the context goes. Compare paths with links followed
   (`/tmp` is `/private/tmp`), and look at the file: flags of close changes are put together.
+- Waking the main run loop from a pipe: `cf.FileDescriptor.init(fd, context, handler)`, then
+  `addToMainRunLoop()` and `listen()`. The handler is called once for each `listen`: read what is
+  there and call it again. `deinit` on the main thread, before the descriptor is closed, which it
+  does not do itself. Not `foundation.FileHandle`'s notifications, which can crash.
 - Spelling: `appkit.SpellChecker.sharedSpellChecker()`, with a tag for each document from
   `uniqueSpellDocumentTag()` and `closeSpellDocumentWithTag` at its end. A check of several kinds
   takes a `foundation.all.TextCheckingType` (`.{ .spelling = true, .grammar = true }`) and answers
