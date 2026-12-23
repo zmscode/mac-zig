@@ -219,6 +219,12 @@ try cg.imageio.writeContext(ctx, "out.png", .png, .{});   // snapshot + write
 CoreGraphics itself decodes only PNG and JPEG, through `Image.initPng` / `Image.initJpeg`;
 everything else goes through `cg.imageio`.
 
+Those give the pixels as they are stored, and a phone's photos are stored on their side. For the
+picture as it is meant to be seen, use `cg.imageio.decodeUprightImage(data)`, or
+`source.uprightImageAt(index)` on a `cg.imageio.Source`. `source.orientationAt(index)` answers
+without decoding, and `orientation.swapsWidthAndHeight()` says whether `sizeAt` is the other way
+round. `.{ .orientation = .right }` in the options writes one; the pixels stay as they are.
+
 `Image.cropped` measures from the **top left**, unlike the rest of the framework.
 
 ## PDF

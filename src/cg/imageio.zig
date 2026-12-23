@@ -16,6 +16,11 @@
 //! identifier strings ImageIO actually takes, so a typo is a compile error
 //! instead of a null destination.
 //!
+//! A camera often stores a picture on its side, with an `Orientation` that
+//! says how to turn it. `readImage`, `decodeImage` and `Source.imageAt` give
+//! the pixels as they are stored; `decodeUprightImage` and
+//! `Source.uprightImageAt` give the picture as it is meant to be seen.
+//!
 //! R5 exception: a function MAY have no assertion, because most of them only convert their
 //! arguments and call Apple's API. What comes back is outside data, so it MUST be handled as
 //! an error or a null, not asserted. A function with a contract of its own MUST assert it.
@@ -24,11 +29,14 @@ const std = @import("std");
 const raw = @import("mac_raw");
 const errors = @import("../errors.zig");
 const cf = @import("../cf.zig");
+const geometry = @import("geometry.zig");
 const image_mod = @import("image.zig");
 const context_mod = @import("context.zig");
 
 const Error = errors.Error;
 const Image = image_mod.Image;
+const BitmapInfo = image_mod.BitmapInfo;
+const AffineTransform = geometry.AffineTransform;
 const Context = context_mod.Context;
 
 /// True when the package was built with `-Dimageio` (the default). The
@@ -63,6 +71,70 @@ pub const Format = union(enum) {
     }
 };
 
+/// `CGImagePropertyOrientation`: how a stored picture has to be turned to be
+/// upright. The names are Apple's, and the numbers the ones of EXIF and TIFF.
+pub const Orientation = enum(u32) {
+    /// Stored as it is seen.
+    up = 1,
+    /// To be flipped left to right.
+    up_mirrored = 2,
+    /// Upside down.
+    down = 3,
+    /// To be flipped top to bottom.
+    down_mirrored = 4,
+    /// To be turned a quarter clockwise, and then flipped left to right.
+    left_mirrored = 5,
+    /// To be turned a quarter clockwise: an iPhone held upright.
+    right = 6,
+    /// To be turned a quarter anticlockwise, and then flipped left to right.
+    right_mirrored = 7,
+    /// To be turned a quarter anticlockwise.
+    left = 8,
+
+    /// Whether the upright picture is as wide as the stored one is high, and
+    /// as high as it is wide.
+    pub fn swapsWidthAndHeight(self: Orientation) bool {
+        return switch (self) {
+            .up, .up_mirrored, .down, .down_mirrored => false,
+            .left_mirrored, .right, .right_mirrored, .left => true,
+        };
+    }
+
+    /// The orientation a file gives. It comes from outside, so anything that
+    /// is not one of the eight is `.up`.
+    fn fromProperty(value: ?i64) Orientation {
+        return switch (value orelse return .up) {
+            2 => .up_mirrored,
+            3 => .down,
+            4 => .down_mirrored,
+            5 => .left_mirrored,
+            6 => .right,
+            7 => .right_mirrored,
+            8 => .left,
+            else => .up,
+        };
+    }
+
+    /// Moves the stored picture, drawn at the origin at `stored` size, to
+    /// where it is upright, with its bottom left at the origin again.
+    fn transform(self: Orientation, stored: geometry.Size) AffineTransform {
+        std.debug.assert(stored.width > 0);
+        std.debug.assert(stored.height > 0);
+        const w = stored.width;
+        const h = stored.height;
+        return switch (self) {
+            .up => .identity,
+            .up_mirrored => .init(-1, 0, 0, 1, w, 0),
+            .down => .init(-1, 0, 0, -1, w, h),
+            .down_mirrored => .init(1, 0, 0, -1, 0, h),
+            .left_mirrored => .init(0, -1, -1, 0, h, w),
+            .right => .init(0, -1, 1, 0, 0, w),
+            .right_mirrored => .init(0, 1, 1, 0, 0, 0),
+            .left => .init(0, 1, -1, 0, h, 0),
+        };
+    }
+};
+
 pub const EncodeOptions = struct {
     /// 0 to 1, for the formats that lose detail -- JPEG and HEIC. Ignored
     /// by PNG and the other lossless formats.
@@ -75,6 +147,10 @@ pub const EncodeOptions = struct {
     /// PNG is lossless whatever this says, so a capture written with
     /// `.png` keeps every pixel exactly.
     quality: ?f64 = null,
+
+    /// How the picture has to be turned to be upright, written beside it. The
+    /// pixels are stored as they are. null writes none, which means `.up`.
+    orientation: ?Orientation = null,
 };
 
 /// Encodes `img` and writes it to `path`, replacing whatever was there.
@@ -139,40 +215,68 @@ fn addAndFinalize(
     img: Image,
     options: EncodeOptions,
 ) Error!void {
-    if (options.quality) |quality| {
-        const boxed = try cf.Number.initFloat(quality);
-        defer boxed.deinit();
-
-        const properties = try cf.Dictionary.initFixed(.{
-            .{
-                .key = cf.Type{ .handle = raw.kCGImageDestinationLossyCompressionQuality.? },
-                .value = boxed.asType(),
-            },
-        });
-        defer properties.deinit();
-
-        raw.CGImageDestinationAddImage(destination, img.toRaw(), properties.toRaw());
-    } else {
-        raw.CGImageDestinationAddImage(destination, img.toRaw(), null);
-    }
+    const properties = try createProperties(options);
+    defer if (properties) |created| created.deinit();
+    raw.CGImageDestinationAddImage(
+        destination,
+        img.toRaw(),
+        if (properties) |created| created.toRaw() else null,
+    );
 
     // Nothing is written until this, and it is the only call that reports
     // whether the encode worked.
     try errors.check(raw.CGImageDestinationFinalize(destination));
 }
 
-/// Decodes the first image of a file, whatever format it is in.
+/// The options as ImageIO takes them, or null when none is set. Yours.
+fn createProperties(options: EncodeOptions) Error!?cf.Dictionary {
+    if (options.quality == null and options.orientation == null) return null;
+    const created = try errors.checkPtr(raw.CFDictionaryCreateMutable(
+        null,
+        0,
+        &raw.kCFTypeDictionaryKeyCallBacks,
+        &raw.kCFTypeDictionaryValueCallBacks,
+    ));
+    errdefer raw.CFRelease(created);
+
+    if (options.quality) |quality| {
+        const boxed = try cf.Number.initFloat(quality);
+        defer boxed.deinit(); // The dictionary keeps it.
+        const key = raw.kCGImageDestinationLossyCompressionQuality;
+        raw.CFDictionarySetValue(created, key, boxed.toRaw());
+    }
+    if (options.orientation) |orientation| {
+        const boxed = try cf.Number.initInt(@backingInt(orientation));
+        defer boxed.deinit();
+        raw.CFDictionarySetValue(created, raw.kCGImagePropertyOrientation, boxed.toRaw());
+    }
+    const properties: cf.Dictionary = .{ .handle = created };
+    std.debug.assert(properties.count() > 0);
+    return properties;
+}
+
+/// Decodes the first image of a file, whatever format it is in. Its
+/// orientation is ignored: `Source.uprightImageAt` applies it.
 pub fn readImage(path: []const u8) Error!Image {
     const source = try Source.initFile(path);
     defer source.deinit();
     return source.imageAt(0);
 }
 
-/// Decodes the first image of an encoded buffer.
+/// Decodes the first image of an encoded buffer. Its orientation is ignored:
+/// `decodeUprightImage` applies it.
 pub fn decodeImage(data: cf.Data) Error!Image {
     const source = try Source.initData(data);
     defer source.deinit();
     return source.imageAt(0);
+}
+
+/// Decodes the first image of an encoded buffer, turned as its orientation
+/// says. The caller owns the result. See `Source.uprightImageAt`.
+pub fn decodeUprightImage(data: cf.Data) Error!Image {
+    const source = try Source.initData(data);
+    defer source.deinit();
+    return source.uprightImageAt(0);
 }
 
 /// A decoder. Worth using directly for a file that holds more than one
@@ -214,10 +318,80 @@ pub const Source = struct {
         return cf.String.fromRaw(raw.CGImageSourceGetType(self.handle));
     }
 
-    /// Decodes image `index`. The caller owns the result.
+    /// Decodes image `index`. The caller owns the result. The pixels are as
+    /// they are stored, and the orientation is ignored: `uprightImageAt`
+    /// applies it.
     pub fn imageAt(self: Source, index: usize) Error!Image {
         if (index >= self.count()) return Error.RangeCheck;
         const created = raw.CGImageSourceCreateImageAtIndex(self.handle, index, null);
+        return .{ .handle = try errors.checkPtr(created) };
+    }
+
+    /// How image `index` has to be turned to be upright, read without
+    /// decoding the image. `.up` when the file does not say, or says
+    /// something that is not an orientation.
+    pub fn orientationAt(self: Source, index: usize) Error!Orientation {
+        const properties = try self.propertiesAt(index);
+        defer properties.deinit();
+        return .fromProperty(properties.getInt(raw.kCGImagePropertyOrientation));
+    }
+
+    /// Decodes image `index` at its full size, turned as its orientation says.
+    /// The caller owns the result.
+    ///
+    /// When that is `.up`, this is what `imageAt` gives. Otherwise it is a
+    /// copy with the same colour space and depth, whose alpha, if it has any,
+    /// is premultiplied. The few images that no bitmap context can hold, such
+    /// as one with a palette, become what ImageIO makes of them, which is RGB.
+    pub fn uprightImageAt(self: Source, index: usize) Error!Image {
+        const orientation = try self.orientationAt(index);
+        const stored = try self.imageAt(index);
+        if (orientation == .up) return stored;
+        defer stored.deinit();
+
+        const swaps = orientation.swapsWidthAndHeight();
+        const width = if (swaps) stored.height() else stored.width();
+        const height = if (swaps) stored.width() else stored.height();
+        const upright = if (turnedLayout(stored)) |layout|
+            try drawTurned(stored, orientation, layout)
+        else
+            try self.turnedThumbnailAt(index, @max(width, height));
+        errdefer upright.deinit();
+        // ImageIO chose the size of a thumbnail, so this is not only an assertion.
+        if (upright.width() != width) return Error.Failed;
+        if (upright.height() != height) return Error.Failed;
+        return upright;
+    }
+
+    /// Image `index` as ImageIO turns it, not scaled when `side_max` is its
+    /// longer side. It can come in another colour space or depth.
+    fn turnedThumbnailAt(self: Source, index: usize, side_max: usize) Error!Image {
+        std.debug.assert(index < self.count());
+        std.debug.assert(side_max > 0);
+        const side = try cf.Number.initInt(@intCast(side_max));
+        defer side.deinit();
+        const yes = cf.Boolean.of(true).asType();
+        // The keys are constants of ImageIO's, which are never null.
+        const options = try cf.Dictionary.initFixed(.{
+            .{
+                .key = cf.Type.fromRaw(raw.kCGImageSourceCreateThumbnailFromImageAlways).?,
+                .value = yes,
+            },
+            .{
+                .key = cf.Type.fromRaw(raw.kCGImageSourceCreateThumbnailWithTransform).?,
+                .value = yes,
+            },
+            .{
+                .key = cf.Type.fromRaw(raw.kCGImageSourceThumbnailMaxPixelSize).?,
+                .value = side.asType(),
+            },
+        });
+        defer options.deinit();
+        const created = raw.CGImageSourceCreateThumbnailAtIndex(
+            self.handle,
+            index,
+            options.toRaw(),
+        );
         return .{ .handle = try errors.checkPtr(created) };
     }
 
@@ -230,7 +404,9 @@ pub const Source = struct {
     }
 
     /// The pixel dimensions of image `index`, read from the header without
-    /// decoding the image.
+    /// decoding the image. They are as stored, and the orientation is ignored:
+    /// `Orientation.swapsWidthAndHeight` says whether the upright image has
+    /// them the other way round.
     pub fn sizeAt(self: Source, index: usize) Error!struct { width: usize, height: usize } {
         const properties = try self.propertiesAt(index);
         defer properties.deinit();
@@ -244,6 +420,74 @@ pub const Source = struct {
         };
     }
 };
+
+/// How a bitmap context can hold `img` with nothing lost, or null when none can.
+fn turnedLayout(img: Image) ?BitmapInfo {
+    const space = img.space() orelse return null; // A mask has none.
+    if (!raw.CGColorSpaceSupportsOutput(space.toRaw())) return null;
+    const opaque_image = switch (img.alphaInfo()) {
+        .none, .none_skip_last, .none_skip_first => true,
+        .premultiplied_last, .premultiplied_first, .last, .first => false,
+        .alpha_only, _ => return null,
+    };
+    const component = img.bitmapInfo().component;
+    const byte_order: image_mod.ByteOrder = switch (img.bitsPerComponent()) {
+        8 => .default,
+        16 => .little_16,
+        32 => if (component == .float) .little_32 else return null,
+        else => return null,
+    };
+    const alpha: image_mod.AlphaInfo = switch (space.model()) {
+        .monochrome => if (opaque_image) .none else .premultiplied_last,
+        .rgb => if (opaque_image) .none_skip_last else .premultiplied_last,
+        .cmyk => if (opaque_image) .none else return null,
+        else => return null,
+    };
+    return .{ .alpha = alpha, .component = component, .byte_order = byte_order };
+}
+
+/// `stored` turned by `orientation`. Each pixel lands on exactly one other, so
+/// none is blended with its neighbours. The caller owns the result.
+///
+/// CoreGraphics gets the end of the last row wrong when it turns grey, CMYK or
+/// floating-point pixels: it repeats an earlier one. So what it turns has a row
+/// to spare below the picture, which lands outside the result.
+fn drawTurned(stored: Image, orientation: Orientation, layout: BitmapInfo) Error!Image {
+    std.debug.assert(orientation != .up);
+    const spare_row_count = 1;
+    const padded_context = try Context.initBitmap(.{
+        .width = stored.width(),
+        .height = stored.height() + spare_row_count,
+        .space = stored.space(),
+        .bits_per_component = stored.bitsPerComponent(),
+        .bitmap_info = layout,
+    });
+    defer padded_context.deinit();
+    padded_context.setInterpolationQuality(.none);
+    padded_context.setBlendMode(.copy);
+    padded_context.drawImage(stored.bounds().offset(0, spare_row_count), stored);
+    const padded = try padded_context.createImage();
+    defer padded.deinit();
+
+    const swaps = orientation.swapsWidthAndHeight();
+    const context = try Context.initBitmap(.{
+        .width = if (swaps) stored.height() else stored.width(),
+        .height = if (swaps) stored.width() else stored.height(),
+        .space = stored.space(),
+        .bits_per_component = stored.bitsPerComponent(),
+        .bitmap_info = layout,
+    });
+    defer context.deinit();
+    context.setInterpolationQuality(.none);
+    context.setBlendMode(.copy);
+    context.concat(orientation.transform(stored.size()));
+    context.drawImage(padded.bounds().offset(0, -spare_row_count), padded);
+    return context.createImage();
+}
+
+test {
+    _ = @import("imageio_tests.zig");
+}
 
 test "a drawing survives a round trip through PNG" {
     const ctx = try Context.initBitmap(.{ .width = 8, .height = 8 });

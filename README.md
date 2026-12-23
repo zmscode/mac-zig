@@ -8,7 +8,7 @@ Today that is:
 | Namespace                    | Framework              | Covers                                                                                                                            |
 | ---------------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `mac.cg`                     | CoreGraphics           | contexts, paths, colours and colour spaces, images, gradients, layers, PDF in and out, displays, the window list, synthetic input |
-| `mac.cg.imageio`             | ImageIO                | reading and writing image files, under `-Dimageio`                                                                                |
+| `mac.cg.imageio`             | ImageIO                | reading and writing image files, and turning photos upright, under `-Dimageio`                                                    |
 | `mac.cg.text`                | CoreText               | drawing and measuring a line of text, under `-Dcoretext`                                                                          |
 | `mac.iokit`                  | IOKit                  | power sources: battery charge, mains or battery, time remaining, under `-Diokit`                                                  |
 | `mac.objc`                   | libobjc                | the Objective-C runtime: messages, classes defined in Zig, blocks — the bridge to Foundation, AppKit, Metal, under `-Dobjc`       |
@@ -1092,6 +1092,10 @@ zig build run-window-app    # runs it
   the old number if you need to match it.
 - **ImageIO's default JPEG quality is not maximum.** A 6016x3384 screenshot came out at 2.0 MB
   with `.{}` and 5.3 MB with `.{ .quality = 1.0 }`. PNG is lossless regardless.
+- **A phone's photos are stored on their side**, with an orientation beside the pixels.
+  `imageio.readImage`, `decodeImage` and `Source.imageAt` ignore it, and so does `sizeAt`. Use
+  `decodeUprightImage` or `Source.uprightImageAt` for the picture as it is meant to be seen, and
+  `Source.orientationAt` to learn which of the eight it is without decoding.
 - **The screen-capture calls are obsoleted as of macOS 15**, not merely deprecated —
   `obsoleted=15.0`, which in C is a hard compile error. Zig ignores availability attributes, so
   they compile and link, and they still worked on macOS 26.6. There will be no warning on the
@@ -1190,7 +1194,7 @@ dependent can check `mac.features.imageio` rather than failing to compile.
 | `src/cg/display.zig`                        | Displays and display modes                                            |
 | `src/cg/window.zig`                         | The window list                                                       |
 | `src/cg/event.zig`                          | Synthetic input and event taps                                        |
-| `src/cg/imageio.zig`                        | Image files, under `-Dimageio`                                        |
+| `src/cg/imageio.zig`                        | Image files and their `Orientation`, under `-Dimageio`                |
 | `src/cg/text.zig`                           | The CoreText bridge, under `-Dcoretext`                               |
 | `src/iokit/iokit.zig`                       | IOKit namespace root                                                  |
 | `src/iokit/power.zig`                       | Power sources, under `-Diokit`                                        |
