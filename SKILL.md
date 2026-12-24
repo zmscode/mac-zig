@@ -513,10 +513,14 @@ const pipeline = try metal.newRenderPipelineState(device, desc, null);        //
 - Readback: render into a `.managed` texture, `blit.synchronizeResource(tex.into(metal.Resource))`,
   `commit()`, `waitUntilCompleted()`, then `getBytesBytesPerRowFromRegionMipmapLevel`.
 - On screen: `appkit.MetalView.init(.{ .frame = rect }, &renderer, Renderer)` with
-  `pub fn draw(*Renderer, appkit.MetalView.Frame) void` (and optional `resized`). In `draw`:
+  `pub fn draw(*Renderer, appkit.MetalView.Frame) void` (and optional `resized`, `wantsFrame() bool`,
+  asked before each frame). In `draw`:
   `frame.queue.commandBuffer()`, `frame.renderPass(clear)`, encode, `frame.present(commands)`.
   Timed by the view's display link (macOS 14+), else `CVDisplayLink` (with `-Dcorevideo`), else a
   60 Hz timer; force one with `.timing = .core_video` / `.timer`. `draw` is always on main.
+- Idle: `view.setPaused(true)` until there is something to draw (safe inside `draw`; the next
+  `frame.delta` is 0). `view.setFrameRate(30)` for the background, `null` for the screen's own; only a
+  display link follows it. A covered window draws nothing.
 - To wrap more of Metal, edit `tools/objc_gen/metal.zig` and `zig build generate`.
 
 IOSurface — one buffer for the CPU, the GPU, a layer and other processes:

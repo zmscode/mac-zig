@@ -1,6 +1,6 @@
 # What `guardian lint` still reports
 
-`guardian lint` is down from 113 rule violations to 3, all R5: too few assertions for the
+`guardian lint` is down from 113 rule violations to 2 of R5: too few assertions for the
 number of non-trivial functions, two per function counted over the whole file. Each one needs
 real checks of arguments, results or state. Filler such as `assert(x == x)` does not count, and
 neither does repeating a check the callee already makes.
@@ -8,7 +8,6 @@ neither does repeating a check the callee already makes.
 | File | Now | Needed | Notes |
 | ---- | --- | ------ | ----- |
 | `src/foundation/collections.zig` | 29 | 30 | One more. A good place: `Array.toOwnedSlice` checks one thing; `MutableArray.orderedRemove` could check that the count dropped by one |
-| `src/appkit/metal_view.zig` | 4 | 20 | Not started. Main-thread checks (`dispatch.isMainThread()`), the forwarder's state (`pending`, the link running), drawable sizes not zero or NaN |
 | `tools/objc_gen/main.zig` | 14 | 160 | Not started. The SDK generator, 80 functions. Decide first: real assertions throughout (names not empty, depth inside `type_depth_max`, output lines inside 100 columns), or an R5 exception for the generator next to its R3 one, with the reason written in `docs/exceptions.md` |
 
 Each new function or longer body raises the count it needs, so recount after every change with

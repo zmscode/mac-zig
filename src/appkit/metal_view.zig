@@ -14,6 +14,7 @@
 //!     }
 //!
 //!     pub fn resized(self: *Renderer, pixels: cg.Size) void { ... }   // optional
+//!     pub fn wantsFrame(self: *Renderer) bool { ... }                 // optional
 //! };
 //!
 //! var renderer: Renderer = .{};
@@ -33,8 +34,12 @@
 //! explicitly. Drawing always runs on the main thread, and each frame has
 //! its own autorelease pool.
 //!
-//! A frame is skipped while the window is hidden or minimised, and when no
-//! drawable is free -- which is how a frame that runs long shows up.
+//! A frame is skipped while the window is hidden, minimised or covered, and
+//! when no drawable is free -- which is how a frame that runs long shows up.
+//!
+//! `wantsFrame` is asked before each frame, and no drawable is taken when it
+//! says no. `setPaused` stops the asking too, for a view with nothing to draw
+//! until something happens. Both are called on the main thread.
 
 const std = @import("std");
 const cast = @import("../cast.zig");
@@ -91,9 +96,10 @@ pub const MetalView = struct {
         queue: metal.CommandQueue,
         /// In pixels -- points times the display's scale.
         size: cg.Size,
-        /// Seconds since the view started drawing.
+        /// Seconds since the view started drawing. A pause counts.
         time: f64,
-        /// Seconds since the previous frame.
+        /// Seconds since the previous frame. 0 for the first, and for the
+        /// first after a pause, so that nothing that moves jumps.
         delta: f64,
         /// How many frames came before this one.
         index: u64,
@@ -101,6 +107,8 @@ pub const MetalView = struct {
         /// A render pass into this frame's texture, cleared to `clear`
         /// first. Autoreleased.
         pub fn renderPass(self: Frame, clear: metal.ClearColor) metal.RenderPassDescriptor {
+            std.debug.assert(self.size.width >= 1);
+            std.debug.assert(self.size.height >= 1);
             const pass = metal.RenderPassDescriptor.renderPassDescriptor();
             const color = pass.colorAttachments().objectAtIndexedSubscript(0);
             color.setTexture(self.texture);
@@ -113,6 +121,8 @@ pub const MetalView = struct {
         /// Schedules this frame's drawable to be shown when `commands`
         /// finishes, and commits them.
         pub fn present(self: Frame, commands: metal.CommandBuffer) void {
+            // A buffer is committed once.
+            std.debug.assert(commands.status() == .not_enqueued or commands.status() == .enqueued);
             commands.presentDrawable(self.drawable.into(metal.Drawable));
             commands.commit();
         }
@@ -120,14 +130,18 @@ pub const MetalView = struct {
 
     /// A view that calls `Handlers.draw(context, frame)` each frame, and
     /// `Handlers.resized(context, pixels)` -- if there is one -- when its
-    /// drawable changes size. `context` is a pointer that must outlive the
-    /// view. Yours to `deinit`.
+    /// drawable changes size. `Handlers.wantsFrame(context) bool`, if there
+    /// is one, is asked before each frame whether to draw it. `context` is a
+    /// pointer that must outlive the view. Yours to `deinit`.
     // R8 exception: `context` MAY be `anytype`, because the caller's state can be any type.
     // It MUST be a pointer to one item, which `cast.checkPointer` checks.
     pub fn init(options: Options, context: anytype, comptime Handlers: type) Error!MetalView {
         const C = @TypeOf(context);
         comptime cast.checkPointer(C);
         comptime cast.requireHandler(Handlers, "draw", "draw(context, Frame)");
+        std.debug.assert(dispatch.isMainThread());
+        std.debug.assert(std.math.isFinite(options.frame.size.width));
+        std.debug.assert(std.math.isFinite(options.frame.size.height));
 
         const Erased = struct {
             fn draw(pointer: cast.Context, frame: Frame) void {
@@ -137,6 +151,12 @@ pub const MetalView = struct {
                 if (comptime cast.hasHandler(Handlers, "resized")) {
                     Handlers.resized(cast.restore(C, pointer), pixels);
                 }
+            }
+            fn wantsFrame(pointer: cast.Context) bool {
+                return if (comptime cast.hasHandler(Handlers, "wantsFrame"))
+                    Handlers.wantsFrame(cast.restore(C, pointer))
+                else
+                    true;
             }
         };
 
@@ -158,6 +178,7 @@ pub const MetalView = struct {
             .context = cast.erase(context),
             .draw = Erased.draw,
             .resized = Erased.resized,
+            .wants_frame = Erased.wantsFrame,
             .device = gpu,
             .queue = queue,
             .layer = metal_layer,
@@ -175,6 +196,7 @@ pub const MetalView = struct {
     /// Stops drawing and releases the view. A window still showing it keeps
     /// its own reference.
     pub fn deinit(self: MetalView) void {
+        std.debug.assert(dispatch.isMainThread());
         self.instance.state().stop();
         self.instance.release();
     }
@@ -190,6 +212,39 @@ pub const MetalView = struct {
 
     pub fn device(self: MetalView) metal.Device {
         return self.instance.state().device.?;
+    }
+
+    /// Stops the frames, or starts them again: for a view with nothing to
+    /// draw. A display link stops too, so that nothing runs until then; the
+    /// other timings still tick, and do nothing. The view stays as it was
+    /// told when it leaves its window and comes back. It can be called from
+    /// `draw` and `wantsFrame`.
+    pub fn setPaused(self: MetalView, is_paused: bool) void {
+        std.debug.assert(dispatch.isMainThread());
+        const state = self.instance.state();
+        if (state.is_paused == is_paused) return;
+        state.is_paused = is_paused;
+        state.is_after_pause = true;
+        state.setLinkPace();
+        std.debug.assert(self.isPaused() == is_paused);
+    }
+
+    pub fn isPaused(self: MetalView) bool {
+        return self.instance.state().is_paused;
+    }
+
+    /// How many frames to draw in a second, such as 30 in the background;
+    /// null is as many as the screen shows. The system takes the nearest
+    /// rate that the screen has. Only a display link follows it, which is
+    /// what `Timing.automatic` uses from macOS 14.
+    pub fn setFrameRate(self: MetalView, rate: ?f32) void {
+        std.debug.assert(dispatch.isMainThread());
+        if (rate) |frames_per_second| {
+            std.debug.assert(frames_per_second > 0);
+            std.debug.assert(std.math.isFinite(frames_per_second));
+        }
+        self.instance.state().frame_rate = rate;
+        self.instance.state().setLinkPace();
     }
 
     /// How many frames have been drawn.
@@ -211,21 +266,35 @@ const Instance = objc.Subclass(.{
     // set once and called at one place. It MUST NOT grow into a table that code is dispatched
     // through.
     resized: *const fn (cast.Context, cg.Size) void = noResize,
+    // R9 exception: this MAY be a stored function pointer, because it is the handler of one event,
+    // set once and called at one place. It MUST NOT grow into a table that code is dispatched
+    // through.
+    wants_frame: *const fn (cast.Context) bool = alwaysWant,
     device: ?metal.Device = null,
     queue: ?metal.CommandQueue = null,
     layer: ?metal.MetalLayer = null,
     timing: MetalView.Timing = .automatic,
     ticker: ?objc.Object = null,
+    /// `ticker`, which owns it, when that is a display link.
+    link: ?metal.DisplayLink = null,
     forwarder: ?*Forwarder = null,
     pixels: cg.Size = .zero,
     started: f64 = 0,
     last: f64 = 0,
     frames: u64 = 0,
+    is_paused: bool = false,
+    /// Until the first frame after a pause, whose `delta` is 0.
+    is_after_pause: bool = false,
+    /// null is the screen's own.
+    frame_rate: ?f32 = null,
 
     const Self = @This();
 
     fn noDraw(_: cast.Context, _: MetalView.Frame) void {}
     fn noResize(_: cast.Context, _: cg.Size) void {}
+    fn alwaysWant(_: cast.Context) bool {
+        return true;
+    }
 
     // -- NSView overrides, checked against the SDK -------------------------
 
@@ -252,16 +321,22 @@ const Instance = objc.Subclass(.{
 
     /// Called by the display link, or the timer standing in for it.
     pub fn @"step:"(self: *Self, _: objc.Object) void {
+        std.debug.assert(dispatch.isMainThread());
+        if (self.is_paused) return; // A timer ticks on, and so may a link for one more time.
         const pool = objc.AutoreleasePool.init();
         defer pool.deinit();
 
         const view = Instance.fromState(self).into(generated.View);
         const window = view.window() orelse return;
         if (!window.isVisible() or window.isMiniaturized()) return;
+        if (!window.occlusionState().visible) return; // Behind other windows.
         if (self.pixels.width < 1 or self.pixels.height < 1) return;
+        if (!self.wants_frame(self.context)) return;
 
         const drawable = self.layer.?.nextDrawable() orelse return;
         const now = metal.all.currentMediaTime();
+        std.debug.assert(now >= self.last); // It never goes back.
+        const has_delta = self.frames > 0 and !self.is_after_pause;
         const frame: MetalView.Frame = .{
             .drawable = drawable,
             .texture = drawable.texture(),
@@ -269,20 +344,21 @@ const Instance = objc.Subclass(.{
             .queue = self.queue.?,
             .size = self.pixels,
             .time = now - self.started,
-            .delta = if (self.frames == 0) 0 else now - self.last,
+            .delta = if (has_delta) now - self.last else 0,
             .index = self.frames,
         };
         self.last = now;
+        self.is_after_pause = false;
         self.frames += 1;
         self.draw(self.context, frame);
     }
 
     fn start(self: *Self, instance: Instance) void {
+        std.debug.assert(dispatch.isMainThread());
         if (self.ticker != null or self.forwarder != null) return;
+        std.debug.assert(self.link == null);
         self.started = metal.all.currentMediaTime();
         self.last = self.started;
-        const main_loop = objc.getClass("NSRunLoop").?.msgSend(objc.Object, "mainRunLoop", .{});
-        const modes = foundation.all.runLoopCommonModes();
 
         const has_view_link = instance.object.respondsTo("displayLinkWithTarget:selector:");
         if (has_corevideo and (self.timing == .core_video or (self.timing == .automatic and
@@ -295,40 +371,72 @@ const Instance = objc.Subclass(.{
             // No display to follow: the timer below.
         }
         if (self.timing == .automatic and has_view_link) {
-            // macOS 14: timed to whichever display the view is on.
-            const view = instance.into(generated.View);
-            const link = metal.DisplayLink.from(
-                view.displayLinkWithTargetSelector(instance.object, objc.Sel.cached("step:")),
-            );
-            link.addToRunLoopForMode(main_loop, modes);
-            self.ticker = link.object.retain();
+            self.startLink(instance);
         } else {
-            const timer = objc.getClass(
-                "NSTimer",
-            ).?.msgSend(objc.Object, "timerWithTimeInterval:target:selector:userInfo:repeats:", .{
-                @as(f64, 1.0 / 60.0), instance.object, objc.Sel.cached("step:"),
-                @as(
-                    ?objc.Object,
-                    null,
-                ),
-                true,
-            });
-            main_loop.msgSend(void, "addTimer:forMode:", .{ timer, modes });
-            self.ticker = timer.retain();
+            self.startTimer(instance);
         }
+    }
+
+    /// macOS 14: timed to whichever display the view is on.
+    fn startLink(self: *Self, instance: Instance) void {
+        std.debug.assert(self.ticker == null);
+        std.debug.assert(self.timing == .automatic);
+        const view = instance.into(generated.View);
+        const link = metal.DisplayLink.from(
+            view.displayLinkWithTargetSelector(instance.object, objc.Sel.cached("step:")),
+        );
+        self.link = link;
+        self.ticker = link.object.retain();
+        self.setLinkPace();
+        link.addToRunLoopForMode(mainRunLoop(), foundation.all.runLoopCommonModes());
+    }
+
+    fn startTimer(self: *Self, instance: Instance) void {
+        std.debug.assert(self.ticker == null);
+        std.debug.assert(self.link == null);
+        const timer = objc.getClass(
+            "NSTimer",
+        ).?.msgSend(objc.Object, "timerWithTimeInterval:target:selector:userInfo:repeats:", .{
+            @as(f64, 1.0 / 60.0),
+            instance.object,
+            objc.Sel.cached("step:"),
+            @as(?objc.Object, null),
+            true,
+        });
+        const modes = foundation.all.runLoopCommonModes();
+        mainRunLoop().msgSend(void, "addTimer:forMode:", .{ timer, modes });
+        self.ticker = timer.retain();
+    }
+
+    fn mainRunLoop() objc.Object {
+        return objc.getClass("NSRunLoop").?.msgSend(objc.Object, "mainRunLoop", .{});
+    }
+
+    /// Hands the display link, if that is what ticks, what the view was told
+    /// about pausing and its rate. Each new link needs it too.
+    fn setLinkPace(self: *Self) void {
+        const link = self.link orelse return;
+        std.debug.assert(self.ticker != null);
+        const rate = self.frame_rate orelse 0; // 0 is the screen's own.
+        std.debug.assert(rate >= 0);
+        link.setPreferredFrameRateRange(.{ .minimum = rate, .maximum = rate, .preferred = rate });
+        link.setPaused(self.is_paused);
+        std.debug.assert(link.isPaused() == self.is_paused);
     }
 
     /// Both a display link and a timer keep their target alive; stopping
     /// is what lets the view go.
     fn stop(self: *Self) void {
+        std.debug.assert(dispatch.isMainThread());
         if (self.forwarder) |forwarder| {
             forwarder.stop();
             self.forwarder = null;
         }
+        self.link = null;
         const ticker = self.ticker orelse return;
+        self.ticker = null;
         ticker.msgSend(void, "invalidate", .{});
         ticker.release();
-        self.ticker = null;
     }
 
     /// Sizes the drawable to the view in pixels, and tells the renderer.
@@ -337,6 +445,8 @@ const Instance = objc.Subclass(.{
         const view = instance.into(generated.View);
         const points = view.bounds().size;
         const pixels = view.convertSizeToBacking(points);
+        std.debug.assert(std.math.isFinite(pixels.width));
+        std.debug.assert(std.math.isFinite(pixels.height));
         if (pixels.width == self.pixels.width and pixels.height == self.pixels.height) return;
         layer.setContentsScale(if (points.width > 0) pixels.width / points.width else 1);
         layer.setDrawableSize(pixels);
@@ -384,6 +494,7 @@ const Instance = objc.Subclass(.{
 
         /// CoreVideo's thread.
         fn tick(forwarder: *Forwarder, _: if (has_corevideo) corevideo.Tick else void) void {
+            comptime std.debug.assert(has_corevideo);
             if (forwarder.pending.swap(true, .acq_rel)) return;
             dispatch.Queue.main().async(forwarder, deliver);
         }
@@ -391,6 +502,7 @@ const Instance = objc.Subclass(.{
         /// The main thread.
         fn deliver(forwarder: *Forwarder) void {
             std.debug.assert(dispatch.isMainThread());
+            std.debug.assert(forwarder.pending.load(.acquire)); // One is sent at a time.
             forwarder.pending.store(false, .release);
             if (forwarder.target) |instance| {
                 instance.state().@"step:"(instance.object);

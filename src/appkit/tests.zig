@@ -386,18 +386,23 @@ const FrameCounter = struct {
     }
 };
 
-fn drawsFrames(timing: Timing) !void {
+/// Skips a test of `MetalView` where there is nothing to draw with.
+fn needMetal() !void {
     // R10 exception: this MAY skip when the build leaves Metal out. `zig build test`
     // links every framework by default, so it runs there.
     if (!build_options.metal) return error.SkipZigTest;
     const metal = @import("../metal/metal.zig");
-
-    const pool = objc.AutoreleasePool.init();
-    defer pool.deinit();
-    _ = appkit.Application.sharedApplication();
     // R10 exception: this MAY skip without a Metal device, because there is nothing to run it on.
     // It runs on any Mac with a GPU; only a virtual machine without one skips it.
     if (metal.createSystemDefaultDevice()) |device| device.release() else return error.SkipZigTest;
+}
+
+fn drawsFrames(timing: Timing) !void {
+    try needMetal();
+    if (!build_options.metal) return;
+    const pool = objc.AutoreleasePool.init();
+    defer pool.deinit();
+    _ = appkit.Application.sharedApplication();
 
     var counter: FrameCounter = .{};
 
@@ -409,18 +414,9 @@ fn drawsFrames(timing: Timing) !void {
     defer view.deinit();
     try std.testing.expect(counter.resizes >= 1);
 
-    const window = appkit.Window.alloc().initWithContentRectStyleMaskBackingDefer(
-        .init(0, 0, 64, 32),
-        .borderless,
-        .buffered,
-        false,
-    );
-    window.setReleasedWhenClosed(false);
-    defer window.release();
-    window.setContentView(view.asView());
     // On screen, so the display link runs -- transparent, so nothing shows.
-    window.setAlphaValue(0);
-    window.orderFront(null);
+    const window = createClearWindow(view.asView());
+    defer window.release();
     defer window.orderOut(null);
 
     // Ends by running out of time; what it did is in `counter`.
@@ -432,6 +428,221 @@ fn drawsFrames(timing: Timing) !void {
     try std.testing.expect(counter.last_size.width >= 64 and counter.last_size.height >= 32);
     try std.testing.expectEqual(counter.last_size.width / 64, counter.last_size.height / 32);
     try std.testing.expectEqual(@as(u64, counter.frames), view.frameCount());
+}
+
+/// Draws, and pauses or refuses a frame when a test asks it to.
+const PausingRenderer = struct {
+    view: ?appkit.MetalView = null,
+    frames: u32 = 0,
+    asked: u32 = 0,
+    is_wanted: bool = true,
+    pauses_in_draw: bool = false,
+    last_time: f64 = -1,
+    last_delta: f64 = -1,
+    has_gone_back: bool = false,
+
+    pub fn wantsFrame(self: *@This()) bool {
+        self.asked += 1;
+        return self.is_wanted;
+    }
+
+    pub fn draw(self: *@This(), frame: appkit.MetalView.Frame) void {
+        self.frames += 1;
+        if (frame.time < self.last_time) self.has_gone_back = true;
+        self.last_time = frame.time;
+        self.last_delta = frame.delta;
+        if (self.pauses_in_draw) self.view.?.setPaused(true); // Set before the first frame.
+        frame.present(frame.queue.commandBuffer().?); // A queue that was made has buffers.
+    }
+};
+
+/// Above the windows of apps, which would cover a test's and stop its frames.
+const level_above_apps: objc.Integer = 25; // NSStatusWindowLevel
+
+/// A place on the screen for this process's windows. Several test programs run at once, and one
+/// that covers another's windows would stop their frames.
+fn ownPlace() cg.Rect {
+    const columns = 16;
+    const rows = 10;
+    const slot: u32 = @intCast(@mod(std.c.getpid(), columns * rows));
+    const column: f64 = @floatFromInt(slot % columns);
+    const row: f64 = @floatFromInt(slot / columns);
+    return .init(20 + column * 70, 60 + row * 40, 64, 32);
+}
+
+/// A window that nobody sees, on screen all the same, so that its view is given frames.
+fn createClearWindow(view: appkit.View) appkit.Window {
+    const window = appkit.Window.alloc().initWithContentRectStyleMaskBackingDefer(
+        ownPlace(),
+        .borderless,
+        .buffered,
+        false,
+    );
+    window.setReleasedWhenClosed(false);
+    window.setContentView(view);
+    window.setAlphaValue(0);
+    window.setLevel(level_above_apps);
+    window.orderFrontRegardless();
+    return window;
+}
+
+fn runLoopFor(seconds: f64) void {
+    // Ends by running out of time.
+    _ = raw.CFRunLoopRunInMode(raw.kCFRunLoopDefaultMode, seconds, 0);
+}
+
+/// Calls `check` with a view of each timing in a window of its own.
+fn withEachTiming(
+    comptime check: fn (appkit.MetalView, appkit.Window, *PausingRenderer) anyerror!void,
+) !void {
+    try needMetal();
+    if (!build_options.metal) return;
+    _ = appkit.Application.sharedApplication();
+    for ([_]Timing{ .automatic, .core_video, .timer }) |timing| {
+        const pool = objc.AutoreleasePool.init();
+        defer pool.deinit();
+        var renderer: PausingRenderer = .{};
+        const options: appkit.MetalView.Options = .{
+            .frame = .init(0, 0, 64, 32),
+            .timing = timing,
+        };
+        const view = try appkit.MetalView.init(options, &renderer, PausingRenderer);
+        defer view.deinit();
+        renderer.view = view;
+        const window = createClearWindow(view.asView());
+        defer window.release();
+        defer window.setContentView(null);
+        defer window.orderOut(null);
+        errdefer std.debug.print("with the timing {t}\n", .{timing});
+        try check(view, window, &renderer);
+    }
+}
+
+test "a paused MetalView draws nothing, and draws again afterwards" {
+    try withEachTiming(struct {
+        fn check(view: appkit.MetalView, _: appkit.Window, renderer: *PausingRenderer) !void {
+            try std.testing.expect(!view.isPaused());
+            runLoopFor(0.25);
+            try std.testing.expect(renderer.frames >= 3);
+
+            view.setPaused(true);
+            view.setPaused(true); // The same again changes nothing.
+            try std.testing.expect(view.isPaused());
+            const frames = renderer.frames;
+            const asked = renderer.asked;
+            const time = renderer.last_time;
+            runLoopFor(0.25);
+            try std.testing.expectEqual(frames, renderer.frames);
+            try std.testing.expectEqual(asked, renderer.asked);
+
+            // The first frame has no delta, and the time went on without it.
+            renderer.pauses_in_draw = true;
+            view.setPaused(false);
+            runLoopFor(0.25);
+            try std.testing.expectEqual(frames + 1, renderer.frames);
+            try std.testing.expectEqual(0, renderer.last_delta);
+            try std.testing.expect(renderer.last_time >= time + 0.2);
+
+            // It paused itself in that frame, which is safe, and can go on from there.
+            try std.testing.expect(view.isPaused());
+            renderer.pauses_in_draw = false;
+            view.setPaused(false);
+            runLoopFor(0.25);
+            try std.testing.expect(renderer.frames >= frames + 4);
+            try std.testing.expect(renderer.last_delta > 0);
+            try std.testing.expect(!renderer.has_gone_back);
+            try std.testing.expectEqual(@as(u64, renderer.frames), view.frameCount());
+        }
+    }.check);
+}
+
+test "a MetalView paused out of its window stays paused when it is put back" {
+    try withEachTiming(struct {
+        fn check(view: appkit.MetalView, window: appkit.Window, renderer: *PausingRenderer) !void {
+            view.setPaused(true);
+            window.setContentView(null);
+            window.setContentView(view.asView());
+            try std.testing.expect(view.isPaused());
+            runLoopFor(0.25);
+            try std.testing.expectEqual(0, renderer.frames);
+
+            // And one that goes on while it is out draws when it is back.
+            window.setContentView(null);
+            view.setPaused(false);
+            window.setContentView(view.asView());
+            runLoopFor(0.25);
+            try std.testing.expect(renderer.frames >= 3);
+        }
+    }.check);
+}
+
+test "a MetalView draws only the frames that are wanted" {
+    try withEachTiming(struct {
+        fn check(view: appkit.MetalView, _: appkit.Window, renderer: *PausingRenderer) !void {
+            renderer.is_wanted = false;
+            runLoopFor(0.25);
+            try std.testing.expect(renderer.asked >= 3);
+            try std.testing.expectEqual(0, renderer.frames);
+            try std.testing.expectEqual(0, view.frameCount());
+            renderer.is_wanted = true;
+            runLoopFor(0.25);
+            try std.testing.expect(renderer.frames >= 3);
+        }
+    }.check);
+}
+
+test "a MetalView behind another window is not asked for frames" {
+    try withEachTiming(struct {
+        fn check(_: appkit.MetalView, window: appkit.Window, renderer: *PausingRenderer) !void {
+            runLoopFor(0.25);
+            try std.testing.expect(renderer.frames >= 3);
+
+            const cover = appkit.Window.alloc().initWithContentRectStyleMaskBackingDefer(
+                window.frame(),
+                .borderless,
+                .buffered,
+                false,
+            );
+            defer cover.release();
+            cover.setReleasedWhenClosed(false);
+            cover.setBackgroundColor(appkit.Color.blackColor());
+            cover.setLevel(level_above_apps);
+            cover.orderFrontRegardless();
+            runLoopFor(0.5);
+            try std.testing.expect(!window.occlusionState().visible);
+            const asked = renderer.asked;
+            runLoopFor(0.25);
+            try std.testing.expectEqual(asked, renderer.asked);
+
+            cover.orderOut(null);
+            runLoopFor(0.6);
+            try std.testing.expect(renderer.asked > asked);
+        }
+    }.check);
+}
+
+test "a MetalView keeps its frame rate out of its window, and gives it up again" {
+    try withEachTiming(struct {
+        fn check(view: appkit.MetalView, window: appkit.Window, renderer: *PausingRenderer) !void {
+            window.setContentView(null);
+            view.setFrameRate(10);
+            window.setContentView(view.asView());
+            runLoopFor(0.3); // Until the window shows.
+            const before = renderer.frames;
+            runLoopFor(0.6);
+            const slow = renderer.frames - before;
+            view.setFrameRate(null);
+            runLoopFor(0.6);
+            const fast = renderer.frames - before - slow;
+            // The other timings keep their own rate.
+            if (view.instance.state().link != null) {
+                try std.testing.expect(slow >= 3 and slow <= 9);
+                try std.testing.expect(fast > slow * 2);
+            } else {
+                try std.testing.expect(slow > 12 and fast > 12);
+            }
+        }
+    }.check);
 }
 
 test "every generated constant and function compiles" {

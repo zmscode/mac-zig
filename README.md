@@ -927,6 +927,7 @@ const Renderer = struct {
         frame.present(commands);
     }
     pub fn resized(self: *Renderer, pixels: cg.Size) void { ... }   // optional
+    pub fn wantsFrame(self: *Renderer) bool { ... }                 // optional
 };
 
 const view = try appkit.MetalView.init(.{ .frame = rect }, &renderer, Renderer);
@@ -935,7 +936,15 @@ window.setContentView(view.asView());
 ```
 
 The loop starts when the view goes into a window and stops when it leaves one, skips frames
-while the window is hidden, and gives each frame its own autorelease pool. Before macOS 14,
+while the window is hidden or covered, and gives each frame its own autorelease pool.
+
+A view with nothing to draw need not work. `wantsFrame` is asked before each frame, and no drawable
+is taken when it says no. `view.setPaused(true)` stops the display link until `setPaused(false)`, and
+can be called from `draw`. `Frame.time` goes on over a pause, and the first `Frame.delta` after it is 0.
+`view.setFrameRate(30)` draws fewer frames, and null draws as many as the screen shows again; only a
+display link follows it.
+
+Before macOS 14,
 which has no display link for a view, CoreVideo's `CVDisplayLink` stands in — at the display's
 real rate, its ticks forwarded to the main thread and dropped while one is still waiting there —
 or, without `-Dcorevideo`, a 60 Hz timer. `.timing = .core_video` or `.timer` picks one on any
