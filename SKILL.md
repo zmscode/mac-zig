@@ -194,6 +194,8 @@ try cg.text.draw(ctx, "hello", font, .init(40, 40), null);
 `color` null takes the context's fill colour; pass a `cg.Color` to bind it to the line.
 
 `Font.init` substitutes silently when the name is unknown; check `fullName` if that matters.
+`Faces.init(family)` lists an installed family's faces, null if there is none of that name, and
+`Font.initFace(faces.at(i), points)` makes the font. The faces belong to the `Faces`.
 One `Line` is one line — newlines are not breaks, so split the text first.
 
 `line.indexAt(point)` is the place in the text at a click, and `line.offsetsAt(index)` is where to

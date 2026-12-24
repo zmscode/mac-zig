@@ -350,6 +350,18 @@ while (runs.next()) |run| {
 }
 ```
 
+`Font.initChoice` takes the face that CoreText thinks nearest, which for a medium Menlo is its bold.
+To choose by rules of your own, look at the faces that a family has:
+
+```zig
+const faces = try cg.text.Faces.init("Menlo") orelse return error.NoSuchFamily;
+defer faces.deinit();
+for (0..faces.count()) |index| {
+    const face = faces.at(index);   // .weight, .slant and .width, each 0 for regular
+    if (face.weight == 0 and face.slant > 0) return cg.text.Font.initFace(face, 13);
+}
+```
+
 A line also says which place in the text is at a point, and where to draw a caret for one. Places
 count UTF-16 units, as CoreText does:
 

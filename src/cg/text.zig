@@ -129,6 +129,13 @@ pub const Font = struct {
         return .{ .handle = try errors.checkPtr(created) };
     }
 
+    /// The font of one face from a family's `Faces`.
+    pub fn initFace(face: Face, points: Float) Error!Font {
+        std.debug.assert(points > 0); // CoreText would take 0 to mean its own default.
+        const created = CTFontCreateWithFontDescriptor(face.descriptor.handle, points, null);
+        return .{ .handle = try errors.checkPtr(created) };
+    }
+
     /// The system UI font, which is what matches the rest of the platform.
     pub fn initSystem(points: Float) Error!Font {
         return .{
@@ -271,6 +278,79 @@ pub const Font = struct {
             return Error.Failed;
         defer name.deinit();
         return name.toOwnedSlice(allocator);
+    }
+};
+
+/// One face of a family, at no size yet: what `Font.initFace` makes a font from. It belongs to the
+/// `Faces` that it came from.
+pub const Face = struct {
+    /// A `CTFontDescriptor`.
+    descriptor: cf.Type,
+    /// From -1 to 1, on CoreText's scale: 0 is regular, 0.23 is medium and 0.4 is bold.
+    weight: Float,
+    /// More than 0 for an italic, such as 0.07.
+    slant: Float,
+    /// Less than 0 for a condensed face, such as -0.2, and more for a wide one.
+    width: Float,
+};
+
+/// Every face of a family that is installed, for choosing one by rules of your own.
+/// `Font.initChoice` leaves the choice to CoreText, which gives the bold of a family that has no
+/// medium.
+pub const Faces = struct {
+    array: cf.Array,
+
+    /// null if there is no family of that name: no other is put in its place. Case does not
+    /// matter. The system's own font has no public family name, so use `initChoice` for that.
+    pub fn init(family: []const u8) Error!?Faces {
+        const name = try cf.String.init(family);
+        defer name.deinit();
+        const family_key: cf.Type = .{ .handle = kCTFontFamilyNameAttribute.? };
+        const attributes = try cf.Dictionary.initFixed(.{
+            .{ .key = family_key, .value = name.asType() },
+        });
+        defer attributes.deinit();
+        const wanted = try errors.checkPtr(
+            CTFontDescriptorCreateWithAttributes(attributes.toRaw()),
+        );
+        defer raw.CFRelease(wanted);
+        // The family has to match, or CoreText may answer with another.
+        var keys = [1]raw.CFTypeRef{family_key.handle};
+        const required = try errors.checkPtr(
+            raw.CFSetCreate(null, &keys, keys.len, &raw.kCFTypeSetCallBacks),
+        );
+        defer raw.CFRelease(required);
+        const found = cf.Array.fromRaw(
+            CTFontDescriptorCreateMatchingFontDescriptors(wanted, required),
+        ) orelse return null;
+        if (found.count() > 0) return .{ .array = found };
+        found.deinit();
+        return null;
+    }
+
+    pub fn deinit(self: Faces) void {
+        self.array.deinit();
+    }
+
+    /// At least 1.
+    pub fn count(self: Faces) usize {
+        return self.array.count();
+    }
+
+    pub fn at(self: Faces, index: usize) Face {
+        std.debug.assert(index < self.count());
+        const descriptor = self.array.at(index).?; // Within the count.
+        var face: Face = .{ .descriptor = descriptor, .weight = 0, .slant = 0, .width = 0 };
+        const copied = cf.Type.fromRaw(
+            CTFontDescriptorCopyAttribute(descriptor.handle, kCTFontTraitsAttribute),
+        ) orelse return face;
+        defer copied.deinit();
+        // A trait that is not there is that of a regular face.
+        const traits = copied.as(cf.Dictionary) orelse return face;
+        face.weight = traits.getFloat(kCTFontWeightTrait) orelse 0;
+        face.slant = traits.getFloat(kCTFontSlantTrait) orelse 0;
+        face.width = traits.getFloat(kCTFontWidthTrait) orelse 0;
+        return face;
     }
 };
 
@@ -836,10 +916,18 @@ extern fn CTFontDescriptorCreateWithAttributes(
     attributes: raw.CFDictionaryRef,
 ) ?*CTFontDescriptor;
 extern fn CTFontCreateWithFontDescriptor(
-    descriptor: *CTFontDescriptor,
+    descriptor: *const anyopaque,
     points: raw.CGFloat,
     matrix: ?*const raw.CGAffineTransform,
 ) ?*CTFont;
+extern fn CTFontDescriptorCreateMatchingFontDescriptors(
+    descriptor: *CTFontDescriptor,
+    mandatory: raw.CFSetRef,
+) raw.CFArrayRef;
+extern fn CTFontDescriptorCopyAttribute(
+    descriptor: *const anyopaque,
+    name: raw.CFStringRef,
+) raw.CFTypeRef;
 extern fn CTFontCreateCopyWithAttributes(
     font: *CTFont,
     points: raw.CGFloat,
@@ -901,6 +989,7 @@ extern const kCTFontFamilyNameAttribute: raw.CFStringRef;
 extern const kCTFontTraitsAttribute: raw.CFStringRef;
 extern const kCTFontWeightTrait: raw.CFStringRef;
 extern const kCTFontSlantTrait: raw.CFStringRef;
+extern const kCTFontWidthTrait: raw.CFStringRef;
 extern const kCTForegroundColorAttributeName: raw.CFStringRef;
 extern const kCTParagraphStyleAttributeName: raw.CFStringRef;
 extern const kCTForegroundColorFromContextAttributeName: raw.CFStringRef;
@@ -1537,4 +1626,89 @@ test "a line without text has no carets, and a long line has them all" {
         const wanted = step * @as(Float, @floatFromInt(index));
         try std.testing.expectApproxEqAbs(wanted, caret, 0.1);
     }
+}
+
+extern fn CTFontCopyPostScriptName(font: *CTFont) raw.CFStringRef;
+extern const kCTFontNameAttribute: raw.CFStringRef;
+
+/// How many faces of `family` there are, checking that a font of each is that face.
+fn testCountFaces(family: []const u8) !usize {
+    const gpa = std.testing.allocator;
+    const faces = try Faces.init(family) orelse return 0;
+    defer faces.deinit();
+    for (0..faces.count()) |index| {
+        const face = faces.at(index);
+        const font = try Font.initFace(face, 13);
+        defer font.deinit();
+        try std.testing.expectEqual(13, font.size());
+
+        const found = cf.String.fromRaw(CTFontCopyPostScriptName(font.handle)).?; // Fonts have one.
+        defer found.deinit();
+        const name = try found.toOwnedSlice(gpa);
+        defer gpa.free(name);
+        const wanted_name = cf.Type.fromRaw(
+            CTFontDescriptorCopyAttribute(face.descriptor.handle, kCTFontNameAttribute),
+        ).?; // So have their faces.
+        defer wanted_name.deinit();
+        const wanted = try wanted_name.as(cf.String).?.toOwnedSlice(gpa);
+        defer gpa.free(wanted);
+        try std.testing.expectEqualStrings(wanted, name);
+    }
+    return faces.count();
+}
+
+/// Whether `faces` has one of normal width with this weight, upright or italic.
+fn testHasFace(faces: Faces, weight: Float, is_italic: bool) bool {
+    for (0..faces.count()) |index| {
+        const face = faces.at(index);
+        const is_near = @abs(face.weight - weight) < 0.01;
+        if (is_near and (face.slant > 0) == is_italic and face.width == 0) return true;
+    }
+    return false;
+}
+
+test "a family lists its faces, with weights, slants and widths" {
+    try std.testing.expectEqual(4, try testCountFaces("Menlo"));
+    try std.testing.expect(try testCountFaces("Helvetica Neue") >= 14);
+    for ([_][]const u8{ "Menlo", "Helvetica Neue", "menlo" }) |family| {
+        const faces = (try Faces.init(family)).?; // Part of macOS.
+        defer faces.deinit();
+        for ([_]Float{ 0, 0.4 }) |weight| {
+            try std.testing.expect(testHasFace(faces, weight, false));
+            try std.testing.expect(testHasFace(faces, weight, true));
+        }
+    }
+
+    // Menlo has no medium face, which `initChoice` hides. Helvetica Neue's heaviest is condensed.
+    const menlo = (try Faces.init("Menlo")).?; // Part of macOS.
+    defer menlo.deinit();
+    try std.testing.expect(!testHasFace(menlo, 0.23, false));
+    const helvetica = (try Faces.init("Helvetica Neue")).?; // Part of macOS.
+    defer helvetica.deinit();
+    try std.testing.expect(testHasFace(helvetica, 0.23, false));
+    var heaviest = helvetica.at(0);
+    for (1..helvetica.count()) |index| {
+        const face = helvetica.at(index);
+        if (face.weight > heaviest.weight) heaviest = face;
+    }
+    try std.testing.expect(heaviest.width < 0);
+}
+
+test "a family that is not installed has no faces, and nothing in its place" {
+    for ([_][]const u8{ "No Such Family", "", "\u{1f600}" }) |family| {
+        try std.testing.expectEqual(null, try Faces.init(family));
+    }
+    try std.testing.expectError(error.Failed, Faces.init("\xff"));
+}
+
+test "reading the faces of a family leaves no reference" {
+    const faces = (try Faces.init("Menlo")).?; // Part of macOS.
+    defer faces.deinit();
+    const before = faces.at(0).descriptor.retainCount();
+    for (0..100) |_| {
+        const font = try Font.initFace(faces.at(0), 13);
+        font.deinit();
+    }
+    // A font may be kept by the system's cache, but not one for each time.
+    try std.testing.expect(faces.at(0).descriptor.retainCount() < before + 10);
 }
