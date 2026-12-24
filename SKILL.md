@@ -196,7 +196,8 @@ try cg.text.draw(ctx, "hello", font, .init(40, 40), null);
 `Font.init` substitutes silently when the name is unknown; check `fullName` if that matters.
 `Faces.init(family)` lists an installed family's faces, null if there is none of that name, and
 `Font.initFace(faces.at(i), points)` makes the font. The faces belong to the `Faces`.
-One `Line` is one line — newlines are not breaks, so split the text first. For the rows of one text use
+A span's `.language` (`"ja"`, `"ko"`, `"zh-Hant"`) picks how characters that several languages share are
+drawn. One `Line` is one line — newlines are not breaks, so split the text first. For the rows of one text use
 `Typesetter.init(spans, layout)` and `typesetter.line(first, unit_count)`, or right-to-left text comes
 out in the wrong order. A row's places count from the start of the whole text. Where rows can end:
 `cf.Tokenizer.init(string, .line_break, null)`, then `next()` gives `.location` and `.length` in UTF-16

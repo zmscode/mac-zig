@@ -434,6 +434,9 @@ pub const Line = struct {
         /// span has a colour or none has: CoreText leaves the colour of one
         /// behind for the next, which would otherwise take it.
         color: ?Color = null,
+        /// Such as `"ja"`, `"ko"` or `"zh-Hant"`, for characters that several languages share and
+        /// each draws in its own way. null leaves it to the languages that the user has chosen.
+        language: ?[]const u8 = null,
     };
 
     /// How to lay out a line, beside what is in it.
@@ -617,6 +620,7 @@ fn createString(
             const name = kCTForegroundColorFromContextAttributeName;
             setAttribute(string, range, name, cf.Boolean.of(true).asType());
         }
+        try setLanguage(string, range, span.language);
         end += range.length;
     }
     if (layout.tab_interval) |interval| {
@@ -715,6 +719,23 @@ fn setAttribute(
 ) void {
     if (range.length == 0) return;
     raw.CFAttributedStringSetAttribute(string, range, name, value.handle);
+}
+
+/// null takes away the language that new text has from what is before it.
+fn setLanguage(
+    string: raw.CFMutableAttributedStringRef,
+    range: raw.CFRange,
+    language: ?[]const u8,
+) Error!void {
+    if (range.length == 0) return;
+    const identifier = language orelse {
+        raw.CFAttributedStringRemoveAttribute(string, range, kCTLanguageAttributeName);
+        return;
+    };
+    std.debug.assert(identifier.len > 0);
+    const name = try cf.String.init(identifier);
+    defer name.deinit();
+    setAttribute(string, range, kCTLanguageAttributeName, name.asType());
 }
 
 pub const RunIterator = struct {
@@ -1043,6 +1064,7 @@ extern const kCTFontWeightTrait: raw.CFStringRef;
 extern const kCTFontSlantTrait: raw.CFStringRef;
 extern const kCTFontWidthTrait: raw.CFStringRef;
 extern const kCTForegroundColorAttributeName: raw.CFStringRef;
+extern const kCTLanguageAttributeName: raw.CFStringRef;
 extern const kCTParagraphStyleAttributeName: raw.CFStringRef;
 extern const kCTForegroundColorFromContextAttributeName: raw.CFStringRef;
 
@@ -1932,4 +1954,65 @@ test "a typesetter of no text has no rows, and rows leave no reference" {
         row.deinit();
     }
     try std.testing.expectEqual(before, cast.retainCount(typesetter.handle));
+}
+
+/// The name of the font that CoreText takes for the run `index` of `spans`.
+fn testExpectRunFont(spans: []const Line.Span, index: usize, wanted: []const u8) !void {
+    const line = try Line.initSpans(spans);
+    defer line.deinit();
+    var runs = line.runs();
+    for (0..index) |_| _ = runs.next();
+    const run = runs.next() orelse return error.TestExpectedEqual;
+    const name = try run.font().?.fullName(std.testing.allocator); // Every run has one.
+    defer std.testing.allocator.free(name);
+    errdefer std.debug.print("found {s}\n", .{name});
+    try std.testing.expect(std.mem.startsWith(u8, name, wanted));
+}
+
+test "a text's language chooses how its characters are drawn" {
+    const font = try Font.init("Helvetica", 20);
+    defer font.deinit();
+    const shared = "\u{76f4}\u{9aa8}\u{4ee4}"; // In Chinese, Japanese and Korean, each its own way.
+    const Case = struct { language: []const u8, name: []const u8 };
+    const cases = [_]Case{
+        .{ .language = "ja", .name = "Hiragino Sans" },
+        .{ .language = "zh-Hans", .name = "PingFang SC" },
+        .{ .language = "zh-Hant", .name = "PingFang TC" },
+        .{ .language = "ko", .name = "Apple SD Gothic Neo" },
+    };
+    for (cases) |case| {
+        const span: Line.Span = .{ .text = shared, .font = font, .language = case.language };
+        try testExpectRunFont(&.{span}, 0, case.name);
+    }
+    // Each span has its own, and one of no text takes none.
+    const spans = [_]Line.Span{
+        .{ .text = shared, .font = font, .language = "ja" },
+        .{ .text = "", .font = font, .language = "zh-Hant" },
+        .{ .text = shared, .font = font, .language = "ko" },
+    };
+    try testExpectRunFont(&spans, 0, "Hiragino Sans");
+    try testExpectRunFont(&spans, 1, "Apple SD Gothic Neo");
+}
+
+test "a span without a language does not take that of the one before it" {
+    const font = try Font.init("Helvetica", 20);
+    defer font.deinit();
+    const shared = "\u{76f4}\u{9aa8}\u{4ee4}";
+    const plain = try Line.initSpans(&.{.{ .text = shared, .font = font }});
+    defer plain.deinit();
+    var plain_runs = plain.runs();
+    const wanted = plain_runs.next().?.font().?; // There is text.
+    // The fonts of two languages, so that one at least is not the default of whoever runs this.
+    for ([_][]const u8{ "ko", "zh-Hant" }) |language| {
+        const line = try Line.initSpans(&.{
+            .{ .text = shared, .font = font, .language = language },
+            .{ .text = "a", .font = font },
+            .{ .text = shared, .font = font },
+        });
+        defer line.deinit();
+        var runs = line.runs();
+        var last = runs.next().?; // There is text.
+        while (runs.next()) |run| last = run;
+        try std.testing.expect(last.font().?.eql(wanted));
+    }
 }

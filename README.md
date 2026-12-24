@@ -362,6 +362,9 @@ for (0..faces.count()) |index| {
 }
 ```
 
+Chinese, Japanese and Korean share characters that each draws in its own way. A span with
+`.language = "ja"` says which; without one, the user's own languages decide.
+
 A line also says which place in the text is at a point, and where to draw a caret for one. Places
 count UTF-16 units, as CoreText does:
 
