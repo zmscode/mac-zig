@@ -22,6 +22,7 @@ Today that is:
 | `mac.uniformtypeidentifiers` | UniformTypeIdentifiers | kinds of files and data, by extension, identifier or MIME type — generated from the SDK, under `-Duniformtypeidentifiers`         |
 | `mac.quicklookui`            | QuickLookUI            | the panel that previews files without opening them — generated from the SDK, under `-Dquicklookui`                                |
 | `mac.fsevents`               | FSEvents               | what changed in a directory and everything in it, told on a dispatch queue, under `-Dfsevents`                                    |
+| `mac.keyboard`               | Carbon                 | which character a key types in a keyboard layout, also for a dead key, under `-Dkeyboard`                                         |
 | `mac.dispatch`               | libdispatch            | Grand Central Dispatch: the main queue, global and private queues, semaphores                                                     |
 | `mac.cf`                     | CoreFoundation         | just enough to work the frameworks above it, `FileDescriptor`, which wakes the main run loop, and `Tokenizer`, which finds breaks |
 
@@ -897,6 +898,21 @@ defer stream.deinit();
 A `Change` has a path, typed flags and an `Id`; keep the last one, and a later stream given it as
 `since` is told what happened in between. Paths come back with symbolic links followed.
 
+### Keyboard layouts
+
+```zig
+const layout = try mac.keyboard.Layout.initCurrent() orelse return; // null: no Unicode data
+defer layout.deinit();
+
+const key = try layout.translate(event.keyCode(), .{ .command = true }) orelse return;
+if (key.character() == '^') zoomIn();
+```
+
+A dead key, such as ^ on a French keyboard, has no text in its key event. Here it has `is_dead` and
+its own character. `Layout.init("com.apple.keylayout.French")` finds any layout of macOS, and selects
+nothing. A layout stays what it was when the user switches: ask `isCurrent` when a key is pressed,
+and make another when it says no. All of this is for the main thread, which is asserted.
+
 ### The generator
 
 `zig build generate` runs `tools/objc_gen` once per manifest — `tools/objc_gen/appkit.zig`,
@@ -1231,6 +1247,7 @@ zig build run-capture     # ScreenCaptureKit: stream the screen into Metal textu
 | `-Duniformtypeidentifiers=false` | on      | Drops `mac.uniformtypeidentifiers` and its link; needs `-Dobjc`                           |
 | `-Dquicklookui=false`            | on      | Drops `mac.quicklookui` and its link; needs `-Dappkit`                                    |
 | `-Dfsevents=false`               | on      | Drops `mac.fsevents` and the CoreServices link                                            |
+| `-Dkeyboard=false`               | on      | Drops `mac.keyboard` and the Carbon link                                                  |
 
 Every namespace still exists when switched off, holding only `enabled = false`, so a
 dependent can check `mac.features.imageio` rather than failing to compile.
@@ -1306,6 +1323,7 @@ dependent can check `mac.features.imageio` rather than failing to compile.
 | `src/uniformtypeidentifiers/`               | `UTType` and its constants; `generated.zig` — do not edit             |
 | `src/quicklookui/`                          | The preview panel and its protocols; `generated.zig` — do not edit    |
 | `src/fsevents/`                             | `Stream`, and the changes it tells of                                 |
+| `src/keyboard/`                             | `Layout`, and the `Key` it gives                                      |
 | `tools/objc_gen/screencapturekit.zig`       | What the generator wraps from ScreenCaptureKit                        |
 | `tools/objc_gen/uniformtypeidentifiers.zig` | What the generator wraps from UniformTypeIdentifiers                  |
 | `tools/objc_gen/quicklookui.zig`            | What the generator wraps from QuickLookUI                             |
@@ -1318,7 +1336,8 @@ dependent can check `mac.features.imageio` rather than failing to compile.
 They are already on the machine. The package links `CoreGraphics`, `CoreFoundation`, and
 optionally `ImageIO`, `CoreText`, `IOKit`, `IOSurface`, `CoreVideo`, `CoreMedia`, `libobjc`,
 `Foundation`, `AppKit`, `Metal`, `QuartzCore`, `ScreenCaptureKit`, `UniformTypeIdentifiers` and
-`QuickLookUI`, and `CoreServices` for FSEvents, from the macOS SDK that `xcode-select` points at.
+`QuickLookUI`, `CoreServices` for FSEvents, and `Carbon` for keyboard layouts, from the macOS SDK
+that `xcode-select` points at.
 One small Objective-C file is compiled, for `@try`.
 
 The one piece worth knowing about is `vendor/mac_translate.h`. Several of Apple's spellings do

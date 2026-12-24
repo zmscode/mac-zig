@@ -105,6 +105,11 @@ fn readFeatures(b: *std.Build) Features {
         "fsevents",
         "Expose the FSEvents binding and link CoreServices",
     ) orelse true;
+    const keyboard = b.option(
+        bool,
+        "keyboard",
+        "Expose keyboard layouts and link Carbon, which is what knows them",
+    ) orelse true;
     return .{
         .imageio = imageio,
         .coretext = coretext,
@@ -118,6 +123,7 @@ fn readFeatures(b: *std.Build) Features {
         .uniformtypeidentifiers = uniformtypeidentifiers,
         .quicklookui = quicklookui,
         .fsevents = fsevents,
+        .keyboard = keyboard,
     };
 }
 
@@ -195,6 +201,7 @@ fn addOptions(b: *std.Build, features: Features) *std.Build.Step.Options {
     options.addOption(bool, "uniformtypeidentifiers", features.uniformtypeidentifiers);
     options.addOption(bool, "quicklookui", features.quicklookui);
     options.addOption(bool, "fsevents", features.fsevents);
+    options.addOption(bool, "keyboard", features.keyboard);
     return options;
 }
 
@@ -581,6 +588,7 @@ const Features = struct {
     uniformtypeidentifiers: bool,
     quicklookui: bool,
     fsevents: bool,
+    keyboard: bool,
 };
 
 /// Everything a module needs to use the frameworks that are switched on:
@@ -620,6 +628,7 @@ fn linkFrameworks(b: *std.Build, module: *std.Build.Module, sdk: []const u8, fea
     if (features.uniformtypeidentifiers) module.linkFramework("UniformTypeIdentifiers", .{});
     if (features.quicklookui) module.linkFramework("QuickLookUI", .{});
     if (features.fsevents) module.linkFramework("CoreServices", .{});
+    if (features.keyboard) module.linkFramework("Carbon", .{});
 }
 
 fn addExample(

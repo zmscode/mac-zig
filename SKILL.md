@@ -20,6 +20,7 @@ One package, a namespace per framework:
 | `mac.uniformtypeidentifiers` | kinds of files and data (`UTType`), under `-Duniformtypeidentifiers` |
 | `mac.quicklookui`            | Quick Look's preview panel, under `-Dquicklookui`                    |
 | `mac.fsevents`               | FSEvents: changes to files, under `-Dfsevents`                       |
+| `mac.keyboard`               | keyboard layouts, and dead keys, under `-Dkeyboard`                  |
 | `mac.iosurface`              | IOSurface, shared pixel buffers, under `-Diosurface`                 |
 | `mac.dispatch`               | Grand Central Dispatch                                               |
 | `mac.cf`                     | CoreFoundation, `FileDescriptor` for the run loop, and `Tokenizer`   |
@@ -657,6 +658,10 @@ appkit.app.run(.{}, &app, App);                      // menu bar, delegate, even
   true } }, context, callback)`. The callback runs on the queue, and its paths are gone when it
   returns. After `deinit`, `queue.sync` before the context goes. Compare paths with links followed
   (`/tmp` is `/private/tmp`), and look at the file: flags of close changes are put together.
+- What a key types: `mac.keyboard.Layout.initCurrent()`, then `translate(event.keyCode(), .{ .command
+  = true })`, on the main thread. `Key.is_dead` tells a dead key, whose event has no text, and
+  `character()` is its own. Null means no layout data, or a key that types nothing. When
+  `isCurrent()` says no, the user has switched: make another.
 - Waking the main run loop from a pipe: `cf.FileDescriptor.init(fd, context, handler)`, then
   `addToMainRunLoop()` and `listen()`. The handler is called once for each `listen`: read what is
   there and call it again. `deinit` on the main thread, before the descriptor is closed, which it
@@ -705,6 +710,7 @@ appkit.app.run(.{}, &app, App);                      // menu bar, delegate, even
 | `-Duniformtypeidentifiers=false` | on      | Drops `mac.uniformtypeidentifiers`; needs `-Dobjc`          |
 | `-Dquicklookui=false`            | on      | Drops `mac.quicklookui`; needs `-Dappkit`                   |
 | `-Dfsevents=false`               | on      | Drops `mac.fsevents` and CoreServices                       |
+| `-Dkeyboard=false`               | on      | Drops `mac.keyboard` and Carbon                             |
 
 Every namespace exists either way, holding `enabled = false` when off. Check
 `mac.features.imageio` / `mac.features.coretext` / `mac.features.objc` rather than assuming.
@@ -723,6 +729,7 @@ zig build test -Dmetal=false
 zig build test -Duniformtypeidentifiers=false
 zig build test -Dquicklookui=false
 zig build test -Dfsevents=false
+zig build test -Dkeyboard=false
 zig build test -Dtarget=x86_64-macos   # BOOL, _stret and _fpret differ on Intel; runs under Rosetta
 zig build                           # every example still builds
 zig build bindings                  # inspect the translated C API

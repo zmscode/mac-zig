@@ -157,6 +157,15 @@ else
         pub const enabled = false;
     };
 
+/// Keyboard layouts: which character a key types, and whether it is a dead
+/// key. Under `-Dkeyboard` (on by default).
+pub const keyboard = if (build_options.keyboard)
+    @import("keyboard/keyboard.zig")
+else
+    struct {
+        pub const enabled = false;
+    };
+
 /// Grand Central Dispatch: queues, semaphores, and the main thread.
 /// Part of libSystem, so always here.
 pub const dispatch = @import("dispatch/dispatch.zig");
@@ -178,6 +187,7 @@ pub const features: Features = .{
     .uniformtypeidentifiers = build_options.uniformtypeidentifiers,
     .quicklookui = build_options.quicklookui,
     .fsevents = build_options.fsevents,
+    .keyboard = build_options.keyboard,
 };
 
 pub const Features = struct {
@@ -206,6 +216,8 @@ pub const Features = struct {
     quicklookui: bool,
     /// `mac.fsevents`: changes to files.
     fsevents: bool,
+    /// `mac.keyboard`: keyboard layouts.
+    keyboard: bool,
 };
 
 test {
@@ -230,4 +242,5 @@ test {
     _ = uniformtypeidentifiers;
     _ = quicklookui;
     _ = fsevents;
+    _ = keyboard;
 }
