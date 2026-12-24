@@ -467,7 +467,8 @@ commands.addCompletedHandler(handler.ref());   // takes ?objc.BlockRef(fn (Comma
 
 `init` makes a stack block that lives as long as the variable. An API that keeps the block —
 a completion handler, an observer — copies it to the heap itself, and the copy retains any
-`Object` among the captures, as a C compiler's would. `objc.BlockRef(fn (...) R)` is also the
+`Object` among the captures, as a C compiler's would. A block among them, captured as its `ref()`, is
+copied to the heap too. `objc.BlockRef(fn (...) R)` is also the
 other direction: a block handed _to_ a method you implemented, which you call with `.call(.{...})`.
 
 ### Classes

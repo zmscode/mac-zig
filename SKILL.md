@@ -388,7 +388,8 @@ array.msgSend(void, "enumerateObjectsUsingBlock:", .{&block});   // pass a point
 The signature is a Zig function type; the body takes `*const Captures` (or `*Captures`) first,
 then the signature's parameters. Generated methods take `objc.BlockRef(fn (...) R)`: pass
 `block.ref()` — a block of any other signature does not compile. A stack block lives as long as
-its variable; APIs that keep a block copy it themselves. A block handed _to_ your method is an
+its variable; APIs that keep a block copy it themselves, and any `BlockRef` that it captures (capture
+a block as `block.ref()`, never as an `objc.Object`). A block handed _to_ your method is an
 `objc.BlockRef(fn (...) R)` parameter; call it with `.call(.{...})`.
 
 Defining a class — use `objc.Subclass`:

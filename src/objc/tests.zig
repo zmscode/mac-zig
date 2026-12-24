@@ -643,3 +643,88 @@ test "counting an object's references" {
     again.release();
     try std.testing.expectEqual(1, tally.object.retainCount());
 }
+
+/// What a block that captures another holds, and one that is not there.
+const NestedCaptures = struct {
+    inner: objc.BlockRef(fn (u32) u32),
+    maybe: ?objc.BlockRef(fn (u32) u32),
+    none: ?objc.BlockRef(fn (u32) u32),
+    item: objc.Object,
+};
+const Outer = objc.Block(NestedCaptures, fn () u32);
+
+/// A heap block that captures one from this function's stack, which is gone when it returns.
+fn copyNested(item: objc.Object) !*Outer {
+    const Inner = objc.Block(struct { item: objc.Object, base: u32 }, fn (u32) u32);
+    var inner = Inner.init(.{ .item = item, .base = 40 }, struct {
+        fn body(captures: *const Inner.Captures, value: u32) u32 {
+            return captures.base + value;
+        }
+    }.body);
+    var outer = Outer.init(
+        .{ .inner = inner.ref(), .maybe = inner.ref(), .none = null, .item = item },
+        struct {
+            fn body(captures: *const NestedCaptures) u32 {
+                std.debug.assert(captures.none == null);
+                return captures.inner.call(.{1}) + captures.maybe.?.call(.{2});
+            }
+        }.body,
+    );
+    const copied = try outer.copy();
+    // Its blocks are copies too, and not the one on this stack.
+    try std.testing.expect(copied.captures().inner.object.value != inner.ref().object.value);
+    try std.testing.expect(copied.captures().maybe.?.object.value != inner.ref().object.value);
+    return copied;
+}
+
+/// Writes over the stack that a function before this used.
+noinline fn overwriteStack() u8 {
+    var bytes: [4096]u8 = undefined;
+    @memset(&bytes, 0xaa);
+    std.mem.doNotOptimizeAway(&bytes);
+    return bytes[bytes.len / 2];
+}
+
+test "a copied block keeps a block it captured from a stack that is gone" {
+    const item = objc.getClass("NSObject").?.msgSend(objc.Object, "new", .{}); // Always there.
+    defer item.release();
+    const before = item.retainCount();
+
+    const block = try copyNested(item);
+    try std.testing.expectEqual(0xaa, overwriteStack());
+    try std.testing.expectEqual(83, block.call(.{}));
+    // Once for each copy of the inner block, and once for the outer's own.
+    try std.testing.expectEqual(before + 3, item.retainCount());
+
+    // Copying a heap block only counts, and so do its captures.
+    const again = try block.copy();
+    try std.testing.expectEqual(block, again);
+    try std.testing.expectEqual(before + 3, item.retainCount());
+    block.release();
+    try std.testing.expectEqual(83, again.call(.{}));
+    again.release();
+    try std.testing.expectEqual(before, item.retainCount());
+}
+
+test "a block that is itself captured is copied and released once" {
+    const item = objc.getClass("NSObject").?.msgSend(objc.Object, "new", .{}); // Always there.
+    defer item.release();
+    const before = item.retainCount();
+    const Inner = objc.Block(objc.Object, fn () usize);
+    var inner = Inner.init(item, struct {
+        fn body(captured: *const objc.Object) usize {
+            return captured.retainCount();
+        }
+    }.body);
+    const Whole = objc.Block(objc.BlockRef(fn () usize), fn () usize);
+    var whole = Whole.init(inner.ref(), struct {
+        fn body(captured: *const objc.BlockRef(fn () usize)) usize {
+            return captured.call(.{});
+        }
+    }.body);
+    const copied = try whole.copy();
+    try std.testing.expect(copied.captures().object.value != inner.ref().object.value);
+    try std.testing.expectEqual(before + 1, copied.call(.{}));
+    copied.release();
+    try std.testing.expectEqual(before, item.retainCount());
+}

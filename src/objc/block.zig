@@ -70,6 +70,9 @@ const block_has_signature: c_int = 1 << 30;
 /// `Captures` is copied bit for bit when the block is, except that any
 /// field that is an `Object` (or `?Object`, or a wrapper) is retained by
 /// the copy and released when the copy is freed -- as a C compiler does.
+/// A field that is a `BlockRef` is copied to the heap too, so that the copy
+/// can outlive the stack that the block was on. Capture a block as that, and
+/// not as an `Object`, which would only be retained.
 /// A pointer captured to Zig memory is just a pointer: it had better
 /// outlive every copy of the block.
 // R4 exception: this function MAY be over 60 lines, because it returns a type and each of that
@@ -270,10 +273,10 @@ pub fn Block(comptime Captures_: type, comptime Signature_: type) type {
         }
 
         fn copyHelper(dst: *Self, src: *const Self) callconv(.c) void {
-            // The runtime has already copied the bytes; only the counts are left.
+            // The runtime has already copied the bytes. The counts and captured blocks are left.
             std.debug.assert(dst.invoke == src.invoke);
             std.debug.assert(dst.descriptor == &block_descriptor);
-            forEachObject(dst.captures(), Object.retain);
+            forEachObject(dst.captures(), .keep);
         }
 
         fn disposeHelper(block: *const Self) callconv(.c) void {
@@ -281,7 +284,7 @@ pub fn Block(comptime Captures_: type, comptime Signature_: type) type {
             std.debug.assert(block.isa != null);
             // R9 exception: this MAY drop the const, because the runtime passes a block it is about
             // to free, and nothing else reads it. Only the captures' counts MUST change.
-            forEachObject(@constCast(block).captures(), Object.release);
+            forEachObject(@constCast(block).captures(), .drop);
         }
     };
 }
@@ -426,27 +429,51 @@ fn usesStret(comptime Return: type) bool {
     };
 }
 
-/// Calls `action` on each object held in `captures`: the value itself if
-/// it is an object, or each field of a struct that is one. `action` is
-/// `retain` or `release`; what `retain` returns is the same object.
-fn forEachObject(captures: anytype, comptime action: anytype) void {
+/// What becomes of the objects that a block captured: a copy of the block keeps them, and drops
+/// them when it is freed.
+const Action = enum { keep, drop };
+
+/// Does `action` to each object held in `captures`: the value itself if
+/// it is an object, or each field of a struct that is one.
+fn forEachObject(captures: anytype, comptime action: Action) void {
     comptime std.debug.assert(@typeInfo(@TypeOf(captures)).pointer.size == .one);
-    comptime std.debug.assert(@typeInfo(@TypeOf(action)) == .@"fn");
     const T = @typeInfo(@TypeOf(captures)).pointer.child;
     if (abi.isObject(T)) {
-        _ = action(abi.unwrap(captures.*));
+        captures.* = keepOrDrop(T, captures.*, action);
     } else switch (@typeInfo(T)) {
         .optional => |optional| if (abi.isObject(optional.child)) {
-            if (captures.*) |present| _ = action(abi.unwrap(present));
+            if (captures.*) |present| captures.* = keepOrDrop(optional.child, present, action);
         },
-        .@"struct" => |s| inline for (s.field_names, s.field_types) |field, F| {
+        .@"struct" => |s| inline for (s.field_names, s.field_types) |name, F| {
+            const field = &@field(captures.*, name);
             if (abi.isObject(F)) {
-                _ = action(abi.unwrap(@field(captures.*, field)));
+                field.* = keepOrDrop(F, field.*, action);
             } else if (@typeInfo(F) == .optional and abi.isObject(@typeInfo(F).optional.child)) {
-                if (@field(captures.*, field)) |present| _ = action(abi.unwrap(present));
+                const Child = @typeInfo(F).optional.child;
+                if (field.*) |present| field.* = keepOrDrop(Child, present, action);
             }
         },
         else => {},
+    }
+}
+
+/// Does `action` to one object, and answers what to hold in its place. Keeping a block that is on
+/// the stack moves it to the heap, where `retain` would do nothing.
+fn keepOrDrop(comptime T: type, captured: T, comptime action: Action) T {
+    comptime std.debug.assert(abi.isObject(T));
+    const object = abi.unwrap(captured);
+    const is_block = comptime T != Object and @hasDecl(T, "is_objc_block");
+    switch (action) {
+        .keep => {
+            if (!is_block) return abi.wrap(T, object.retain());
+            // It fails only without memory, and the runtime gives this no way to say so.
+            const copied = raw._Block_copy(object.value) orelse @panic("no memory for a block");
+            return abi.wrap(T, .{ .value = copied });
+        },
+        .drop => {
+            if (is_block) raw._Block_release(object.value) else object.release();
+            return captured;
+        },
     }
 }
 
