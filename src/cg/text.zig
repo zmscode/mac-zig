@@ -40,6 +40,7 @@ const raw = @import("mac_raw");
 const errors = @import("../errors.zig");
 const cf = @import("../cf.zig");
 const cast = @import("../cast.zig");
+const blocks = @import("../objc/block.zig");
 const geometry = @import("geometry.zig");
 const color_mod = @import("color.zig");
 const context_mod = @import("context.zig");
@@ -508,6 +509,49 @@ pub const Line = struct {
         const primary = CTLineGetOffsetForStringIndex(self.handle, index, &secondary);
         return .{ .primary = primary, .secondary = secondary };
     }
+
+    /// Where every character of the line starts, in one walk of it, which `offsetsAt` walks again
+    /// for each. `out` has a place for each UTF-16 unit of the line, from its first, and gets the
+    /// edge that the character starts on: the left, or the right in text from right to left. A
+    /// unit inside an emoji, or between a letter and its accent, gets the end of the whole. Where
+    /// the line ends is not among them: ask `offsetsAt` for that.
+    pub fn copyCarets(self: Line, out: []Float) void {
+        const range = CTLineGetStringRange(self.handle);
+        std.debug.assert(range.location >= 0);
+        std.debug.assert(out.len == @as(usize, @intCast(range.length)));
+        if (out.len == 0) return;
+        const unset = std.math.nan(Float);
+        @memset(out, unset);
+        const Walk = blocks.Block(CaretWalk, fn (Float, Index, bool, *bool) void);
+        var walk = Walk.init(.{ .out = out, .first = range.location }, CaretWalk.visit);
+        CTLineEnumerateCaretOffsets(self.handle, walk.ref());
+
+        // The units inside a character, whose last has its end.
+        var next = self.offsetsAt(range.location + range.length).primary;
+        var remaining = out.len;
+        while (remaining > 0) : (remaining -= 1) {
+            const caret = &out[remaining - 1];
+            if (std.math.isNan(caret.*)) caret.* = next;
+            next = caret.*;
+        }
+    }
+};
+
+/// What `Line.copyCarets` keeps while CoreText walks the line.
+const CaretWalk = struct {
+    out: []Float,
+    /// The line's first unit, which is not 0 in a row of a longer text.
+    first: Index,
+
+    /// Called for both edges of each character, from left to right. The edge that it starts on
+    /// comes with its first unit, and the other edge with its last.
+    fn visit(self: *const CaretWalk, x: Float, index: Index, is_leading: bool, _: *bool) void {
+        std.debug.assert(self.out.len > 0);
+        const unit = std.math.cast(usize, index - self.first) orelse return;
+        if (unit >= self.out.len) return;
+        // The far edge counts only for a unit that no character starts at.
+        if (is_leading or std.math.isNan(self.out[unit])) self.out[unit] = x;
+    }
 };
 
 /// Sets an attribute of part of a string.
@@ -846,6 +890,11 @@ extern fn CTLineGetOffsetForStringIndex(
     index: raw.CFIndex,
     secondary: ?*raw.CGFloat,
 ) raw.CGFloat;
+
+extern fn CTLineEnumerateCaretOffsets(
+    line: *CTLine,
+    block: blocks.BlockRef(fn (Float, Index, bool, *bool) void),
+) void;
 
 extern const kCTFontAttributeName: raw.CFStringRef;
 extern const kCTFontFamilyNameAttribute: raw.CFStringRef;
@@ -1371,4 +1420,121 @@ test "a line without text has one place, and no index at a position" {
     defer line.deinit();
     try std.testing.expectEqual(null, line.indexAt(.init(0, 0)));
     try testExpectOffsets(line, 0, .{ 0, 0 });
+}
+
+/// Checks `copyCarets` against `offsetsAt`, which walks the line for each place. How many units
+/// have an answer that is neither of its two.
+fn testCountOtherCarets(text: []const u8, name: []const u8) !usize {
+    const font = try Font.init(name, 20);
+    defer font.deinit();
+    const line = try Line.init(text, font, null);
+    defer line.deinit();
+    var carets: [64]Float = undefined;
+    const count = try std.unicode.calcUtf16LeLen(text);
+    line.copyCarets(carets[0..count]);
+    var others: usize = 0;
+    for (carets[0..count], 0..) |caret, index| {
+        try std.testing.expect(std.math.isFinite(caret));
+        const offsets = line.offsetsAt(@intCast(index));
+        const is_primary = @abs(caret - offsets.primary) < 0.01;
+        const is_secondary = @abs(caret - offsets.secondary) < 0.01;
+        if (!is_primary and !is_secondary) others += 1;
+    }
+    return others;
+}
+
+test "every caret of a line in one walk is one that offsetsAt gives" {
+    const texts = [_][]const u8{
+        "AVATAR To", // Kerned.
+        "office ffi", // Ligatures, in the fonts that have them.
+        "a\u{1f468}\u{200d}\u{1f469}\u{200d}\u{1f467}b", // One emoji of eight units.
+        "ae\u{301}b", // An accent of its own unit.
+        "\u{20000}x\u{20001}y", // Chinese, outside the BMP.
+        "ab \u{5d0}\u{5d1}\u{5d2} c", // Hebrew inside Latin.
+        "\u{628}\u{650}\u{633}\u{652}\u{645}", // Arabic with marks.
+        "\u{644}\u{627}\u{628}", // Arabic with a ligature.
+        "\u{1e900}\u{1e901}\u{1e902}", // Adlam: from right to left, and outside the BMP.
+        "\u{5d0}\u{5d1}  ", // Spaces that end a line from right to left.
+        "a\tb\n",
+    };
+    for ([_][]const u8{ "Helvetica", "Hoefler Text", "Geeza Pro", "Menlo" }) |name| {
+        for (texts) |text| {
+            try std.testing.expectEqual(0, try testCountOtherCarets(text, name));
+        }
+    }
+}
+
+test "a unit inside a character has its caret at the end of the whole" {
+    const font = try Font.init("Helvetica", 20);
+    defer font.deinit();
+    // An emoji of units 1 and 2, and then an e and its accent, 3 and 4.
+    const line = try Line.init("a\u{1f600}e\u{301}b", font, null);
+    defer line.deinit();
+    var carets: [6]Float = undefined;
+    line.copyCarets(&carets);
+    const emoji = try testGlyphStart(line, 1);
+    const letter = try testGlyphStart(line, 3);
+    const last = try testGlyphStart(line, 5);
+    for ([_]Float{ 0, emoji, letter, letter, last, last }, carets) |wanted, caret| {
+        try std.testing.expectApproxEqAbs(wanted, caret, 0.01);
+    }
+
+    // `offsetsAt` says 0 inside an emoji that ends a line, inside a flag, and inside the second of
+    // the two Hindi characters.
+    const end_line = try Line.init("a\u{1f600}", font, null);
+    defer end_line.deinit();
+    var units: [3]Float = undefined;
+    end_line.copyCarets(&units);
+    try std.testing.expectApproxEqAbs(end_line.metrics().width, units[2], 0.01);
+    const flag = try Line.init("\u{1f1e6}\u{1f1fa}x", font, null);
+    defer flag.deinit();
+    var ends: [5]Float = undefined;
+    flag.copyCarets(&ends);
+    const after = try testGlyphStart(flag, 4);
+    for ([_]Float{ 0, after, after, after, after }, ends) |wanted, end| {
+        try std.testing.expectApproxEqAbs(wanted, end, 0.01);
+    }
+    const hindi = try Line.init("\u{915}\u{94d}\u{937}\u{924}\u{94d}\u{930}\u{93f}", font, null);
+    defer hindi.deinit();
+    var places: [7]Float = undefined;
+    hindi.copyCarets(&places);
+    const width = hindi.metrics().width;
+    const middle = places[3];
+    try std.testing.expect(middle > 0 and middle < width);
+    for ([_]Float{ 0, middle, middle, middle, width, width, width }, places) |wanted, place| {
+        try std.testing.expectApproxEqAbs(wanted, place, 0.01);
+    }
+}
+
+test "text from right to left has its carets on the right of each letter" {
+    const font = try Font.init("Helvetica", 20);
+    defer font.deinit();
+    const line = try Line.init("\u{5d0}\u{5d1}\u{5d2}", font, null);
+    defer line.deinit();
+    var carets: [3]Float = undefined;
+    line.copyCarets(&carets);
+    try std.testing.expectApproxEqAbs(line.metrics().width, carets[0], 0.01);
+    try std.testing.expectApproxEqAbs(try testGlyphStart(line, 0), carets[1], 0.01);
+    try std.testing.expectApproxEqAbs(try testGlyphStart(line, 1), carets[2], 0.01);
+}
+
+test "a line without text has no carets, and a long line has them all" {
+    const font = try Font.init("Helvetica", 20);
+    defer font.deinit();
+    const empty = try Line.init("", font, null);
+    defer empty.deinit();
+    empty.copyCarets(&.{});
+
+    const text: [4000]u8 = @splat('m');
+    const line = try Line.init(&text, font, null);
+    defer line.deinit();
+    const references = cast.retainCount(line.handle);
+    var carets: [text.len]Float = undefined;
+    line.copyCarets(&carets);
+    try std.testing.expectEqual(references, cast.retainCount(line.handle));
+    const step = line.metrics().width / @as(Float, @floatFromInt(text.len));
+    for (carets, 0..) |caret, index| {
+        const wanted = step * @as(Float, @floatFromInt(index));
+        try std.testing.expectApproxEqAbs(wanted, caret, 0.1);
+    }
 }

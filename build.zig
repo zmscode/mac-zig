@@ -219,6 +219,7 @@ fn translateHeaders(package: Package, optimize: std.lang.Optimize) *std.Build.St
         .cwd_relative = b.pathJoin(&.{ package.sdk, "usr/include" }),
     });
     if (features.imageio) translate_c.defineCMacro("MAC_ZIG_IMAGEIO", "1");
+    if (features.coretext) translate_c.defineCMacro("MAC_ZIG_CORETEXT", "1");
     if (features.iokit) translate_c.defineCMacro("MAC_ZIG_IOKIT", "1");
     if (features.iosurface) translate_c.defineCMacro("MAC_ZIG_IOSURFACE", "1");
     if (features.corevideo) translate_c.defineCMacro("MAC_ZIG_COREVIDEO", "1");

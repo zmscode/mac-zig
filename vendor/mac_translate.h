@@ -400,7 +400,9 @@ typedef struct CGImageMetadataTag *CGImageMetadataTagRef;
 #include <IOSurface/IOSurfaceRef.h>
 #endif
 
-#ifdef MAC_ZIG_OBJC
+/* Also under -Dcoretext, whose Line.copyCarets hands CoreText a block:  */
+/* these are declarations only, and nothing more is linked for them.     */
+#if defined(MAC_ZIG_OBJC) || defined(MAC_ZIG_CORETEXT)
 #include <Block.h>
 #include <objc/message.h>
 #include <objc/runtime.h>

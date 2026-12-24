@@ -360,6 +360,14 @@ drawCaret(caret.primary);
 if (caret.isSplit()) drawCaret(caret.secondary);   // between left-to-right and right-to-left
 ```
 
+`offsetsAt` walks the line from its start each time. For every character of a line, `copyCarets` walks
+it once, and gives the edge that each one starts on:
+
+```zig
+var carets: [256]cg.Float = undefined;
+line.copyCarets(carets[0..unit_count]);   // exactly the line's length, in UTF-16 units
+```
+
 ## Objective-C
 
 Under `-Dobjc` (on by default), which links libobjc and Foundation. This is the runtime, not a
