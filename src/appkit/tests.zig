@@ -551,8 +551,7 @@ fn drawsFrames(timing: Timing) !void {
     defer window.orderOut(null);
     try waitUntilVisible(window, true);
 
-    // Ends by running out of time; what it did is in `counter`.
-    _ = raw.CFRunLoopRunInMode(raw.kCFRunLoopDefaultMode, 0.5, 0);
+    runLoopFor(0.5);
 
     try std.testing.expect(counter.frames >= 3);
     try std.testing.expect(counter.increasing_time);
@@ -638,9 +637,37 @@ fn waitUntilVisible(window: appkit.Window, is_visible: bool) !void {
     return error.TestWindowNeverChanged;
 }
 
+/// The same, once it has held for a while. A window that was just covered is told for about half a
+/// second, by turns, that it can be seen and that it cannot.
+fn waitUntilSettled(window: appkit.Window, is_visible: bool) !void {
+    const tries_max = 100;
+    const steady_min = 15; // 0.75 s.
+    var steady: u32 = 0;
+    for (0..tries_max) |_| {
+        steady = if (window.occlusionState().visible == is_visible) steady + 1 else 0;
+        if (steady > steady_min) return;
+        runLoopFor(0.05);
+    }
+    return error.TestWindowNeverChanged;
+}
+
+/// Handles events as `NSApplication.run` does: AppKit notes that a window is covered only then.
 fn runLoopFor(seconds: f64) void {
-    // Ends by running out of time.
-    _ = raw.CFRunLoopRunInMode(raw.kCFRunLoopDefaultMode, seconds, 0);
+    const app = appkit.Application.sharedApplication();
+    const pool = objc.AutoreleasePool.init();
+    defer pool.deinit();
+    const end = foundation.all.Date.dateWithTimeIntervalSinceNow(seconds);
+    const any: generated.EventMask = @bitCast(@as(u64, std.math.maxInt(u64)));
+    const events_max = 10_000;
+    for (0..events_max) |_| {
+        const event = app.nextEventMatchingMaskUntilDateInModeDequeue(
+            any,
+            end.object,
+            foundation.all.defaultRunLoopMode(),
+            true,
+        ) orelse return; // Out of time.
+        app.sendEvent(event);
+    }
 }
 
 /// Calls `check` with a view of each timing in a window of its own.
@@ -676,6 +703,7 @@ test "a paused MetalView draws nothing, and draws again afterwards" {
     try withEachTiming(struct {
         fn check(view: appkit.MetalView, _: appkit.Window, renderer: *PausingRenderer) !void {
             try std.testing.expect(!view.isPaused());
+            const earlier = view.frameCount(); // While the window came up.
             runLoopFor(0.25);
             try std.testing.expect(renderer.frames >= 3);
 
@@ -705,7 +733,7 @@ test "a paused MetalView draws nothing, and draws again afterwards" {
             try std.testing.expect(renderer.frames >= frames + 4);
             try std.testing.expect(renderer.last_delta > 0);
             try std.testing.expect(!renderer.has_gone_back);
-            try std.testing.expectEqual(@as(u64, renderer.frames), view.frameCount());
+            try std.testing.expectEqual(earlier + renderer.frames, view.frameCount());
         }
     }.check);
 }
@@ -734,10 +762,11 @@ test "a MetalView draws only the frames that are wanted" {
     try withEachTiming(struct {
         fn check(view: appkit.MetalView, _: appkit.Window, renderer: *PausingRenderer) !void {
             renderer.is_wanted = false;
+            const earlier = view.frameCount(); // While the window came up.
             runLoopFor(0.25);
             try std.testing.expect(renderer.asked >= 3);
             try std.testing.expectEqual(0, renderer.frames);
-            try std.testing.expectEqual(0, view.frameCount());
+            try std.testing.expectEqual(earlier, view.frameCount());
             renderer.is_wanted = true;
             runLoopFor(0.25);
             try std.testing.expect(renderer.frames >= 3);
@@ -761,7 +790,7 @@ test "a MetalView behind another window is not asked for frames" {
             cover.setReleasedWhenClosed(false);
             cover.setBackgroundColor(appkit.Color.blackColor());
             showInEverySpace(cover);
-            try waitUntilVisible(window, false);
+            try waitUntilSettled(window, false);
             const asked = renderer.asked;
             runLoopFor(0.25);
             try std.testing.expectEqual(asked, renderer.asked);
