@@ -418,6 +418,7 @@ fn drawsFrames(timing: Timing) !void {
     const window = createClearWindow(view.asView());
     defer window.release();
     defer window.orderOut(null);
+    try waitUntilVisible(window, true);
 
     // Ends by running out of time; what it did is in `counter`.
     _ = raw.CFRunLoopRunInMode(raw.kCFRunLoopDefaultMode, 0.5, 0);
@@ -481,9 +482,29 @@ fn createClearWindow(view: appkit.View) appkit.Window {
     window.setReleasedWhenClosed(false);
     window.setContentView(view);
     window.setAlphaValue(0);
-    window.setLevel(level_above_apps);
-    window.orderFrontRegardless();
+    showInEverySpace(window);
     return window;
+}
+
+/// Whoever is at the Mac may go to another Space, or to an app that fills the screen.
+fn showInEverySpace(window: appkit.Window) void {
+    window.setLevel(level_above_apps);
+    window.setCollectionBehavior(.{
+        .can_join_all_spaces = true,
+        .stationary = true,
+        .full_screen_auxiliary = true,
+    });
+    window.orderFrontRegardless();
+}
+
+/// The window server says so some time after a window is ordered in, or covered.
+fn waitUntilVisible(window: appkit.Window, is_visible: bool) !void {
+    const tries_max = 100; // 5 s, for a Mac that is busy.
+    for (0..tries_max) |_| {
+        if (window.occlusionState().visible == is_visible) return;
+        runLoopFor(0.05);
+    }
+    return error.TestWindowNeverChanged;
 }
 
 fn runLoopFor(seconds: f64) void {
@@ -514,6 +535,8 @@ fn withEachTiming(
         defer window.setContentView(null);
         defer window.orderOut(null);
         errdefer std.debug.print("with the timing {t}\n", .{timing});
+        try waitUntilVisible(window, true);
+        renderer = .{ .view = view };
         try check(view, window, &renderer);
     }
 }
@@ -606,10 +629,8 @@ test "a MetalView behind another window is not asked for frames" {
             defer cover.release();
             cover.setReleasedWhenClosed(false);
             cover.setBackgroundColor(appkit.Color.blackColor());
-            cover.setLevel(level_above_apps);
-            cover.orderFrontRegardless();
-            runLoopFor(0.5);
-            try std.testing.expect(!window.occlusionState().visible);
+            showInEverySpace(cover);
+            try waitUntilVisible(window, false);
             const asked = renderer.asked;
             runLoopFor(0.25);
             try std.testing.expectEqual(asked, renderer.asked);
