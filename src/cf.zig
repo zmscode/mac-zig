@@ -4,7 +4,8 @@
 //! CoreGraphics signatures -- strings for colour space and font names, data
 //! for image bytes, dictionaries for the options bags, arrays and numbers
 //! for the window list -- and stops there, but for `FileDescriptor`, which
-//! wakes the main run loop. Anything else is in `cg.raw`.
+//! wakes the main run loop, and `Tokenizer`, which finds where a line of
+//! text can break. Anything else is in `cg.raw`.
 //!
 //! ## The one rule
 //!
@@ -718,6 +719,80 @@ pub const FileDescriptor = struct {
     pub fn listen(self: FileDescriptor) void {
         std.debug.assert(raw.CFFileDescriptorIsValid(self.handle) != 0);
         raw.CFFileDescriptorEnableCallBacks(self.handle, raw.kCFFileDescriptorReadCallBack);
+    }
+};
+
+/// Walks the words, sentences or places to break a line of a string, from its start. It knows the
+/// words of languages that put no spaces between them, such as Thai.
+///
+/// ```zig
+/// const tokenizer = try cf.Tokenizer.init(string, .line_break, null);
+/// defer tokenizer.deinit();
+/// while (tokenizer.next()) |token| {
+///     addBreak(token.location + token.length); // A line can break after each.
+/// }
+/// ```
+pub const Tokenizer = struct {
+    handle: *raw.struct___CFStringTokenizer,
+
+    /// What each token is.
+    pub const Unit = enum {
+        /// Without the spaces and punctuation between them.
+        word,
+        sentence,
+        paragraph,
+        /// What has to stay on one line, with the spaces after it.
+        line_break,
+        /// Words, and what is between them too.
+        word_boundary,
+    };
+
+    /// Part of a string, in UTF-16 units.
+    pub const Range = struct { location: usize, length: usize };
+
+    /// For all of `string`, which it keeps. `locale` is an identifier such as `"th"`; null has it
+    /// found from the text.
+    pub fn init(string: String, unit: Unit, locale: ?[]const u8) Error!Tokenizer {
+        const name = if (locale) |identifier| try String.init(identifier) else null;
+        defer if (name) |made| made.deinit();
+        const region: raw.CFLocaleRef = if (name) |made|
+            try errors.checkPtr(raw.CFLocaleCreate(default_allocator, made.toRaw()))
+        else
+            null;
+        defer if (region != null) raw.CFRelease(region);
+        const all: raw.CFRange = .{ .location = 0, .length = @intCast(string.length()) };
+        const options: raw.CFOptionFlags = switch (unit) {
+            .word => raw.kCFStringTokenizerUnitWord,
+            .sentence => raw.kCFStringTokenizerUnitSentence,
+            .paragraph => raw.kCFStringTokenizerUnitParagraph,
+            .line_break => raw.kCFStringTokenizerUnitLineBreak,
+            .word_boundary => raw.kCFStringTokenizerUnitWordBoundary,
+        };
+        const created = raw.CFStringTokenizerCreate(
+            default_allocator,
+            string.toRaw(),
+            all,
+            options,
+            region,
+        );
+        return .{ .handle = try errors.checkPtr(created) };
+    }
+
+    pub fn deinit(self: Tokenizer) void {
+        raw.CFRelease(self.handle);
+    }
+
+    pub inline fn toRaw(self: Tokenizer) raw.CFStringTokenizerRef {
+        return self.handle;
+    }
+
+    /// The next token, or null after the last.
+    pub fn next(self: Tokenizer) ?Range {
+        const kind = raw.CFStringTokenizerAdvanceToNextToken(self.handle);
+        if (kind == raw.kCFStringTokenizerTokenNone) return null;
+        const range = raw.CFStringTokenizerGetCurrentTokenRange(self.handle);
+        if (range.location == raw.kCFNotFound) return null;
+        return .{ .location = @intCast(range.location), .length = @intCast(range.length) };
     }
 };
 

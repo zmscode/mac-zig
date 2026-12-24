@@ -1,5 +1,5 @@
 //! `cf.FileDescriptor`, on pipes of the tests' own and the main run loop. The test runner is on the
-//! main thread, so a test runs that loop itself.
+//! main thread, so a test runs that loop itself. Then `cf.Tokenizer`, on texts in several scripts.
 
 const std = @import("std");
 const raw = @import("mac_raw");
@@ -245,4 +245,69 @@ test "the handler can call deinit itself" {
         try std.testing.expectEqual(1, closer.calls);
         try std.testing.expect(pipe.isOpen());
     }
+}
+
+/// Checks where each token of `text` ends, and that they are next to each other.
+fn testExpectEnds(text: []const u8, unit: cf.Tokenizer.Unit, ends: []const usize) !void {
+    const string = try cf.String.init(text);
+    defer string.deinit();
+    const tokenizer = try cf.Tokenizer.init(string, unit, null);
+    defer tokenizer.deinit();
+    var start: usize = 0;
+    for (ends) |end| {
+        const token = tokenizer.next() orelse return error.TestExpectedEqual;
+        try std.testing.expectEqual(start, token.location);
+        try std.testing.expectEqual(end, token.location + token.length);
+        start = end;
+    }
+    try std.testing.expectEqual(null, tokenizer.next());
+    try std.testing.expectEqual(null, tokenizer.next()); // It stays at the end.
+}
+
+test "a tokenizer finds where a line can break, also in Thai" {
+    // "Thai is a very beautiful language", without a space.
+    const thai = "\u{e20}\u{e32}\u{e29}\u{e32}\u{e44}\u{e17}\u{e22}" ++
+        "\u{e40}\u{e1b}\u{e47}\u{e19}\u{e20}\u{e32}\u{e29}\u{e32}\u{e17}\u{e35}\u{e48}" ++
+        "\u{e2a}\u{e27}\u{e22}\u{e07}\u{e32}\u{e21}\u{e21}\u{e32}\u{e01}";
+    try testExpectEnds(thai, .line_break, &.{ 4, 7, 11, 15, 18, 24, 27 });
+    try testExpectEnds("one two-three", .line_break, &.{ 4, 8, 13 });
+    try testExpectEnds("", .line_break, &.{});
+    try testExpectEnds(" ", .line_break, &.{1});
+    // Hebrew, and an emoji of two units with a mark on a letter after it.
+    try testExpectEnds("\u{5d0}\u{5d1} \u{5d2}", .line_break, &.{ 3, 4 });
+    try testExpectEnds("\u{1f600} e\u{301}", .line_break, &.{ 3, 5 });
+}
+
+test "a tokenizer finds words, sentences and paragraphs" {
+    const string = try cf.String.init("One two. Three!\nFour");
+    defer string.deinit();
+    const Case = struct { unit: cf.Tokenizer.Unit, count: usize, first: usize };
+    for ([_]Case{
+        .{ .unit = .word, .count = 4, .first = 3 },
+        .{ .unit = .sentence, .count = 3, .first = 9 },
+        .{ .unit = .paragraph, .count = 2, .first = 16 },
+        .{ .unit = .word_boundary, .count = 9, .first = 3 },
+    }) |case| {
+        const tokenizer = try cf.Tokenizer.init(string, case.unit, "en");
+        defer tokenizer.deinit();
+        try std.testing.expectEqual(case.first, tokenizer.next().?.length); // There is text.
+        var count: usize = 1;
+        while (tokenizer.next()) |token| : (count += 1) {
+            try std.testing.expect(token.location + token.length <= string.length());
+        }
+        try std.testing.expectEqual(case.count, count);
+    }
+}
+
+test "a tokenizer keeps its string, and lets it go" {
+    const string = try cf.String.init("a string that is long enough to be an object of its own");
+    defer string.deinit();
+    const before = string.asType().retainCount();
+    for (0..10) |_| {
+        const tokenizer = try cf.Tokenizer.init(string, .word, "th");
+        try std.testing.expect(string.asType().retainCount() > before);
+        try std.testing.expectEqual(1, tokenizer.next().?.length); // There is text.
+        tokenizer.deinit();
+    }
+    try std.testing.expectEqual(before, string.asType().retainCount());
 }

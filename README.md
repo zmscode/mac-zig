@@ -23,7 +23,7 @@ Today that is:
 | `mac.quicklookui`            | QuickLookUI            | the panel that previews files without opening them — generated from the SDK, under `-Dquicklookui`                                |
 | `mac.fsevents`               | FSEvents               | what changed in a directory and everything in it, told on a dispatch queue, under `-Dfsevents`                                    |
 | `mac.dispatch`               | libdispatch            | Grand Central Dispatch: the main queue, global and private queues, semaphores                                                     |
-| `mac.cf`                     | CoreFoundation         | just enough to work the frameworks above it, and `FileDescriptor`, which wakes the main run loop                                  |
+| `mac.cf`                     | CoreFoundation         | just enough to work the frameworks above it, `FileDescriptor`, which wakes the main run loop, and `Tokenizer`, which finds breaks |
 
 Everything links what macOS already ships, so there is nothing to fetch and nothing to build.
 
@@ -392,6 +392,16 @@ defer row.deinit();
 
 Places in a row count from the start of the whole text. A space that ends a row from right to left is
 drawn left of the row's start, at less than 0.
+
+Where a row can end is what `mac.cf.Tokenizer` finds, also in Thai, which has no spaces between words:
+
+```zig
+const string = try mac.cf.String.init(text);
+defer string.deinit();
+const tokenizer = try mac.cf.Tokenizer.init(string, .line_break, null);   // or .word, .sentence...
+defer tokenizer.deinit();
+while (tokenizer.next()) |token| addBreak(token.location + token.length);   // UTF-16 units
+```
 
 ## Objective-C
 
@@ -1242,7 +1252,7 @@ dependent can check `mac.features.imageio` rather than failing to compile.
 | `src/errors.zig`                            | The `Error` set, shared by every framework                            |
 | `src/cast.zig`                              | The pointer casts at the boundary with C, in one place                |
 | `src/compile_test.zig`                      | Makes the compiler check every wrapper, called or not                 |
-| `src/cf.zig`                                | Just enough CoreFoundation to work the rest, and `FileDescriptor`     |
+| `src/cf.zig`                                | Just enough CoreFoundation, with `FileDescriptor` and `Tokenizer`     |
 | `src/cg/cg.zig`                             | CoreGraphics namespace root and re-exports                            |
 | `src/cg/geometry.zig`                       | `Point`, `Size`, `Rect`, `AffineTransform`                            |
 | `src/cg/color.zig`                          | `ColorSpace`, `Color`, `Rgba`                                         |

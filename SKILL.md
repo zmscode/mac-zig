@@ -22,7 +22,7 @@ One package, a namespace per framework:
 | `mac.fsevents`               | FSEvents: changes to files, under `-Dfsevents`                       |
 | `mac.iosurface`              | IOSurface, shared pixel buffers, under `-Diosurface`                 |
 | `mac.dispatch`               | Grand Central Dispatch                                               |
-| `mac.cf`                     | CoreFoundation, and `FileDescriptor` to wake the main run loop       |
+| `mac.cf`                     | CoreFoundation, `FileDescriptor` for the run loop, and `Tokenizer`   |
 
 Use the idiomatic namespaces by default. Reach for `mac.raw` only when a wrapper does not
 cover a call.
@@ -198,7 +198,9 @@ try cg.text.draw(ctx, "hello", font, .init(40, 40), null);
 `Font.initFace(faces.at(i), points)` makes the font. The faces belong to the `Faces`.
 One `Line` is one line — newlines are not breaks, so split the text first. For the rows of one text use
 `Typesetter.init(spans, layout)` and `typesetter.line(first, unit_count)`, or right-to-left text comes
-out in the wrong order. A row's places count from the start of the whole text.
+out in the wrong order. A row's places count from the start of the whole text. Where rows can end:
+`cf.Tokenizer.init(string, .line_break, null)`, then `next()` gives `.location` and `.length` in UTF-16
+units. It knows Thai, and also finds `.word`, `.sentence`, `.paragraph` and `.word_boundary`.
 
 `line.indexAt(point)` is the place in the text at a click, and `line.offsetsAt(index)` is where to
 draw a caret there, in points from the line's origin. An `Index` counts **UTF-16 units**, not bytes
