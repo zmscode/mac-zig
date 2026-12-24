@@ -1692,8 +1692,10 @@ test "a line without text has no carets, and a long line has them all" {
     const line = try Line.init(&text, font, null);
     defer line.deinit();
     const references = cast.retainCount(line.handle);
-    var carets: [text.len]Float = undefined;
-    line.copyCarets(&carets);
+    const gpa = std.testing.allocator;
+    const carets = try gpa.alloc(Float, text.len);
+    defer gpa.free(carets);
+    line.copyCarets(carets);
     try std.testing.expectEqual(references, cast.retainCount(line.handle));
     const step = line.metrics().width / @as(Float, @floatFromInt(text.len));
     for (carets, 0..) |caret, index| {

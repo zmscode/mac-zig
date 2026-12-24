@@ -679,7 +679,7 @@ fn copyNested(item: objc.Object) !*Outer {
 
 /// Writes over the stack that a function before this used.
 noinline fn overwriteStack() u8 {
-    var bytes: [4096]u8 = undefined;
+    var bytes: [2048]u8 = undefined;
     @memset(&bytes, 0xaa);
     std.mem.doNotOptimizeAway(&bytes);
     return bytes[bytes.len / 2];
