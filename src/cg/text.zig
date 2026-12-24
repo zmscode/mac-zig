@@ -9,8 +9,10 @@
 //! This is a bridge, not a CoreText binding. It covers one line of text --
 //! enough to label a chart, stamp a caption or measure a string -- and the
 //! glyphs of a line in several fonts, for a renderer that keeps its own
-//! pictures of them. It stops short of paragraphs and wrapping. For
-//! those, use CoreText directly; the handles here convert with `toRaw`.
+//! pictures of them. `Typesetter` makes the rows of a text, once you know
+//! where each ends. It stops short of paragraphs and of choosing those
+//! ends. For that, use CoreText directly; the handles here convert with
+//! `toRaw`.
 //!
 //! CoreText's own headers cannot be run through Zig's C translator (they
 //! are full of blocks), so the handful of functions used here are declared
@@ -450,35 +452,8 @@ pub const Line = struct {
 
     /// `initSpans`, with tab stops of your own.
     pub fn initSpansWith(spans: []const Span, layout: Layout) Error!Line {
-        const string = try errors.checkPtr(raw.CFAttributedStringCreateMutable(null, 0));
+        const string = try createString(spans, layout);
         defer raw.CFRelease(string);
-        var end: raw.CFIndex = 0;
-        const has_colors = spans.len > 0 and spans[0].color != null;
-        raw.CFAttributedStringBeginEditing(string);
-        for (spans) |span| {
-            std.debug.assert((span.color != null) == has_colors);
-            const text = try cf.String.init(span.text);
-            defer text.deinit();
-            const at: raw.CFRange = .{ .location = end, .length = 0 };
-            raw.CFAttributedStringReplaceString(string, at, text.toRaw());
-            const range: raw.CFRange = .{ .location = end, .length = @intCast(text.length()) };
-            setAttribute(string, range, kCTFontAttributeName, .{ .handle = span.font.handle });
-            if (span.color) |color| {
-                const value: cf.Type = .{ .handle = color.toRaw().? }; // It was made.
-                setAttribute(string, range, kCTForegroundColorAttributeName, value);
-            } else {
-                const name = kCTForegroundColorFromContextAttributeName;
-                setAttribute(string, range, name, cf.Boolean.of(true).asType());
-            }
-            end += range.length;
-        }
-        if (layout.tab_interval) |interval| {
-            const style = try createTabStyle(interval);
-            defer raw.CFRelease(style);
-            const all: raw.CFRange = .{ .location = 0, .length = end };
-            setAttribute(string, all, kCTParagraphStyleAttributeName, .{ .handle = style });
-        }
-        raw.CFAttributedStringEndEditing(string);
         return .{ .handle = try errors.checkPtr(CTLineCreateWithAttributedString(string)) };
     }
 
@@ -617,6 +592,80 @@ pub const Line = struct {
     }
 };
 
+/// The texts of `spans`, joined in order, with how each is drawn. The caller releases it.
+fn createString(
+    spans: []const Line.Span,
+    layout: Line.Layout,
+) Error!*raw.struct___CFAttributedString {
+    const string = try errors.checkPtr(raw.CFAttributedStringCreateMutable(null, 0));
+    errdefer raw.CFRelease(string);
+    var end: raw.CFIndex = 0;
+    const has_colors = spans.len > 0 and spans[0].color != null;
+    raw.CFAttributedStringBeginEditing(string);
+    for (spans) |span| {
+        std.debug.assert((span.color != null) == has_colors);
+        const text = try cf.String.init(span.text);
+        defer text.deinit();
+        const at: raw.CFRange = .{ .location = end, .length = 0 };
+        raw.CFAttributedStringReplaceString(string, at, text.toRaw());
+        const range: raw.CFRange = .{ .location = end, .length = @intCast(text.length()) };
+        setAttribute(string, range, kCTFontAttributeName, .{ .handle = span.font.handle });
+        if (span.color) |color| {
+            const value: cf.Type = .{ .handle = color.toRaw().? }; // It was made.
+            setAttribute(string, range, kCTForegroundColorAttributeName, value);
+        } else {
+            const name = kCTForegroundColorFromContextAttributeName;
+            setAttribute(string, range, name, cf.Boolean.of(true).asType());
+        }
+        end += range.length;
+    }
+    if (layout.tab_interval) |interval| {
+        const style = try createTabStyle(interval);
+        defer raw.CFRelease(style);
+        const all: raw.CFRange = .{ .location = 0, .length = end };
+        setAttribute(string, all, kCTParagraphStyleAttributeName, .{ .handle = style });
+    }
+    raw.CFAttributedStringEndEditing(string);
+    std.debug.assert(raw.CFAttributedStringGetLength(string) == end);
+    return string;
+}
+
+/// A text that lines are made from, one for each row of it. Each row is laid out by itself, which
+/// text from right to left needs, but with the whole text known, so that letters still join where
+/// a row ends inside a word.
+pub const Typesetter = struct {
+    handle: *CTTypesetter,
+    /// The length of the text, in UTF-16 units.
+    unit_count: usize,
+
+    /// For the texts of `spans`, joined in order as in `Line.initSpansWith`. It keeps what it
+    /// needs of them.
+    pub fn init(spans: []const Line.Span, layout: Line.Layout) Error!Typesetter {
+        const string = try createString(spans, layout);
+        defer raw.CFRelease(string);
+        const created = CTTypesetterCreateWithAttributedString(string);
+        return .{
+            .handle = try errors.checkPtr(created),
+            .unit_count = @intCast(raw.CFAttributedStringGetLength(string)),
+        };
+    }
+
+    pub fn deinit(self: Typesetter) void {
+        raw.CFRelease(self.handle);
+    }
+
+    /// The `unit_count` units from `first` as one row, which is yours to `deinit` and can outlive
+    /// this. Places in it count from the start of the whole text. In a row from right to left, a
+    /// space at its end is drawn left of the row's start, at less than 0.
+    pub fn line(self: Typesetter, first: usize, unit_count: usize) Error!Line {
+        std.debug.assert(unit_count > 0); // CoreText would take 0 to mean the rest of the text.
+        std.debug.assert(first < self.unit_count);
+        std.debug.assert(unit_count <= self.unit_count - first);
+        const range: raw.CFRange = .{ .location = @intCast(first), .length = @intCast(unit_count) };
+        return .{ .handle = try errors.checkPtr(CTTypesetterCreateLine(self.handle, range)) };
+    }
+};
+
 /// What `Line.copyCarets` keeps while CoreText walks the line.
 const CaretWalk = struct {
     out: []Float,
@@ -634,7 +683,6 @@ const CaretWalk = struct {
     }
 };
 
-/// Sets an attribute of part of a string.
 /// A paragraph's style with a tab stop at every multiple of `interval`, and
 /// none of its own. The caller releases it.
 fn createTabStyle(interval: Float) Error!*CTParagraphStyle {
@@ -658,6 +706,7 @@ fn createTabStyle(interval: Float) Error!*CTParagraphStyle {
     return errors.checkPtr(CTParagraphStyleCreate(&settings, settings.len));
 }
 
+/// Sets an attribute of part of a string.
 fn setAttribute(
     string: raw.CFMutableAttributedStringRef,
     range: raw.CFRange,
@@ -883,6 +932,7 @@ extern fn CTFontCreatePathForGlyph(
 pub const CTFont = opaque {};
 pub const CTFontDescriptor = opaque {};
 pub const CTLine = opaque {};
+pub const CTTypesetter = opaque {};
 
 const ui_font_user_fixed_pitch: u32 = 1;
 const ui_font_system: u32 = 2;
@@ -962,6 +1012,8 @@ extern fn CTFontDrawGlyphs(
 extern fn CTFontCopyFullName(font: *CTFont) raw.CFStringRef;
 
 extern fn CTLineCreateWithAttributedString(string: *const anyopaque) ?*CTLine;
+extern fn CTTypesetterCreateWithAttributedString(string: *const anyopaque) ?*CTTypesetter;
+extern fn CTTypesetterCreateLine(typesetter: *CTTypesetter, range: raw.CFRange) ?*CTLine;
 extern fn CTLineGetGlyphCount(line: *CTLine) raw.CFIndex;
 extern fn CTLineDraw(line: *CTLine, context: raw.CGContextRef) void;
 extern fn CTLineGetTypographicBounds(
@@ -1711,4 +1763,173 @@ test "reading the faces of a family leaves no reference" {
     }
     // A font may be kept by the system's cache, but not one for each time.
     try std.testing.expect(faces.at(0).descriptor.retainCount() < before + 10);
+}
+
+/// CoreText's own rows, to compare with. What it gives out is untyped here, as it is in an array.
+const test_frame = struct {
+    extern fn CTFramesetterCreateWithAttributedString(string: *const anyopaque) raw.CFTypeRef;
+    extern fn CTFramesetterCreateFrame(
+        framesetter: *const anyopaque,
+        range: raw.CFRange,
+        path: raw.CGPathRef,
+        attributes: raw.CFDictionaryRef,
+    ) raw.CFTypeRef;
+    extern fn CTFrameGetLines(frame: *const anyopaque) raw.CFArrayRef;
+    extern fn CTLineGetStringRange(line: *const anyopaque) raw.CFRange;
+    extern fn CTLineGetGlyphRuns(line: *const anyopaque) raw.CFArrayRef;
+};
+
+fn testExpectSameRuns(wanted: RunIterator, found: RunIterator) !void {
+    var wanted_runs = wanted;
+    var found_runs = found;
+    while (wanted_runs.next()) |wanted_run| {
+        const found_run = found_runs.next() orelse return error.TestExpectedEqual;
+        const count = wanted_run.glyphCount();
+        try std.testing.expectEqual(count, found_run.glyphCount());
+        try std.testing.expectEqual(wanted_run.isRightToLeft(), found_run.isRightToLeft());
+        try std.testing.expect(wanted_run.font().?.eql(found_run.font().?)); // Runs have one.
+        var glyph_ids: [2][64]GlyphId = undefined;
+        var indices: [2][64]Index = undefined;
+        for ([_]Run{ wanted_run, found_run }, 0..) |run, side| {
+            run.copyGlyphs(glyph_ids[side][0..count]);
+            run.copyIndices(indices[side][0..count]);
+        }
+        try std.testing.expectEqualSlices(GlyphId, glyph_ids[0][0..count], glyph_ids[1][0..count]);
+        try std.testing.expectEqualSlices(Index, indices[0][0..count], indices[1][0..count]);
+    }
+    try std.testing.expectEqual(null, found_runs.next());
+}
+
+/// Lays `text` out in a frame, and makes each of its rows again. How many rows there are.
+fn testCompareRows(text: []const u8, font: Font, width: Float) !usize {
+    const spans = [_]Line.Span{.{ .text = text, .font = font }};
+    const string = try createString(&spans, .{});
+    defer raw.CFRelease(string);
+    const setter = test_frame.CTFramesetterCreateWithAttributedString(string).?; // It has text.
+    defer raw.CFRelease(setter);
+    const path = raw.CGPathCreateWithRect(Rect.init(0, 0, width, 1000).toRaw(), null);
+    defer raw.CGPathRelease(path);
+    const frame = test_frame.CTFramesetterCreateFrame(setter, whole_run, path, null).?; // Likewise.
+    defer raw.CFRelease(frame);
+
+    const typesetter = try Typesetter.init(&spans, .{});
+    defer typesetter.deinit();
+    const rows = cf.Array.fromRaw(test_frame.CTFrameGetLines(frame)).?; // A frame has a list.
+    var end: Index = 0;
+    for (0..rows.count()) |index| {
+        const wanted = rows.at(index).?.handle; // Within the count.
+        const range = test_frame.CTLineGetStringRange(wanted);
+        try std.testing.expectEqual(end, range.location);
+        end += range.length;
+        const row = try typesetter.line(@intCast(range.location), @intCast(range.length));
+        defer row.deinit();
+        const array = cf.Array.fromRaw(test_frame.CTLineGetGlyphRuns(wanted));
+        try testExpectSameRuns(.{ .array = array }, row.runs());
+    }
+    try std.testing.expectEqual(typesetter.unit_count, @as(usize, @intCast(end)));
+    return rows.count();
+}
+
+const test_hebrew = "\u{5e9}\u{5dc}\u{5d5}\u{5dd} \u{5e2}\u{5d5}\u{5dc}\u{5dd} " ++
+    "\u{5d0}\u{5d1}\u{5d2} \u{5d3}\u{5d4}\u{5d5} \u{5d6}\u{5d7}\u{5d8}";
+const test_arabic = "\u{645}\u{631}\u{62d}\u{628}\u{627} \u{628}\u{627}\u{644}" ++
+    "\u{639}\u{627}\u{644}\u{645} \u{643}\u{64e}\u{62a}\u{64e}\u{628}";
+
+test "rows of a text are those that CoreText lays out in a frame" {
+    const font = try Font.init("Helvetica", 20);
+    defer font.deinit();
+    const texts = [_][]const u8{
+        test_hebrew,
+        test_arabic,
+        "one " ++ test_hebrew ++ " two " ++ test_arabic ++ " three",
+        "office \u{1f468}\u{200d}\u{1f469}\u{200d}\u{1f467} \u{20000}\u{20001} e\u{301} last",
+    };
+    for (texts) |text| {
+        try std.testing.expect(try testCompareRows(text, font, 80) >= 2);
+        try std.testing.expectEqual(1, try testCompareRows(text, font, 10_000));
+    }
+}
+
+test "a row of a whole text is the line of it" {
+    const font = try Font.init("Helvetica", 20);
+    defer font.deinit();
+    const bold = try Font.init("Helvetica-Bold", 20);
+    defer bold.deinit();
+    const spans = [_]Line.Span{
+        .{ .text = "ab\t", .font = font },
+        .{ .text = test_hebrew, .font = bold },
+        .{ .text = "", .font = font },
+        .{ .text = "\u{1f600}\tc", .font = font },
+    };
+    const layout: Line.Layout = .{ .tab_interval = 50 };
+    const wanted = try Line.initSpansWith(&spans, layout);
+    defer wanted.deinit();
+    const typesetter = try Typesetter.init(&spans, layout);
+    defer typesetter.deinit();
+    const row = try typesetter.line(0, typesetter.unit_count);
+    defer row.deinit();
+    try testExpectSameRuns(wanted.runs(), row.runs());
+    try std.testing.expectApproxEqAbs(wanted.metrics().width, row.metrics().width, 0.01);
+}
+
+test "places in a later row count from the start of the text" {
+    const font = try Font.init("Helvetica", 20);
+    defer font.deinit();
+    const typesetter = try Typesetter.init(&.{.{ .text = test_hebrew, .font = font }}, .{});
+    defer typesetter.deinit();
+    // The second word, and the space after it.
+    const row = try typesetter.line(5, 5);
+    defer row.deinit();
+    var carets: [5]Float = undefined;
+    row.copyCarets(&carets);
+    for (carets, 5..) |caret, index| {
+        const offsets = row.offsetsAt(@intCast(index));
+        try std.testing.expectApproxEqAbs(offsets.primary, caret, 0.01);
+    }
+    // It is read from the right, and the space that ends it is left of its start.
+    try std.testing.expect(carets[0] > carets[3]);
+    try std.testing.expectApproxEqAbs(0, carets[4], 0.01);
+    try std.testing.expect(row.offsetsAt(10).primary < -5);
+    try std.testing.expectEqual(5, row.indexAt(.init(carets[0] - 1, 0)));
+}
+
+test "letters still join where a row ends inside a word" {
+    const font = try Font.init("Geeza Pro", 20);
+    defer font.deinit();
+    const typesetter = try Typesetter.init(
+        &.{.{ .text = "\u{628}\u{628}\u{628}", .font = font }},
+        .{},
+    );
+    defer typesetter.deinit();
+    const alone = try Line.init("\u{628}", font, null);
+    defer alone.deinit();
+    var isolated: [1]GlyphId = undefined;
+    var alone_runs = alone.runs();
+    alone_runs.next().?.copyGlyphs(&isolated); // It has text.
+    for (0..3) |start| {
+        const row = try typesetter.line(start, 1);
+        defer row.deinit();
+        var runs = row.runs();
+        var joined: [1]GlyphId = undefined;
+        runs.next().?.copyGlyphs(&joined); // It has text.
+        try std.testing.expect(joined[0] != isolated[0]);
+    }
+}
+
+test "a typesetter of no text has no rows, and rows leave no reference" {
+    const font = try Font.init("Helvetica", 20);
+    defer font.deinit();
+    const empty = try Typesetter.init(&.{}, .{});
+    defer empty.deinit();
+    try std.testing.expectEqual(0, empty.unit_count);
+
+    const typesetter = try Typesetter.init(&.{.{ .text = "a\u{1f600}", .font = font }}, .{});
+    defer typesetter.deinit();
+    try std.testing.expectEqual(3, typesetter.unit_count);
+    const before = cast.retainCount(typesetter.handle);
+    for (0..10) |_| {
+        const row = try typesetter.line(1, 2);
+        row.deinit();
+    }
+    try std.testing.expectEqual(before, cast.retainCount(typesetter.handle));
 }

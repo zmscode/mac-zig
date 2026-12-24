@@ -380,6 +380,19 @@ var carets: [256]cg.Float = undefined;
 line.copyCarets(carets[0..unit_count]);   // exactly the line's length, in UTF-16 units
 ```
 
+A text of several rows is laid out as a whole, and each row is a line of its own. That is what puts
+the rows of Arabic and Hebrew in order. You say where each row ends:
+
+```zig
+const typesetter = try cg.text.Typesetter.init(&.{.{ .text = text, .font = font }}, .{});
+defer typesetter.deinit();
+const row = try typesetter.line(0, 12);   // 12 units from the first
+defer row.deinit();
+```
+
+Places in a row count from the start of the whole text. A space that ends a row from right to left is
+drawn left of the row's start, at less than 0.
+
 ## Objective-C
 
 Under `-Dobjc` (on by default), which links libobjc and Foundation. This is the runtime, not a
