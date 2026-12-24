@@ -216,6 +216,137 @@ test "run launches, services the main queue, and returns on quit" {
     try std.testing.expect(state.quitting);
 }
 
+/// Sends this process the Apple event that asks an app to quit, as the system does.
+const QuitSender = objc.Subclass(.{ .name = "MacZigTestQuitSender" }, struct {
+    reason: enum { none, attribute, parameter } = .none,
+
+    pub fn @"send:"(self: *@This(), _: ?objc.Object) void {
+        const why = 0x7768793f; // 'why?'
+        const log_out = 0x726c676f; // 'rlgo'
+        const Descriptor = objc.getClass("NSAppleEventDescriptor").?; // Foundation has it.
+        const target = Descriptor.msgSend(
+            objc.Object,
+            "descriptorWithProcessIdentifier:",
+            .{@as(i32, std.c.getpid())},
+        );
+        const event = Descriptor.msgSend(
+            objc.Object,
+            "appleEventWithEventClass:eventID:targetDescriptor:returnID:transactionID:",
+            .{ @as(u32, 0x61657674), @as(u32, 0x71756974), target, @as(i16, -1), @as(i32, 0) },
+        );
+        const reason = Descriptor.msgSend(
+            objc.Object,
+            "descriptorWithEnumCode:",
+            .{@as(u32, log_out)},
+        );
+        switch (self.reason) {
+            .none => {},
+            .attribute => event.msgSend(
+                void,
+                "setAttributeDescriptor:forKeyword:",
+                .{ reason, @as(u32, why) },
+            ),
+            .parameter => event.msgSend(
+                void,
+                "setParamDescriptor:forKeyword:",
+                .{ reason, @as(u32, why) },
+            ),
+        }
+        const no_reply: objc.UInteger = 1;
+        // It is handled before this returns, whose reply says nothing more.
+        _ = event.msgSend(
+            ?objc.Object,
+            "sendEventWithOptions:timeout:error:",
+            .{ no_reply, @as(f64, 5), @as(?objc.Object, null) },
+        );
+    }
+
+    /// From a timer, as the system's own come, and not from the main queue, which would then wait.
+    fn sendSoon(sender: objc.Object) void {
+        const modes = foundation.Array(foundation.String).init(
+            &.{foundation.all.runLoopCommonModes()},
+        );
+        defer modes.deinit();
+        sender.msgSend(void, "performSelector:withObject:afterDelay:inModes:", .{
+            objc.Sel.cached("send:"), @as(?objc.Object, null), @as(f64, 0.02), modes,
+        });
+    }
+});
+
+test "a quit from the system can wait for its answer, and ends the process once it is yes" {
+    const Answers = struct {
+        sender: QuitSender,
+        asked: u32 = 0,
+        is_probing: bool = false,
+        probed: ?generated.ApplicationTerminateReply = null,
+        waited: u32 = 0,
+        quits: u32 = 0,
+
+        pub fn quitAnswer(self: *@This()) appkit.app.QuitAnswer {
+            if (self.is_probing) return .yes;
+            self.asked += 1;
+            switch (self.asked) {
+                1 => {
+                    // What a yes answers AppKit, which would end this process.
+                    self.is_probing = true;
+                    const app = appkit.Application.sharedApplication();
+                    self.probed = app.delegate().?.object.msgSend( // `run` set it.
+                        generated.ApplicationTerminateReply,
+                        "applicationShouldTerminate:",
+                        .{app.object},
+                    );
+                    self.is_probing = false;
+                    dispatch.Queue.main().after(0.02, self, refuse);
+                    return .later;
+                },
+                2 => {
+                    self.sendNext(.none);
+                    return .no;
+                },
+                else => {
+                    dispatch.Queue.main().after(0.02, self, agree);
+                    return .later;
+                },
+            }
+        }
+
+        fn sendNext(self: *@This(), reason: @FieldType(QuitSender.State, "reason")) void {
+            self.sender.state().reason = reason;
+            QuitSender.State.sendSoon(self.sender.object);
+        }
+
+        fn refuse(self: *@This()) void {
+            self.waited += 1;
+            appkit.app.replyToQuit(false);
+            appkit.app.replyToQuit(true); // Nothing waits for an answer now.
+            self.sendNext(.parameter);
+        }
+
+        fn agree(self: *@This()) void {
+            self.waited += 1;
+            appkit.app.replyToQuit(true);
+        }
+
+        pub fn willQuit(self: *@This()) void {
+            self.quits += 1;
+        }
+    };
+
+    const pool = objc.AutoreleasePool.init();
+    defer pool.deinit();
+    const sender = QuitSender.new();
+    defer sender.release();
+    var state: Answers = .{ .sender = sender };
+    state.sendNext(.attribute);
+    appkit.app.run(.{ .activation_policy = .accessory, .activate = false }, &state, Answers);
+
+    // Refused twice, once late, and then, with no reason, `run` returned as it does for the menu.
+    try std.testing.expectEqual(3, state.asked);
+    try std.testing.expectEqual(2, state.waited);
+    try std.testing.expectEqual(generated.ApplicationTerminateReply.now, state.probed);
+    try std.testing.expectEqual(2, state.quits); // The first is the probe's.
+}
+
 // -- events reaching a view -----------------------------------------------
 
 const Pad = objc.Subclass(.{ .name = "MacZigTestPad", .superclass = appkit.View }, struct {

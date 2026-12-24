@@ -693,9 +693,25 @@ pub fn main() void {
 ```
 
 **Quitting returns.** In Objective-C, `-[NSApp terminate:]` ends in `exit()`, so nothing after the
-event loop runs. Here the delegate turns every way of quitting — the menu, the Dock, logging
-out, the last window closing — into a stop of the loop, and `run` returns with your `defer`s
-still to come. `appkit.app.stop()` stops without asking; `requestQuit()` asks `shouldQuit` first.
+event loop runs. Here the delegate turns every way of quitting of your own — the menu, the Dock, the
+last window closing — into a stop of the loop, and `run` returns with your `defer`s still to come.
+`appkit.app.stop()` stops without asking; `requestQuit()` asks `shouldQuit` first.
+
+**A log out does not return.** Nor does a restart or a shutdown: macOS takes a stopped loop for a
+refusal, and cancels it for every app. So then the process ends after `willQuit`, and nothing after
+`run` runs. Save in `willQuit`. An app that cannot say yet has `quitAnswer` in place of `shouldQuit`,
+and answers any kind of quit when it can:
+
+```zig
+pub fn quitAnswer(self: *App) appkit.app.QuitAnswer {
+    return if (self.is_saving) .later else .yes;   // or .no
+}
+fn saved(_: *App) void { appkit.app.replyToQuit(true); }   // willQuit, and then it quits
+```
+
+While a log out waits, the main queue and the timers in the common modes still run. With a sheet open,
+AppKit refuses it without asking, unless the sheet has
+`setPreventsApplicationTerminationWhenModal(false)`.
 
 A view is an `objc.Subclass` of `NSView`, and draws with `cg`:
 

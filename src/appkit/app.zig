@@ -22,9 +22,17 @@
 //!
 //! In Objective-C, quitting calls `exit()` from inside `-[NSApp terminate:]`,
 //! so nothing after the event loop runs. Here the delegate turns every
-//! route to quitting -- the Quit menu item, the Dock, logging out, the last
+//! route to quitting of your own -- the Quit menu item, the Dock, the last
 //! window closing -- into a stop of the event loop instead, and `run`
 //! returns. Your `defer`s run.
+//!
+//! Logging out, restarting and shutting down are not like that. To macOS a
+//! stopped loop is a refusal, which cancels them for every app. So then
+//! AppKit ends the process after `willQuit`, `run` never returns, and
+//! nothing after it runs: save what must be saved in `willQuit`. While a
+//! sheet or a modal window is open, AppKit refuses by itself and asks no
+//! handler, unless that window has
+//! `setPreventsApplicationTerminationWhenModal(false)`.
 //!
 //! ## Handlers
 //!
@@ -35,7 +43,8 @@
 //! | ---------------------------------- | ------------------------------------------- |
 //! | `launched(context) void`           | launching finished: make the first windows  |
 //! | `shouldQuit(context) bool`         | asked to quit; false refuses                |
-//! | `willQuit(context) void`           | about to stop, after `shouldQuit` agreed    |
+//! | `quitAnswer(context) QuitAnswer`   | the same, in its place: can answer later    |
+//! | `willQuit(context) void`           | about to stop, after either agreed          |
 //! | `reopened(context, visible) bool`  | the Dock icon was clicked                   |
 //!
 //! R5 exception: a function MAY have no assertion, because most of them only convert their
@@ -74,7 +83,18 @@ pub const Options = struct {
     activate: bool = true,
 };
 
-/// Runs the application until it quits. See the top of this file.
+/// What the handler `quitAnswer` says when the app is asked to quit.
+pub const QuitAnswer = enum {
+    no,
+    yes,
+    /// Neither yet: `replyToQuit` says which, once the handler has returned. A log out waits for
+    /// that. Meanwhile the main queue and the timers in the common modes run on, but other events
+    /// wait, so do not make it wait for the user without a window that runs modally.
+    later,
+};
+
+/// Runs the application until it quits. See the top of this file: it does not return from a log
+/// out, a restart or a shutdown.
 /// `context` is a pointer handed to every handler; `Handlers` is a struct
 /// of the optional functions listed there.
 // R8 exception: `context` MAY be `anytype`, because the caller's state can be any type.
@@ -90,11 +110,15 @@ pub fn run(options: Options, context: anytype, comptime Handlers: type) void {
                 Handlers.launched(cast.restore(C, pointer));
             }
         }
-        fn shouldQuit(pointer: cast.Context) bool {
-            return if (comptime cast.hasHandler(Handlers, "shouldQuit"))
-                Handlers.shouldQuit(cast.restore(C, pointer))
-            else
-                true;
+        fn quitAnswer(pointer: cast.Context) QuitAnswer {
+            if (comptime cast.hasHandler(Handlers, "quitAnswer")) {
+                comptime std.debug.assert(!cast.hasHandler(Handlers, "shouldQuit")); // Never asked.
+                return Handlers.quitAnswer(cast.restore(C, pointer));
+            }
+            if (comptime cast.hasHandler(Handlers, "shouldQuit")) {
+                return if (Handlers.shouldQuit(cast.restore(C, pointer))) .yes else .no;
+            }
+            return .yes;
         }
         fn willQuit(pointer: cast.Context) void {
             if (comptime cast.hasHandler(Handlers, "willQuit")) {
@@ -122,7 +146,7 @@ pub fn run(options: Options, context: anytype, comptime Handlers: type) void {
     delegate.state().* = .{
         .context = cast.erase(context),
         .launched = Erased.launched,
-        .should_quit = Erased.shouldQuit,
+        .quit_answer = Erased.quitAnswer,
         .will_quit = Erased.willQuit,
         .reopened = Erased.reopened,
         .quit_after_last_window_closes = options.quit_after_last_window_closes,
@@ -178,6 +202,26 @@ pub fn requestQuit() void {
     Application.sharedApplication().terminate(null);
 }
 
+/// The answer to a `quitAnswer` of `later`. A yes runs `willQuit`, and then `run` returns, or the
+/// process ends if it was the system that asked. A no goes on as before, and cancels a log out.
+/// Without a question that waits, it does nothing: a newer one may have been answered since.
+pub fn replyToQuit(is_yes: bool) void {
+    std.debug.assert(dispatch.isMainThread());
+    const app = Application.sharedApplication();
+    const current = app.delegate() orelse return;
+    if (!current.object.isKindOf(Delegate.class())) return; // Not from `run`.
+    const state = (Delegate{ .object = current.object }).state();
+    const waiting = state.waiting;
+    state.waiting = .nobody;
+    if (waiting == .nobody) return;
+    if (is_yes) state.will_quit(state.context);
+    switch (waiting) {
+        .nobody => {},
+        .app => if (is_yes) stop(),
+        .system => app.replyToApplicationShouldTerminate(is_yes),
+    }
+}
+
 /// Runs `f(context)` on the main thread, soon. The way back to AppKit
 /// from another thread.
 // R8 exception: `context` MAY be `anytype`, because the caller's state can be any type.
@@ -196,6 +240,31 @@ pub fn currentContext() ?cg.Context {
 
 // -- the delegate -----------------------------------------------------------
 
+const quit_reason_keyword: u32 = 0x7768793f; // kAEQuitReason, 'why?'
+
+/// Whether the quit that is being asked for is part of a log out, a restart, a shutdown or a quit
+/// of every app. Only those come with a reason. AERegistry.h calls it a parameter of the event,
+/// and it has been seen as an attribute too, so look for both.
+fn isSystemQuit() bool {
+    const manager = objc.getClass("NSAppleEventManager").?.msgSend( // Foundation has it.
+        objc.Object,
+        "sharedAppleEventManager",
+        .{},
+    );
+    const event = manager.msgSend(?objc.Object, "currentAppleEvent", .{}) orelse return false;
+    const attribute = event.msgSend(
+        ?objc.Object,
+        "attributeDescriptorForKeyword:",
+        .{quit_reason_keyword},
+    );
+    const reason = attribute orelse event.msgSend(
+        ?objc.Object,
+        "paramDescriptorForKeyword:",
+        .{quit_reason_keyword},
+    ) orelse return false;
+    return reason.msgSend(u32, "enumCodeValue", .{}) != 0;
+}
+
 const Delegate = objc.Subclass(.{
     .name = "MacZigApplicationDelegate",
     // As a type, so that each method below is checked against the SDK's.
@@ -209,7 +278,7 @@ const Delegate = objc.Subclass(.{
     // R9 exception: this MAY be a stored function pointer, because it is the handler of one event,
     // set once and called at one place. It MUST NOT grow into a table that code is dispatched
     // through.
-    should_quit: *const fn (cast.Context) bool = alwaysQuit,
+    quit_answer: *const fn (cast.Context) QuitAnswer = alwaysQuit,
     // R9 exception: this MAY be a stored function pointer, because it is the handler of one event,
     // set once and called at one place. It MUST NOT grow into a table that code is dispatched
     // through.
@@ -220,10 +289,12 @@ const Delegate = objc.Subclass(.{
     reopened: *const fn (cast.Context, bool) bool = alwaysReopen,
     quit_after_last_window_closes: bool = true,
     activate: bool = true,
+    /// Who waits for `replyToQuit`.
+    waiting: enum { nobody, app, system } = .nobody,
 
     fn noLaunch(_: cast.Context) void {}
-    fn alwaysQuit(_: cast.Context) bool {
-        return true;
+    fn alwaysQuit(_: cast.Context) QuitAnswer {
+        return .yes;
     }
     fn alwaysReopen(_: cast.Context, _: bool) bool {
         return true;
@@ -243,16 +314,27 @@ const Delegate = objc.Subclass(.{
     }
 
     /// Every route to quitting comes through here. Instead of letting
-    /// AppKit call exit(), stop the loop so that `run` returns.
+    /// AppKit call exit(), stop the loop so that `run` returns -- unless
+    /// the system asks, which takes `cancel` for a refusal.
     pub fn @"applicationShouldTerminate:"(
         self: *@This(),
         _: objc.Object,
     ) generated.ApplicationTerminateReply {
-        if (self.should_quit(self.context)) {
-            self.will_quit(self.context);
-            stop();
+        const is_system = isSystemQuit();
+        self.waiting = .nobody; // This question is in place of one that still waited.
+        switch (self.quit_answer(self.context)) {
+            .no => return .cancel,
+            .yes => {
+                self.will_quit(self.context);
+                if (is_system) return .now;
+                stop();
+                return .cancel;
+            },
+            .later => {
+                self.waiting = if (is_system) .system else .app;
+                return if (is_system) .later else .cancel;
+            },
         }
-        return .cancel;
     }
 
     pub fn @"applicationShouldTerminateAfterLastWindowClosed:"(

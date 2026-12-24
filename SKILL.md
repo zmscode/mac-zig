@@ -600,7 +600,7 @@ const App = struct {
     pub fn shouldQuit(self: *App) bool { return true; }         // launched, shouldQuit,
 };                                                              // willQuit, reopened
 var app: App = .{};
-defer app.deinit();                                  // runs: `run` RETURNS on quit, no exit()
+defer app.deinit();                                  // `run` RETURNS on quit, but not on a log out
 appkit.app.run(.{}, &app, App);                      // menu bar, delegate, event loop; name from bundle
 ```
 
@@ -671,6 +671,10 @@ appkit.app.run(.{}, &app, App);                      // menu bar, delegate, even
   Say what changed with `appkit.all.accessibilityPostNotification(x.object, .valueChanged())`.
 - Override `acceptsFirstResponder` for keys, `acceptsFirstMouse:` to get the activating click.
 - Quit programmatically with `appkit.app.requestQuit()` (asks `shouldQuit`) or `stop()`.
+- A log out, restart or shutdown ends the process after `willQuit`, and `run` never returns: save
+  there. To answer later, define `quitAnswer(*App) appkit.app.QuitAnswer` (`.no`, `.yes`, `.later`) in
+  place of `shouldQuit`, and call `appkit.app.replyToQuit(is_yes)` once. An open sheet refuses for you
+  unless it has `setPreventsApplicationTerminationWhenModal(false)`.
 - Off the main thread: `dispatch.Queue.global(.utility).async(ptr, f)`, back with
   `appkit.app.onMain(ptr, f)`. Contexts are pointers that must outlive the work, or use
   `asyncOwned(allocator, value, f)`.
