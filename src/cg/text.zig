@@ -526,6 +526,24 @@ pub const Line = struct {
         CTLineDraw(self.handle, ctx.toRaw());
     }
 
+    /// Which part of a line goes when it is too long. It is a part of the text, so the end of
+    /// Hebrew goes from the left.
+    pub const Truncation = enum(u32) { start = 0, end = 1, middle = 2 };
+
+    /// The line cut to at most `width`, with `token` where the rest was: a line of its own,
+    /// usually an ellipsis, in the font and colour that it is to have. Without a token the text
+    /// just stops. A line that fits is not cut. null if there is no room even for the token.
+    ///
+    /// The result is yours to `deinit`, cut or not. Ask the whole line, and not this one, for
+    /// places in the text: CoreText gives the token one too, and does not say which text is gone.
+    pub fn truncated(self: Line, width: Float, where: Truncation, token: ?Line) ?Line {
+        std.debug.assert(width >= 0);
+        std.debug.assert(std.math.isFinite(width));
+        const token_handle = if (token) |given| given.handle else null;
+        const cut = CTLineCreateTruncatedLine(self.handle, width, @backingInt(where), token_handle);
+        return .{ .handle = cut orelse return null };
+    }
+
     /// The place in the text nearest to `position`, which is measured from
     /// the line's origin: where what is typed after a click there goes. It
     /// counts UTF-16 units, as every `Index` does, not characters or bytes
@@ -1035,6 +1053,12 @@ extern fn CTFontCopyFullName(font: *CTFont) raw.CFStringRef;
 extern fn CTLineCreateWithAttributedString(string: *const anyopaque) ?*CTLine;
 extern fn CTTypesetterCreateWithAttributedString(string: *const anyopaque) ?*CTTypesetter;
 extern fn CTTypesetterCreateLine(typesetter: *CTTypesetter, range: raw.CFRange) ?*CTLine;
+extern fn CTLineCreateTruncatedLine(
+    line: *CTLine,
+    width: f64,
+    truncation: u32,
+    token: ?*CTLine,
+) ?*CTLine;
 extern fn CTLineGetGlyphCount(line: *CTLine) raw.CFIndex;
 extern fn CTLineDraw(line: *CTLine, context: raw.CGContextRef) void;
 extern fn CTLineGetTypographicBounds(
@@ -2016,5 +2040,127 @@ test "a span without a language does not take that of the one before it" {
         var last = runs.next().?; // There is text.
         while (runs.next()) |run| last = run;
         try std.testing.expect(last.font().?.eql(wanted));
+    }
+}
+
+/// Whether `line` draws the character at `index`.
+fn testHasIndex(line: Line, index: Index) bool {
+    var runs = line.runs();
+    while (runs.next()) |run| {
+        var indices: [32]Index = undefined;
+        const count = run.glyphCount();
+        run.copyIndices(indices[0..count]);
+        if (std.mem.indexOfScalar(Index, indices[0..count], index) != null) return true;
+    }
+    return false;
+}
+
+test "a line that is too long is cut where it is asked to be" {
+    const font = try Font.init("Helvetica", 20);
+    defer font.deinit();
+    const token = try Line.init("\u{2026}", font, null);
+    defer token.deinit();
+    const line = try Line.init("The quick brown fox jumps", font, null);
+    defer line.deinit();
+
+    const Case = struct { where: Line.Truncation, has_start: bool, has_end: bool };
+    for ([_]Case{
+        .{ .where = .start, .has_start = false, .has_end = true },
+        .{ .where = .end, .has_start = true, .has_end = false },
+        .{ .where = .middle, .has_start = true, .has_end = true },
+    }) |case| {
+        const cut = line.truncated(100, case.where, token).?; // The token fits.
+        defer cut.deinit();
+        try std.testing.expect(cut.metrics().width <= 100);
+        try std.testing.expect(cut.metrics().width > 80);
+        // The token's own glyph has a place too, but never one of these.
+        try std.testing.expectEqual(case.has_start, testHasIndex(cut, 1));
+        try std.testing.expect(!testHasIndex(cut, 12));
+        try std.testing.expectEqual(case.has_end, testHasIndex(cut, 24));
+    }
+
+    const bare = line.truncated(100, .end, null).?; // More than one letter's width.
+    defer bare.deinit();
+    try std.testing.expect(bare.metrics().width <= 100);
+    try std.testing.expect(testHasIndex(bare, 0));
+    try std.testing.expect(!testHasIndex(bare, 24));
+}
+
+test "a line that fits is not cut, and one without room for the token is null" {
+    const font = try Font.init("Helvetica", 20);
+    defer font.deinit();
+    const token = try Line.init("\u{2026}", font, null);
+    defer token.deinit();
+    const line = try Line.init("jumps", font, null);
+    defer line.deinit();
+    const width = line.metrics().width;
+
+    const references = cast.retainCount(line.handle);
+    for ([_]Float{ width, width + 1, 1000 }) |room| {
+        const whole = line.truncated(room, .end, token).?; // All of it fits.
+        defer whole.deinit();
+        try std.testing.expectEqual(line.glyphCount(), whole.glyphCount());
+        try std.testing.expectEqual(width, whole.metrics().width);
+    }
+    try std.testing.expectEqual(references, cast.retainCount(line.handle));
+
+    const only_token = line.truncated(token.metrics().width, .end, token).?; // Just enough.
+    defer only_token.deinit();
+    try std.testing.expectEqual(1, only_token.glyphCount());
+    try std.testing.expectEqual(null, line.truncated(5, .end, token));
+    try std.testing.expectEqual(null, line.truncated(0, .end, token));
+
+    const empty = try Line.init("", font, null);
+    defer empty.deinit();
+    const nothing = empty.truncated(50, .end, token).?; // Nothing needs cutting.
+    defer nothing.deinit();
+    try std.testing.expectEqual(0, nothing.glyphCount());
+}
+
+test "a cut leaves emoji whole, and follows the way the text reads" {
+    const font = try Font.init("Helvetica", 20);
+    defer font.deinit();
+    const token = try Line.init("\u{2026}", font, null);
+    defer token.deinit();
+
+    // Three flags of four units each, from the third unit.
+    const flag = "\u{1f1eb}\u{1f1f7}";
+    const flags = try Line.init("ab" ++ flag ++ flag ++ flag, font, null);
+    defer flags.deinit();
+    const cut = flags.truncated(70, .end, token).?; // The token fits.
+    defer cut.deinit();
+    try std.testing.expect(testHasIndex(cut, 2));
+    for ([_]Index{ 3, 4, 5, 7, 10 }) |inside| {
+        try std.testing.expect(!testHasIndex(cut, inside));
+    }
+
+    const hebrew = try Line.init(test_hebrew, font, null);
+    defer hebrew.deinit();
+    const end_cut = hebrew.truncated(70, .end, token).?; // Likewise.
+    defer end_cut.deinit();
+    try std.testing.expect(testHasIndex(end_cut, 0));
+    try std.testing.expect(!testHasIndex(end_cut, 10));
+    // Its end is on the left, and so is the token.
+    var runs = end_cut.runs();
+    const first = runs.next().?; // The token at least.
+    try std.testing.expectEqual(token.glyphCount(), first.glyphCount());
+}
+
+test "a cut line is never wider than asked, whatever the width" {
+    const font = try Font.init("Helvetica", 20);
+    defer font.deinit();
+    const token = try Line.init("\u{2026}", font, null);
+    defer token.deinit();
+    // Ligatures, an accent of its own, and a character outside the BMP.
+    const line = try Line.init("office caf\u{65}\u{301} fi\u{1f600}ne", font, null);
+    defer line.deinit();
+    const width_min: u32 = @intFromFloat(@ceil(token.metrics().width));
+    const width_max: u32 = @intFromFloat(@ceil(line.metrics().width));
+    try std.testing.expect(width_max > width_min);
+    for (width_min..width_max + 1) |width| {
+        const room: Float = @floatFromInt(width);
+        const cut = line.truncated(room, .end, token).?; // The token fits.
+        defer cut.deinit();
+        try std.testing.expect(cut.metrics().width <= room + 0.001);
     }
 }

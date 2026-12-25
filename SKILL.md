@@ -211,6 +211,10 @@ or characters. Where left-to-right text meets right-to-left text the offsets are
 characters use `line.copyCarets(out)`, one place for each UTF-16 unit: one walk, where `offsetsAt` in a
 loop takes quadratic time. It leaves out the line's end, and works with `-Dobjc=false`.
 
+`line.truncated(width, .end, ellipsis)` cuts a line that is too long (`.start`, `.middle`). The ellipsis
+is a `Line` of its own, and null means that not even that fits. The result is always yours to `deinit`.
+Ask the whole line, not the cut one, for places in the text.
+
 In a flipped context, set `ctx.setTextMatrix(.scaling(1, -1))` or glyphs draw mirrored.
 
 ## Images

@@ -376,6 +376,18 @@ drawCaret(caret.primary);
 if (caret.isSplit()) drawCaret(caret.secondary);   // between left-to-right and right-to-left
 ```
 
+A line that is too long for its place can be cut, with an ellipsis where the rest was:
+
+```zig
+const ellipsis = try cg.text.Line.init("…", font, null);
+defer ellipsis.deinit();
+const cut = line.truncated(120, .end, ellipsis) orelse return;   // null: no room for the ellipsis
+defer cut.deinit();                                              // also when nothing was cut
+```
+
+`.start` and `.middle` cut there instead. For places in the text, ask the whole line and not the cut
+one.
+
 `offsetsAt` walks the line from its start each time. For every character of a line, `copyCarets` walks
 it once, and gives the edge that each one starts on:
 
