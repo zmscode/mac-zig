@@ -372,6 +372,18 @@ defer code.deinit();   // no ligatures, and a zero with a slash
 
 A tag that the font does not know changes nothing, and the result is then `eql` to the font.
 
+A program can bring its own fonts. `registerFonts` makes those in a file findable by name and family,
+in this process only:
+
+```zig
+try cg.text.registerFonts("/path/to/Fonts/Example.ttf");   // or error.FileNotFound, .NotFontFile...
+const own = try cg.text.Font.initChoice(.{ .family = "Example", .points = 13 });
+defer own.deinit();
+```
+
+A font inside the program, as from `@embedFile`, needs no file: `Faces.initData` lists its faces, and
+`Font.initFace` makes a font of one. Nothing finds such a font by name.
+
 Chinese, Japanese and Korean share characters that each draws in its own way. A span with
 `.language = "ja"` says which; without one, the user's own languages decide.
 

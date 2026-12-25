@@ -345,7 +345,7 @@ pub const Face = struct {
     width: Float,
 };
 
-/// Every face of a family that is installed, for choosing one by rules of your own.
+/// Every face of a family, for choosing one by rules of your own.
 /// `Font.initChoice` leaves the choice to CoreText, which gives the bold of a family that has no
 /// medium.
 pub const Faces = struct {
@@ -379,6 +379,18 @@ pub const Faces = struct {
         return null;
     }
 
+    /// The fonts in the contents of a font file, such as one that is part of the program. Only
+    /// these faces lead to them: they are not found by name, by `Font.init` or anything else.
+    /// null if there is no font in it.
+    pub fn initData(data: cf.Data) Error!?Faces {
+        const found = cf.Array.fromRaw(
+            CTFontManagerCreateFontDescriptorsFromData(data.toRaw()),
+        ) orelse return null;
+        if (found.count() > 0) return .{ .array = found };
+        found.deinit();
+        return null;
+    }
+
     pub fn deinit(self: Faces) void {
         self.array.deinit();
     }
@@ -404,6 +416,60 @@ pub const Faces = struct {
         return face;
     }
 };
+
+/// Why the fonts of a file could not be registered, or taken away again.
+pub const RegisterError = Error || error{
+    FileNotFound,
+    AccessDenied,
+    /// It is not a font file, or it is damaged.
+    NotFontFile,
+    AlreadyRegistered,
+    NotRegistered,
+    InUse,
+    /// There is another font of that name.
+    DuplicateName,
+};
+
+/// Lets this process find the fonts in a file by name and family, as if they were installed: a
+/// `.ttf`, `.otf` or `.ttc`. It lasts until `unregisterFonts` or the end of the process, and no
+/// other program sees it. Leave the file where it is meanwhile.
+pub fn registerFonts(path: []const u8) RegisterError!void {
+    return changeFonts(path, CTFontManagerRegisterFontsForURL);
+}
+
+/// Takes back `registerFonts` for the same file.
+pub fn unregisterFonts(path: []const u8) RegisterError!void {
+    return changeFonts(path, CTFontManagerUnregisterFontsForURL);
+}
+
+fn changeFonts(
+    path: []const u8,
+    comptime change: fn (raw.CFURLRef, u32, *raw.CFErrorRef) callconv(.c) bool,
+) RegisterError!void {
+    std.debug.assert(path.len > 0);
+    const url = try cf.Url.initFilePath(path);
+    defer url.deinit();
+    const scope_process = 1; // The others change the user's Mac.
+    var details: raw.CFErrorRef = null;
+    const is_done = change(url.toRaw(), scope_process, &details);
+    defer if (details) |given| raw.CFRelease(given);
+    if (is_done) return;
+    return registerErrorOf(if (details) |given| raw.CFErrorGetCode(given) else 0);
+}
+
+/// The codes of CTFontManagerErrors.h.
+fn registerErrorOf(code: raw.CFIndex) RegisterError {
+    return switch (code) {
+        101 => error.FileNotFound,
+        102 => error.AccessDenied,
+        103, 104 => error.NotFontFile,
+        105 => error.AlreadyRegistered,
+        201 => error.NotRegistered,
+        202 => error.InUse,
+        305 => error.DuplicateName,
+        else => error.Failed,
+    };
+}
 
 /// The slant that finds a family's italic, on CoreText's scale from -1 to 1.
 const italic_slant: Float = 0.07;
@@ -1062,6 +1128,17 @@ extern fn CTFontDescriptorCreateMatchingFontDescriptors(
     descriptor: *CTFontDescriptor,
     mandatory: raw.CFSetRef,
 ) raw.CFArrayRef;
+extern fn CTFontManagerCreateFontDescriptorsFromData(data: raw.CFDataRef) raw.CFArrayRef;
+extern fn CTFontManagerRegisterFontsForURL(
+    url: raw.CFURLRef,
+    scope: u32,
+    details: *raw.CFErrorRef,
+) bool;
+extern fn CTFontManagerUnregisterFontsForURL(
+    url: raw.CFURLRef,
+    scope: u32,
+    details: *raw.CFErrorRef,
+) bool;
 extern fn CTFontDescriptorCopyAttribute(
     descriptor: *const anyopaque,
     name: raw.CFStringRef,
@@ -2290,5 +2367,94 @@ test "a feature that the font lacks, or none, changes nothing" {
         try std.testing.expect(same.eql(font));
         try std.testing.expectEqual(font.hash(), same.hash());
         try std.testing.expectEqual(1, try testCountGlyphs("fi", same));
+    }
+}
+
+/// A family that Terminal brings along for itself, so no other program has it.
+const test_font_path = "/System/Applications/Utilities/Terminal.app/Contents/Resources/Fonts/" ++
+    "SFMono-Terminal.ttf";
+const test_font_family = "SF Mono Terminal";
+
+test "the fonts of a file are found by family once they are registered" {
+    try std.testing.expectEqual(null, try Faces.init(test_font_family));
+    try registerFonts(test_font_path);
+    {
+        errdefer unregisterFonts(test_font_path) catch |err| {
+            std.debug.print("the fonts stay registered: {t}\n", .{err});
+        };
+        const faces = try Faces.init(test_font_family) orelse return error.TestFamilyMissing;
+        defer faces.deinit();
+        const font = try Font.initChoice(.{ .family = test_font_family, .points = 13 });
+        defer font.deinit();
+        const name = try font.fullName(std.testing.allocator);
+        defer std.testing.allocator.free(name);
+        try std.testing.expect(std.mem.startsWith(u8, name, test_font_family));
+        try std.testing.expect(font.glyphFor('a') != null);
+
+        // The second time changes nothing.
+        try std.testing.expectError(error.AlreadyRegistered, registerFonts(test_font_path));
+        const again = try Faces.init(test_font_family) orelse return error.TestFamilyMissing;
+        defer again.deinit();
+        try std.testing.expectEqual(faces.count(), again.count());
+    }
+    try unregisterFonts(test_font_path);
+    try std.testing.expectEqual(null, try Faces.init(test_font_family));
+    try std.testing.expectError(error.NotRegistered, unregisterFonts(test_font_path));
+}
+
+test "a file without fonts says what is wrong with it" {
+    try std.testing.expectError(error.FileNotFound, registerFonts("/no/such/font.ttf"));
+    try std.testing.expectError(error.NotFontFile, registerFonts("/etc/hosts"));
+    try std.testing.expectError(error.NotFontFile, registerFonts("/etc")); // A folder.
+    try std.testing.expectError(error.NotRegistered, unregisterFonts("/no/such/font.ttf"));
+}
+
+test "every code of the font manager has its error" {
+    const Case = struct { code: raw.CFIndex, expected: RegisterError };
+    for ([_]Case{
+        .{ .code = 101, .expected = error.FileNotFound },
+        .{ .code = 102, .expected = error.AccessDenied },
+        .{ .code = 103, .expected = error.NotFontFile },
+        .{ .code = 104, .expected = error.NotFontFile },
+        .{ .code = 105, .expected = error.AlreadyRegistered },
+        .{ .code = 201, .expected = error.NotRegistered },
+        .{ .code = 202, .expected = error.InUse },
+        .{ .code = 305, .expected = error.DuplicateName },
+        .{ .code = 301, .expected = error.Failed },
+        .{ .code = 0, .expected = error.Failed },
+    }) |case| try std.testing.expectEqual(case.expected, registerErrorOf(case.code));
+}
+
+test "fonts in memory are used without registering them" {
+    const gpa = std.testing.allocator;
+    const size_max = 1 << 20;
+    const cwd = std.Io.Dir.cwd();
+    const contents = try cwd.readFileAlloc(std.testing.io, test_font_path, gpa, .limited(size_max));
+    defer gpa.free(contents);
+    const faces = faces: {
+        const data = try cf.Data.init(contents);
+        defer data.deinit(); // The faces keep what they need.
+        break :faces try Faces.initData(data) orelse return error.TestNoFaces;
+    };
+    defer faces.deinit();
+
+    var bold: u32 = 0;
+    for (0..faces.count()) |index| {
+        const face = faces.at(index);
+        if (face.weight > 0.3) bold += 1;
+        const font = try Font.initFace(face, 13);
+        defer font.deinit();
+        const name = try font.fullName(gpa);
+        defer gpa.free(name);
+        try std.testing.expect(std.mem.startsWith(u8, name, test_font_family));
+    }
+    try std.testing.expect(bold >= 1);
+    // It stays between those who have the faces.
+    try std.testing.expectEqual(null, try Faces.init(test_font_family));
+
+    for ([_][]const u8{ "", "not a font" }) |junk| {
+        const data = try cf.Data.init(junk);
+        defer data.deinit();
+        try std.testing.expectEqual(null, try Faces.initData(data));
     }
 }

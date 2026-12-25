@@ -197,6 +197,9 @@ try cg.text.draw(ctx, "hello", font, .init(40, 40), null);
 `Font.init` substitutes silently when the name is unknown; check `fullName` if that matters.
 `Faces.init(family)` lists an installed family's faces, null if there is none of that name, and
 `Font.initFace(faces.at(i), points)` makes the font. The faces belong to the `Faces`.
+`registerFonts(path)` makes a font file's fonts findable by name, in this process only, until
+`unregisterFonts(path)`. Twice is `error.AlreadyRegistered`. For a font in memory use
+`Faces.initData(data)`, null if there is none in it, and `Font.initFace`: no name finds it.
 `font.withFeatures(&.{ .{ .tag = "tnum" }, .{ .tag = "liga", .value = 0 } })` turns OpenType features on
 or off, on top of those it has. A tag the font lacks does nothing, and the result is `eql` to the font.
 A span's `.language` (`"ja"`, `"ko"`, `"zh-Hant"`) picks how characters that several languages share are
