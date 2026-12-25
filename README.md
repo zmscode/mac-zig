@@ -363,6 +363,15 @@ for (0..faces.count()) |index| {
 }
 ```
 
+What an OpenType font can do in more than one way is chosen by its four-letter tag:
+
+```zig
+const code = try font.withFeatures(&.{ .{ .tag = "liga", .value = 0 }, .{ .tag = "zero" } });
+defer code.deinit();   // no ligatures, and a zero with a slash
+```
+
+A tag that the font does not know changes nothing, and the result is then `eql` to the font.
+
 Chinese, Japanese and Korean share characters that each draws in its own way. A span with
 `.language = "ja"` says which; without one, the user's own languages decide.
 

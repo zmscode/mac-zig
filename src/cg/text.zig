@@ -163,6 +163,42 @@ pub const Font = struct {
         return .{ .handle = try errors.checkPtr(created) };
     }
 
+    /// Something that an OpenType font can do in more than one way.
+    pub const Feature = struct {
+        /// Such as "liga" for ligatures, "tnum" for digits of one width, "ss01" for the first of
+        /// its other styles, and "zero" for a zero with a slash.
+        tag: *const [4]u8,
+        /// 0 is off and 1 is on. Some take a higher number, to choose one of several shapes.
+        value: u32 = 1,
+    };
+
+    /// The same font with these turned on or off, on top of what this one has, which is yours to
+    /// `deinit`. A tag that the font does not know changes nothing: CoreText does not say so, but
+    /// the result is then `eql` to this font. Ask once and keep the font, as with `init`.
+    pub fn withFeatures(self: Font, features: []const Feature) Error!Font {
+        const list = try errors.checkPtr(
+            raw.CFArrayCreateMutable(null, 0, &raw.kCFTypeArrayCallBacks),
+        );
+        defer raw.CFRelease(list);
+        for (features) |feature| {
+            const setting = try createFeature(feature);
+            defer setting.deinit();
+            raw.CFArrayAppendValue(list, setting.handle);
+        }
+        const attributes = try cf.Dictionary.initFixed(.{.{
+            .key = cf.Type{ .handle = kCTFontFeatureSettingsAttribute.? },
+            .value = cf.Type{ .handle = list },
+        }});
+        defer attributes.deinit();
+        const wanted = try errors.checkPtr(
+            CTFontDescriptorCreateWithAttributes(attributes.toRaw()),
+        );
+        defer raw.CFRelease(wanted);
+        const same_size = 0;
+        const created = CTFontCreateCopyWithAttributes(self.handle, same_size, null, wanted);
+        return .{ .handle = try errors.checkPtr(created) };
+    }
+
     pub fn deinit(self: Font) void {
         raw.CFRelease(self.handle);
     }
@@ -282,6 +318,19 @@ pub const Font = struct {
         return name.toOwnedSlice(allocator);
     }
 };
+
+/// A feature as CoreText takes it. The caller releases it.
+fn createFeature(feature: Font.Feature) Error!cf.Dictionary {
+    for (feature.tag) |letter| std.debug.assert(std.ascii.isPrint(letter)); // As OpenType says.
+    const tag = try cf.String.init(feature.tag);
+    defer tag.deinit();
+    const value = try cf.Number.initInt(feature.value);
+    defer value.deinit();
+    return cf.Dictionary.initFixed(.{
+        .{ .key = cf.Type{ .handle = kCTFontOpenTypeFeatureTag.? }, .value = tag.asType() },
+        .{ .key = cf.Type{ .handle = kCTFontOpenTypeFeatureValue.? }, .value = value.asType() },
+    });
+}
 
 /// One face of a family, at no size yet: what `Font.initFace` makes a font from. It belongs to the
 /// `Faces` that it came from.
@@ -1087,6 +1136,9 @@ extern const kCTFontTraitsAttribute: raw.CFStringRef;
 extern const kCTFontWeightTrait: raw.CFStringRef;
 extern const kCTFontSlantTrait: raw.CFStringRef;
 extern const kCTFontWidthTrait: raw.CFStringRef;
+extern const kCTFontFeatureSettingsAttribute: raw.CFStringRef;
+extern const kCTFontOpenTypeFeatureTag: raw.CFStringRef;
+extern const kCTFontOpenTypeFeatureValue: raw.CFStringRef;
 extern const kCTForegroundColorAttributeName: raw.CFStringRef;
 extern const kCTLanguageAttributeName: raw.CFStringRef;
 extern const kCTParagraphStyleAttributeName: raw.CFStringRef;
@@ -2162,5 +2214,81 @@ test "a cut line is never wider than asked, whatever the width" {
         const cut = line.truncated(room, .end, token).?; // The token fits.
         defer cut.deinit();
         try std.testing.expect(cut.metrics().width <= room + 0.001);
+    }
+}
+
+/// How many glyphs `text` takes in `font`.
+fn testCountGlyphs(text: []const u8, font: Font) !usize {
+    const line = try Line.init(text, font, null);
+    defer line.deinit();
+    return line.glyphCount();
+}
+
+test "a font's ligatures can be turned off, and on again" {
+    const font = try Font.init("Helvetica", 20);
+    defer font.deinit();
+    try std.testing.expectEqual(1, try testCountGlyphs("fi", font));
+
+    const apart = try font.withFeatures(&.{.{ .tag = "liga", .value = 0 }});
+    defer apart.deinit();
+    try std.testing.expectEqual(2, try testCountGlyphs("fi", apart));
+    try std.testing.expectEqual(20, apart.size());
+    try std.testing.expect(!apart.eql(font)); // A table of fonts keeps them apart.
+    try std.testing.expectEqual(1, try testCountGlyphs("fi", font)); // It is as it was.
+
+    const joined = try apart.withFeatures(&.{.{ .tag = "liga" }});
+    defer joined.deinit();
+    try std.testing.expectEqual(1, try testCountGlyphs("fi", joined));
+}
+
+test "features add to those there are, and stay at another size" {
+    const font = try Font.initSystem(20);
+    defer font.deinit();
+    // The system's font has narrow ones, unless it is asked for digits of one width.
+    const ones = (try measure("1111", font)).width;
+    try std.testing.expect(ones < (try measure("0000", font)).width);
+
+    const columns = try font.withFeatures(&.{.{ .tag = "tnum" }});
+    defer columns.deinit();
+    const both = try columns.withFeatures(&.{.{ .tag = "smcp" }});
+    defer both.deinit();
+    const large = try both.withSize(40);
+    defer large.deinit();
+    try std.testing.expectEqual(40, large.size());
+    for ([_]Font{ columns, both, large }) |changed| {
+        const wide = (try measure("0000", changed)).width;
+        try std.testing.expectApproxEqAbs(wide, (try measure("1111", changed)).width, 0.001);
+    }
+    // Small capitals are drawn with other glyphs.
+    const plain_a = try testFirstGlyph("a", columns);
+    try std.testing.expect(plain_a != try testFirstGlyph("a", both));
+    try std.testing.expectEqual(try testFirstGlyph("a", both), try testFirstGlyph("a", large));
+
+    // Two at once are as one after the other.
+    const together = try font.withFeatures(&.{ .{ .tag = "tnum" }, .{ .tag = "smcp" } });
+    defer together.deinit();
+    try std.testing.expectEqual(try testFirstGlyph("1", both), try testFirstGlyph("1", together));
+    try std.testing.expectEqual(try testFirstGlyph("a", both), try testFirstGlyph("a", together));
+}
+
+fn testFirstGlyph(text: []const u8, font: Font) !GlyphId {
+    const line = try Line.init(text, font, null);
+    defer line.deinit();
+    var runs = line.runs();
+    const run = runs.next() orelse return error.TestNoGlyphs;
+    var found: [1]GlyphId = undefined;
+    run.copyGlyphs(&found); // One character, in one glyph.
+    return found[0];
+}
+
+test "a feature that the font lacks, or none, changes nothing" {
+    const font = try Font.init("Helvetica", 20);
+    defer font.deinit();
+    for ([_][]const Font.Feature{ &.{}, &.{.{ .tag = "zzzz" }} }) |features| {
+        const same = try font.withFeatures(features);
+        defer same.deinit();
+        try std.testing.expect(same.eql(font));
+        try std.testing.expectEqual(font.hash(), same.hash());
+        try std.testing.expectEqual(1, try testCountGlyphs("fi", same));
     }
 }
